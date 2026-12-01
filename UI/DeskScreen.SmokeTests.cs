@@ -401,38 +401,32 @@ public sealed partial class DeskScreen
                 throw new InvalidOperationException("Repeated SPS sweep over spoofed ship spammed 'Power down weapons.'.");
             }
 
-            // Clicking SPS Mini-Screen directly outside Protocol Review must NOT trigger a fault or compliance order
-            int miniClickX = SpsMiniX + 40;
-            int miniClickY = SpsMiniY + 36;
-            _pendingWeaponsOrder = false;
+            // Clicking SPS Mini-Screen directly BEFORE weapons bluff fails or issues order, and after weapons stay hot
+            // 1-click SPS LOG interrogation immediately triggers the confrontation & flags SpoofedWeaponsHot (Addendum A).
+            _pendingWeaponsOrder = true;
+            _complianceTimer = 0f;
+            ResolvePendingComplianceOrders();
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+            if (!_activeShip.GroundTruth.ActualWeaponsHot ||
+                _spsLoggedAnomalies[0].IsCooled ||
+                !_commsQueue.CommittedLines.Any(l => l.Text.Contains(_activeShip.SpoofedWeaponsBluffLine, StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException("1st ResolveWeaponsOrder on spoofed ship failed to bluff compliance while staying visibly hot in SPS.");
+            }
+
+            Rectangle hotRowRect = GetSpsMiniAnomalyRowRect(0, _spsLoggedAnomalies.Count);
+            int miniClickX = (int)(hotRowRect.X + hotRowRect.Width * 0.5f);
+            int miniClickY = (int)(hotRowRect.Y + hotRowRect.Height * 0.5f);
+            _protocolReviewModeActive = false;
             Update(0.016f, new VirtualMouseState { X = miniClickX, Y = miniClickY, IsInsideViewport = true, LeftPressed = true, LeftDown = true, Scale = 1.0f });
-            if (_faultStage != FaultSequenceStage.None || _pendingWeaponsOrder || _activeShip == null || !_activeShip.GroundTruth.ActualWeaponsHot)
+            if (_faultStage != FaultSequenceStage.FaultBeat ||
+                !_activeShip.ProtocolReviewVerified ||
+                !_activeShip.FlaggedInfractions.Contains(ShipInfractionType.SpoofedWeaponsHot))
             {
-                throw new InvalidOperationException("Clicking SPS Anomaly Mini-Screen illegally triggered a command or accusation.");
+                throw new InvalidOperationException("Addendum A: 1-click SPS LOG interrogation failed to verify SpoofedWeaponsHot.");
             }
-
-            if (IsProtocolReviewUnlocked && _activeShip != null)
-            {
-                _pendingWeaponsOrder = true;
-                _complianceTimer = 0f;
-                ResolvePendingComplianceOrders();
-                _commsQueue.FlushAllImmediately(invokeCallbacks: false);
-                if (!_activeShip.GroundTruth.ActualWeaponsHot ||
-                    _spsLoggedAnomalies[0].IsCooled ||
-                    !_commsQueue.CommittedLines.Any(l => l.Text.Contains(_activeShip.SpoofedWeaponsBluffLine, StringComparison.Ordinal)))
-                {
-                    throw new InvalidOperationException("1st ResolveWeaponsOrder on spoofed ship failed to bluff compliance while staying visibly hot in SPS.");
-                }
-
-                _protocolReviewModeActive = true;
-                EvaluateProtocolReviewPair(ReviewTarget.DataSlateWeapons, ReviewTarget.SpsMiniScreenHotWeapons);
-                if (_faultStage != FaultSequenceStage.FaultBeat || !_activeShip.ProtocolReviewVerified)
-                {
-                    throw new InvalidOperationException("Protocol Review failed to verify spoofed [!] HOT WEAPONS via SPS Anomaly Mini-Screen.");
-                }
-                _commsQueue.FlushAllImmediately(invokeCallbacks: false);
-                ResetFaultSequenceState();
-            }
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+            ResetFaultSequenceState();
         }
     }
 
@@ -900,7 +894,7 @@ public sealed partial class DeskScreen
 
     internal void SmokeVerifyBuild432LayoutAndTypewriter(Action<VirtualMouseState>? renderFrame = null)
     {
-        DeskUpperLayoutMode originalMode = _config.DeskUpperLayoutMode;
+        DeskLayoutMode originalMode = _config.DeskLayoutMode;
         bool original3x = _devDebug.Use3xPortraitInLayoutB;
         int originalAnimIdx = _devDebug.AnimationSpeedPresetIndex;
         _devDebug.AnimationSpeedPresetIndex = 1; // 1.0x
@@ -909,136 +903,135 @@ public sealed partial class DeskScreen
 
         try
         {
-            // 1. Validate all 3 layout modes + 2x/3x portrait scaling geometry & identical Left/Top HUD regions
-            DeskLayoutRects layoutA = DeskLayoutRects.Compute(DeskUpperLayoutMode.OptionA_Classic, use3xPortraitInLayoutB: true);
-            DeskLayoutRects layoutB1_3x = DeskLayoutRects.Compute(DeskUpperLayoutMode.OptionB1_CommsSwap, use3xPortraitInLayoutB: true);
-            DeskLayoutRects layoutB1_2x = DeskLayoutRects.Compute(DeskUpperLayoutMode.OptionB1_CommsSwap, use3xPortraitInLayoutB: false);
-            DeskLayoutRects layoutB2_3x = DeskLayoutRects.Compute(DeskUpperLayoutMode.OptionB2_CommsSwapFlush, use3xPortraitInLayoutB: true);
-            DeskLayoutRects layoutB2_2x = DeskLayoutRects.Compute(DeskUpperLayoutMode.OptionB2_CommsSwapFlush, use3xPortraitInLayoutB: false);
+            // 1. Validate all 4 layout modes (A/B/C/D) + 2x/3x portrait scaling geometry & identical Left/Top HUD regions
+            DeskLayoutRects layoutA_3x = DeskLayoutRects.Compute(DeskLayoutMode.LayoutA_B1Baseline, use3xPortraitInLayoutB: true);
+            DeskLayoutRects layoutA_2x = DeskLayoutRects.Compute(DeskLayoutMode.LayoutA_B1Baseline, use3xPortraitInLayoutB: false);
+            DeskLayoutRects layoutB_3x = DeskLayoutRects.Compute(DeskLayoutMode.LayoutB_B1Bubbles, use3xPortraitInLayoutB: true);
+            DeskLayoutRects layoutC_3x = DeskLayoutRects.Compute(DeskLayoutMode.LayoutC_VerticalSpine, use3xPortraitInLayoutB: true);
+            DeskLayoutRects layoutC_2x = DeskLayoutRects.Compute(DeskLayoutMode.LayoutC_VerticalSpine, use3xPortraitInLayoutB: false);
+            DeskLayoutRects layoutD_3x = DeskLayoutRects.Compute(DeskLayoutMode.LayoutD_B1SplitComms, use3xPortraitInLayoutB: true);
 
-            DeskLayoutRects[] allLayouts = [layoutA, layoutB1_3x, layoutB1_2x, layoutB2_3x, layoutB2_2x];
+            DeskLayoutRects[] allLayouts = [layoutA_3x, layoutA_2x, layoutB_3x, layoutC_3x, layoutC_2x, layoutD_3x];
             foreach (DeskLayoutRects l in allLayouts)
             {
                 l.ValidateGeometry();
-                if (l.TopBar != layoutA.TopBar ||
-                    l.DetainLever != layoutA.DetainLever ||
-                    l.Viewport != layoutA.Viewport ||
-                    l.SpsToggle != layoutA.SpsToggle ||
-                    l.SpsMini != layoutA.SpsMini ||
-                    l.StokerDial != layoutA.StokerDial ||
-                    l.WarpPrinter != layoutA.WarpPrinter ||
-                    l.WarpRefSpot != layoutA.WarpRefSpot ||
-                    l.LapPocket != layoutA.LapPocket)
+                if (l.TopBar != layoutA_3x.TopBar ||
+                    l.DetainLever != layoutA_3x.DetainLever ||
+                    l.Viewport != layoutA_3x.Viewport ||
+                    l.SpsToggle != layoutA_3x.SpsToggle ||
+                    l.SpsMini != layoutA_3x.SpsMini ||
+                    l.StokerDial != layoutA_3x.StokerDial ||
+                    l.WarpPrinter != layoutA_3x.WarpPrinter ||
+                    l.WarpRefSpot != layoutA_3x.WarpRefSpot ||
+                    l.LapPocket != layoutA_3x.LapPocket)
                 {
                     throw new InvalidOperationException($"Left region or Top HUD bar drifted in layout mode {l.Mode}.");
                 }
             }
 
-            // Verify exact requested coordinates across A, B1, B2 and 3x/2x portrait sizes
-            if (layoutA.Viewscreen != new DeskRect(680, 40, 220, 216) ||
-                layoutA.Portrait != new DeskRect(726, 48, 128, 128) ||
-                layoutA.FeedBox != new DeskRect(688, 184, 204, 64) ||
-                layoutA.Transcript != new DeskRect(908, 40, 364, 216) ||
-                layoutA.SlateBus != new DeskRect(680, 264, 220, 44) ||
-                layoutA.SlateBusDockedSlate != new DeskRect(698, 308, 184, 216) ||
-                layoutA.WaferWriter != new DeskRect(680, 624, 220, 88) ||
-                layoutA.ClearanceDock != new DeskRect(1072, 360, 200, 272) ||
-                layoutA.FreeDragBounds != new DeskRect(8, 308, 1056, 404))
+            // Verify exact coordinates across A/B/D (verbatim B1) and C (Vertical Spine)
+            if (layoutA_3x.Transcript != new DeskRect(680, 40, 364, 172) ||
+                layoutA_3x.CommsStrip != new DeskRect(680, 220, 364, 36) ||
+                layoutA_3x.ProtocolReviewBtn != new DeskRect(680, 264, 364, 36) ||
+                layoutA_3x.SlateBus != new DeskRect(752, 308, 220, 44) ||
+                layoutA_3x.SlateBusDockedSlate != new DeskRect(770, 352, 184, 216) ||
+                layoutA_3x.WaferWriter != new DeskRect(752, 624, 220, 88) ||
+                layoutA_3x.Viewscreen != new DeskRect(1052, 40, 220, 216) ||
+                layoutA_3x.Portrait != new DeskRect(1066, 52, 192, 192) ||
+                layoutA_2x.Portrait != new DeskRect(1098, 72, 128, 128) ||
+                layoutA_3x.FeedBox != new DeskRect(1052, 264, 220, 88) ||
+                layoutA_3x.ClearanceDock != new DeskRect(1072, 360, 200, 272) ||
+                layoutA_3x.DestroyOverride != new DeskRect(1072, 640, 200, 72) ||
+                layoutA_3x.FreeDragBounds != new DeskRect(8, 352, 1056, 360))
             {
-                throw new InvalidOperationException("OptionA_Classic coordinates mismatch.");
+                throw new InvalidOperationException("Layout A (B1 Baseline) coordinates or portrait scaling mismatch.");
             }
 
-            if (layoutB1_3x.Transcript != new DeskRect(680, 40, 364, 172) ||
-                layoutB1_3x.CommsStrip != new DeskRect(680, 220, 364, 36) ||
-                layoutB1_3x.ProtocolReviewBtn != new DeskRect(680, 264, 364, 36) ||
-                layoutB1_3x.SlateBus != new DeskRect(752, 308, 220, 44) ||
-                layoutB1_3x.SlateBusDockedSlate != new DeskRect(770, 352, 184, 216) ||
-                layoutB1_3x.WaferWriter != new DeskRect(752, 624, 220, 88) ||
-                layoutB1_3x.Viewscreen != new DeskRect(1052, 40, 220, 216) ||
-                layoutB1_3x.Portrait != new DeskRect(1066, 52, 192, 192) ||
-                layoutB1_2x.Portrait != new DeskRect(1098, 72, 128, 128) ||
-                layoutB1_3x.FeedBox != new DeskRect(1052, 264, 220, 88) ||
-                layoutB1_3x.ClearanceDock != new DeskRect(1072, 360, 200, 272) ||
-                layoutB1_3x.FreeDragBounds != new DeskRect(8, 352, 1056, 360))
+            if (layoutC_3x.Viewscreen != new DeskRect(680, 40, 220, 216) ||
+                layoutC_3x.Portrait != new DeskRect(694, 52, 192, 192) ||
+                layoutC_2x.Portrait != new DeskRect(726, 72, 128, 128) ||
+                layoutC_3x.FeedBox != new DeskRect(680, 264, 220, 52) ||
+                !layoutC_3x.IsCompactTransponderPanel ||
+                layoutC_3x.SlateBus != new DeskRect(680, 324, 220, 44) ||
+                layoutC_3x.SlateBusDockedSlate != new DeskRect(698, 368, 184, 216) ||
+                layoutC_3x.WaferWriter != new DeskRect(680, 624, 220, 88) ||
+                layoutC_3x.Transcript != new DeskRect(908, 40, 364, 160) ||
+                layoutC_3x.CommsStrip != new DeskRect(908, 208, 364, 36) ||
+                layoutC_3x.ProtocolReviewBtn != new DeskRect(908, 252, 364, 36) ||
+                layoutC_3x.ClearanceDock != new DeskRect(1052, 360, 220, 272) ||
+                layoutC_3x.ClearanceSlot != new DeskRect(1070, 384, 184, 216) ||
+                layoutC_3x.ClearanceBar != new DeskRect(1070, 604, 184, 20) ||
+                layoutC_3x.DestroyOverride != new DeskRect(1052, 640, 220, 72) ||
+                layoutC_3x.FreeDragBounds != new DeskRect(8, 360, 1036, 352))
             {
-                throw new InvalidOperationException("OptionB1_CommsSwap coordinates or portrait scaling mismatch.");
-            }
-
-            if (layoutB2_3x.ClearanceDock != new DeskRect(1052, 360, 220, 272) ||
-                layoutB2_3x.ClearanceSlot != new DeskRect(1070, 384, 184, 216) ||
-                layoutB2_3x.ClearanceBar != new DeskRect(1070, 604, 184, 20) ||
-                layoutB2_3x.DestroyOverride != new DeskRect(1052, 640, 220, 72) ||
-                layoutB2_3x.FreeDragBounds != new DeskRect(8, 352, 1036, 360))
-            {
-                throw new InvalidOperationException("OptionB2_CommsSwapFlush lower-right flush coordinates mismatch.");
+                throw new InvalidOperationException("Layout C (Vertical Spine) coordinates or portrait scaling mismatch.");
             }
 
             // 2. Live mid-shift toggle safety: docked Slate Bus, docked Clearance Dock, docked Contraband Slate,
-            //    loose desk bounds clamping, mid-drag preservation, GPU render of all 5 variants, and dynamic trace endpoints
+            //    loose desk bounds clamping, mid-drag preservation, GPU render of all 4 modes, and dynamic trace endpoints
             _gameState.Day = 3;
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionA_Classic;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             _devDebug.Use3xPortraitInLayoutB = true;
             SyncLayoutFromConfig();
 
             SmokeStageShipLoadedAndInspecting(enableSps: true);
             DraggableDeskItem primarySlate = _deskItems[DeskItemId.DataSlate];
-            if (primarySlate.X != 698 || primarySlate.Y != 308)
-                throw new InvalidOperationException($"Classic Slate Bus docked position expected (698,308), got ({primarySlate.X},{primarySlate.Y}).");
+            if (primarySlate.X != 770 || primarySlate.Y != 352)
+                throw new InvalidOperationException($"Layout A Slate Bus docked position expected (770,352), got ({primarySlate.X},{primarySlate.Y}).");
             renderFrame?.Invoke(idle);
 
-            // Switch A -> B1 (3x & 2x) -> B2 (3x & 2x) with Primary Slate docked in Slate Bus
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB1_CommsSwap;
+            // Switch A -> C (3x & 2x) -> B -> D with Primary Slate docked in Slate Bus
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
             SyncLayoutFromConfig();
-            if (primarySlate.X != 770 || primarySlate.Y != 352)
-                throw new InvalidOperationException($"Live switch A->B1 failed to re-anchor Slate Bus docked slate to (770,352), got ({primarySlate.X},{primarySlate.Y}).");
+            if (primarySlate.X != 698 || primarySlate.Y != 368)
+                throw new InvalidOperationException($"Live switch A->C failed to re-anchor Slate Bus docked slate to (698,368), got ({primarySlate.X},{primarySlate.Y}).");
             renderFrame?.Invoke(idle);
             _devDebug.Use3xPortraitInLayoutB = false;
             SyncLayoutFromConfig();
             renderFrame?.Invoke(idle);
 
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutB_B1Bubbles;
             _devDebug.Use3xPortraitInLayoutB = true;
             SyncLayoutFromConfig();
             if (primarySlate.X != 770 || primarySlate.Y != 352)
-                throw new InvalidOperationException($"Live switch B1->B2 failed to preserve Slate Bus docked slate at (770,352), got ({primarySlate.X},{primarySlate.Y}).");
+                throw new InvalidOperationException($"Live switch C->B failed to restore Slate Bus docked slate to (770,352), got ({primarySlate.X},{primarySlate.Y}).");
             renderFrame?.Invoke(idle);
-            _devDebug.Use3xPortraitInLayoutB = false;
-            SyncLayoutFromConfig();
-            renderFrame?.Invoke(idle);
-            _devDebug.Use3xPortraitInLayoutB = true;
-            SyncLayoutFromConfig();
 
-            // Dock Primary Slate into Clearance Upload Dock, then toggle B2 -> A -> B1 -> B2
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutD_B1SplitComms;
+            SyncLayoutFromConfig();
+            renderFrame?.Invoke(idle);
+
+            // Dock Primary Slate into Clearance Upload Dock, then toggle D -> C -> A
             SmokeStageDockedClearanceSlate(encryptionProgress: 0.50f);
-            if (primarySlate.X != 1070 || primarySlate.Y != 384)
-                throw new InvalidOperationException($"B2 Clearance Dock bay expected (1070,384), got ({primarySlate.X},{primarySlate.Y}).");
+            if (primarySlate.X != 1080 || primarySlate.Y != 384)
+                throw new InvalidOperationException($"Layout D Clearance Dock bay expected (1080,384), got ({primarySlate.X},{primarySlate.Y}).");
 
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionA_Classic;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
+            SyncLayoutFromConfig();
+            if (primarySlate.X != 1070 || primarySlate.Y != 384)
+                throw new InvalidOperationException($"Live switch D->C failed to re-anchor Clearance Dock slate to (1070,384), got ({primarySlate.X},{primarySlate.Y}).");
+
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             SyncLayoutFromConfig();
             if (primarySlate.X != 1080 || primarySlate.Y != 384)
-                throw new InvalidOperationException($"Live switch B2->A failed to re-anchor Clearance Dock slate to (1080,384), got ({primarySlate.X},{primarySlate.Y}).");
+                throw new InvalidOperationException($"Live switch C->A failed to re-anchor Clearance Dock slate to (1080,384), got ({primarySlate.X},{primarySlate.Y}).");
 
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
-            SyncLayoutFromConfig();
-            if (primarySlate.X != 1070 || primarySlate.Y != 384)
-                throw new InvalidOperationException($"Live switch A->B2 failed to re-anchor Clearance Dock slate to (1070,384), got ({primarySlate.X},{primarySlate.Y}).");
-
-            // Contraband Blank Slate docked in Slate Bus + loose Primary Slate near B1 right edge -> B1 -> B2 clamps loose slate cleanly!
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB1_CommsSwap;
+            // Contraband Blank Slate docked in Slate Bus + loose Primary Slate near A right edge -> A -> C clamps loose slate cleanly!
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             SyncLayoutFromConfig();
             SmokeStageBlankSlatePortSwap();
-            primarySlate.X = 876; // valid in B1 (876+184=1060 <= 1064), exceeds B2 (1044)
+            primarySlate.X = 876; // valid in A (876+184=1060 <= 1064), exceeds C (1044)
             primarySlate.Y = 420;
             DraggableDeskItem cItem = _deskItems[DeskItemId.ContrabandSlate];
 
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
             SyncLayoutFromConfig();
             if (primarySlate.X + primarySlate.Width > _layout.FreeDragBounds.Right ||
                 primarySlate.Y < _layout.FreeDragBounds.Y ||
                 cItem.X != _layout.SlateBusDockedX + (DataSlateW - ContrabandSlateW) / 2 ||
                 cItem.Y != _layout.SlateBusDockedY)
             {
-                throw new InvalidOperationException("Live switch B1->B2 failed to clamp loose desk slate or keep Blank Slate anchored in Slate Bus.");
+                throw new InvalidOperationException("Live switch A->C failed to clamp loose desk slate or keep Blank Slate anchored in Slate Bus.");
             }
 
             // Mid-drag preservation: dragging slate must remain cleanly under cursor across layout switch
@@ -1046,7 +1039,7 @@ public sealed partial class DeskScreen
             primarySlate.X = 500;
             primarySlate.Y = 460;
             _draggingItemId = DeskItemId.DataSlate;
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionA_Classic;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             SyncLayoutFromConfig();
             if (primarySlate.X != 500 || primarySlate.Y != 460)
                 throw new InvalidOperationException("Live layout switch moved a mid-drag slate away from the cursor.");
@@ -1055,17 +1048,17 @@ public sealed partial class DeskScreen
             // Dynamic Protocol Review circuit trace endpoints (BOTH crimson fault & teal match) across live toggle
             SmokeStageCrimsonFaultTrace();
             if (!TryGetReviewTargetScreenRect(ReviewTarget.VisualSignalTransponderId, out Rectangle feedRectA) ||
-                (int)feedRectA.X != 688 || (int)feedRectA.Y != 184)
+                (int)feedRectA.X != 1052 || (int)feedRectA.Y != 264 || (int)feedRectA.Width != 220 || (int)feedRectA.Height != 88)
             {
-                throw new InvalidOperationException("OptionA_Classic Transponder ID trace endpoint mismatch.");
+                throw new InvalidOperationException("Layout A Transponder ID crimson trace endpoint mismatch.");
             }
 
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
             SyncLayoutFromConfig();
-            if (!TryGetReviewTargetScreenRect(ReviewTarget.VisualSignalTransponderId, out Rectangle feedRectB) ||
-                (int)feedRectB.X != 1052 || (int)feedRectB.Y != 264 || (int)feedRectB.Width != 220 || (int)feedRectB.Height != 88)
+            if (!TryGetReviewTargetScreenRect(ReviewTarget.VisualSignalTransponderId, out Rectangle feedRectC) ||
+                (int)feedRectC.X != 680 || (int)feedRectC.Y != 264 || (int)feedRectC.Width != 220 || (int)feedRectC.Height != 52)
             {
-                throw new InvalidOperationException("OptionB2 Transponder ID crimson trace endpoint did not dynamically re-anchor to (1052,264,220,88).");
+                throw new InvalidOperationException("Layout C Transponder ID crimson trace endpoint did not dynamically re-anchor to (680,264,220,52).");
             }
             if (!TryGetReviewTargetScreenRect(ReviewTarget.SpsMiniScreenHotWeapons, out Rectangle spsRect) ||
                 (int)spsRect.X != SpsMiniX + 4)
@@ -1086,15 +1079,15 @@ public sealed partial class DeskScreen
                 if (_noFaultTraceTimer <= 0.1f || _noFaultTargetB != ReviewTarget.VisualSignalTransponderId)
                     throw new InvalidOperationException("Teal PROTOCOLS MATCH trace failed to activate.");
 
-                _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionA_Classic;
+                _config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
                 SyncLayoutFromConfig();
-                if (!TryGetReviewTargetScreenRect(_noFaultTargetB, out Rectangle tealRectA) || (int)tealRectA.X != 688)
-                    throw new InvalidOperationException("Teal trace endpoint failed to re-anchor to Classic A.");
+                if (!TryGetReviewTargetScreenRect(_noFaultTargetB, out Rectangle tealRectA) || (int)tealRectA.X != 1052)
+                    throw new InvalidOperationException("Teal trace endpoint failed to re-anchor to Layout A.");
 
-                _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+                _config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
                 SyncLayoutFromConfig();
-                if (!TryGetReviewTargetScreenRect(_noFaultTargetB, out Rectangle tealRectB) || (int)tealRectB.X != 1052)
-                    throw new InvalidOperationException("Teal trace endpoint failed to re-anchor to B2.");
+                if (!TryGetReviewTargetScreenRect(_noFaultTargetB, out Rectangle tealRectC) || (int)tealRectC.X != 680)
+                    throw new InvalidOperationException("Teal trace endpoint failed to re-anchor to Layout C.");
                 renderFrame?.Invoke(idle);
             }
 
@@ -1235,7 +1228,7 @@ public sealed partial class DeskScreen
         }
         finally
         {
-            _config.DeskUpperLayoutMode = originalMode;
+            _config.DeskLayoutMode = originalMode;
             _devDebug.Use3xPortraitInLayoutB = original3x;
             _devDebug.AnimationSpeedPresetIndex = originalAnimIdx;
             SyncLayoutFromConfig();
@@ -1244,7 +1237,7 @@ public sealed partial class DeskScreen
 
     internal void SmokeVerifyBuild435DeskHardening(ScreenManager screenManager)
     {
-        DeskUpperLayoutMode originalMode = _config.DeskUpperLayoutMode;
+        DeskLayoutMode originalMode = _config.DeskLayoutMode;
         bool original3x = _devDebug.Use3xPortraitInLayoutB;
         int originalAnimIdx = _devDebug.AnimationSpeedPresetIndex;
         _devDebug.AnimationSpeedPresetIndex = 1; // 1.0x
@@ -1347,8 +1340,8 @@ public sealed partial class DeskScreen
             if (IsBlankSlateDownloading || _activeDeskContrabandItem?.ItemType != ContrabandPocketItem.TypeCopiedDataSlate || _gameState.UnscrubbedLogCount < 1)
                 throw new InvalidOperationException("[RE-TRANSMIT] Blank Data Slate download did not complete into CopiedDataSlate.");
 
-            // 3. Topmost document click priority over Row 2 hardware + OptionA FreeDeskRestMinY clamping + Clock-Out drag cleanup
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionA_Classic;
+            // 3. Topmost document click priority over Row 2 hardware + Layout C FreeDeskRestMinY clamping + Clock-Out drag cleanup
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
             SyncLayoutFromConfig();
             _gameState.Day = 3;
             SmokeStageShipLoadedAndInspecting(enableSps: false);
@@ -1367,16 +1360,15 @@ public sealed partial class DeskScreen
                 throw new InvalidOperationException("Topmost WarpStrip did not win click priority over buried Row 2 WarpRefSpot [<] button.");
             Update(0.016f, new VirtualMouseState { X = 500, Y = 450, IsInsideViewport = true, LeftDown = false, LeftReleased = true, Scale = 1.0f });
 
-            // OptionA_Classic: free-resting DataSlate released at y = 320 (over Row 2) clamps to FreeDeskRestMinY (356),
-            // while SlateBusDockedSlate remains cleanly at (698, 308)!
+            // LayoutC_VerticalSpine: free-resting DataSlate released at y = 320 (over Row 2) clamps to FreeDeskRestMinY (360)
             DraggableDeskItem slate = _deskItems[DeskItemId.DataSlate];
             _slateLocation = DataSlateLocation.DeskFree;
             slate.X = 300;
             slate.Y = 320;
             _draggingItemId = DeskItemId.DataSlate;
             UpdateActiveDrag(new VirtualMouseState { X = 320, Y = 330, IsInsideViewport = true, LeftDown = false, LeftReleased = true, Scale = 1.0f });
-            if (slate.Y < _layout.FreeDeskRestMinY || _layout.FreeDeskRestMinY != 356)
-                throw new InvalidOperationException($"OptionA_Classic loose DataSlate did not clamp to FreeDeskRestMinY == 356 (got Y={slate.Y}).");
+            if (slate.Y < _layout.FreeDeskRestMinY || _layout.FreeDeskRestMinY != 360)
+                throw new InvalidOperationException($"LayoutC_VerticalSpine loose DataSlate did not clamp to FreeDeskRestMinY == 360 (got Y={slate.Y}).");
 
             // Clock-Out clears active drag, anchored strip pull, and protocol review state immediately
             _activeShip = null;
@@ -1400,7 +1392,7 @@ public sealed partial class DeskScreen
             PowerIndicatorBrightness = 1.0f;
 
             // 4. Premature Day 3 (Pre-Warp) & Days 4-7 (Warp-unlocked, Pre-Manual) Protocol Review target gating
-            _config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+            _config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             SyncLayoutFromConfig();
 
             _gameState.Day = Constants.DayGhostRouteSuspect; // Day 3 breather (before Day 4 Warp Scanner)
@@ -1477,7 +1469,7 @@ public sealed partial class DeskScreen
         }
         finally
         {
-            _config.DeskUpperLayoutMode = originalMode;
+            _config.DeskLayoutMode = originalMode;
             _devDebug.Use3xPortraitInLayoutB = original3x;
             _devDebug.AnimationSpeedPresetIndex = originalAnimIdx;
             SyncLayoutFromConfig();
@@ -1921,7 +1913,7 @@ public sealed partial class DeskScreen
     internal void SmokeVerifyBuild51DeskFeatures(VirtualCanvas canvas, ScreenManager screenManager, Core.ConfigFlags config)
     {
         bool prevSuppress = _gameState.SuppressDiskPersistence;
-        DeskUpperLayoutMode savedLayoutMode = config.DeskUpperLayoutMode;
+        DeskLayoutMode savedLayoutMode = config.DeskLayoutMode;
         WaferScoopMode savedScoopMode = config.WaferScoopMode;
         _gameState.SuppressDiskPersistence = true;
         VirtualMouseState idle = new() { X = 310, Y = 165, IsInsideViewport = true, Scale = 1.0f };
@@ -2049,8 +2041,8 @@ public sealed partial class DeskScreen
             if (IsConduitPulseRxActive)
                 throw new InvalidOperationException("Day 12 conduit pulsed illegally during Detain clamping.");
 
-            // 5. Left-Fan Ejection Trajectory across OptionA_Classic, OptionB1_CommsSwap, and OptionB2_CommsSwapFlush
-            foreach (DeskUpperLayoutMode mode in Enum.GetValues<DeskUpperLayoutMode>())
+            // 5. Left-Fan Ejection Trajectory across all 4 DeskLayoutMode values (A / B / C / D)
+            foreach (DeskLayoutMode mode in Enum.GetValues<DeskLayoutMode>())
             {
                 DeskLayoutRects lay = DeskLayoutRects.Compute(mode, use3xPortraitInLayoutB: true);
                 int fanRight = lay.WaferWriter.X - 16;
@@ -2076,7 +2068,7 @@ public sealed partial class DeskScreen
             }
 
             // 6. 3-Wafer Hopper Lifecycle: Auto-demux, Banned Cargo vs Manual Tab 3 CARGO, Spoken Cargo Discrepancy, Detain preserving wafers
-            config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+            config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             SyncLayoutFromConfig();
             OnEnter();
             _fieldBooklet.IsOpen = false;
@@ -2255,7 +2247,7 @@ public sealed partial class DeskScreen
         }
         finally
         {
-            config.DeskUpperLayoutMode = savedLayoutMode;
+            config.DeskLayoutMode = savedLayoutMode;
             config.WaferScoopMode = savedScoopMode;
             SyncLayoutFromConfig();
             OnExit();
@@ -2271,7 +2263,7 @@ public sealed partial class DeskScreen
         DevDebugState devDebug)
     {
         bool prevSuppress = _gameState.SuppressDiskPersistence;
-        DeskUpperLayoutMode savedLayoutMode = config.DeskUpperLayoutMode;
+        DeskLayoutMode savedLayoutMode = config.DeskLayoutMode;
         bool savedEnableStoker = config.EnableStokerDial;
         float savedSafeCap = config.StokerSafeLoadCap;
         float savedShock = config.StokerUncalibratedShock;
@@ -2281,7 +2273,7 @@ public sealed partial class DeskScreen
         try
         {
             VirtualMouseState idle = new() { X = 310, Y = 165, IsInsideViewport = true, Scale = 1.0f };
-            config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+            config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             config.EnableStokerDial = true;
             config.StokerSafeLoadCap = 65.0f;
             config.StokerUncalibratedShock = 33.0f;
@@ -2677,7 +2669,7 @@ public sealed partial class DeskScreen
         {
             pauseMenu.Close();
             devDebug.BrownoutForceMode = savedBrownoutForce;
-            config.DeskUpperLayoutMode = savedLayoutMode;
+            config.DeskLayoutMode = savedLayoutMode;
             config.EnableStokerDial = savedEnableStoker;
             config.StokerSafeLoadCap = savedSafeCap;
             config.StokerUncalibratedShock = savedShock;
@@ -2936,7 +2928,17 @@ public sealed partial class DeskScreen
             _gameState.StingCaughtThisShift = false;
             _gameState.PendingStingConfiscationScrip = 0;
 
+            _gameState.RunSeed = 5301;
             ShipSpec normalBribe = _shipGenerator.GenerateDebugStageCShip(_gameState, DebugStageCSpawnKind.NormalBribe, queueIndex: 42, config: config);
+            normalBribe.GroundTruth.ActualCargoPowerDraw = false;
+            normalBribe.GroundTruth.ActiveInfractions.Clear();
+            normalBribe.GroundTruth.RawTransponderId = "FTV-909-X";
+            normalBribe.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+            {
+                Type = ShipInfractionType.TransponderIdMismatch,
+                Code = "PROTO-01T",
+                CitationReason = "MISMATCH"
+            });
             StageExactShipForSmokeTest(normalBribe);
             if (!TryActivateBribePromptForSmoke(normalBribe))
             {
@@ -3131,7 +3133,7 @@ public sealed partial class DeskScreen
         DevDebugState devDebug)
     {
         bool prevSuppress = _gameState.SuppressDiskPersistence;
-        DeskUpperLayoutMode savedLayout = config.DeskUpperLayoutMode;
+        DeskLayoutMode savedLayout = config.DeskLayoutMode;
         string savedNotesPreset = FontManager.ActiveNotesPresetName;
         int prevFontOff = FontManager.FontSizeOffset;
         bool savedForceDestroy = devDebug.ForceUnlockDestroyOverride;
@@ -3186,7 +3188,7 @@ public sealed partial class DeskScreen
             // Pre-populate 3 anomalies so BioContamination becomes Row 4 and exercises 4-row mini-screen layout!
             _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.HotWeaponMount, Label = "MOUNT HOT", AccentColor = Palette.SpsWeaponsHotOrange });
             _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.VioletCargoPower, Label = "VIOLET DRAW", AccentColor = Palette.SpsCargoHighDraw });
-            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.SpoofedComms, Label = "COMMS POWERED", AccentColor = Palette.SpsCommsActive });
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.SpoofedComms, Label = "COMMS LIVE", AccentColor = Palette.SpsCommsActive });
 
             if (!TryGetActiveBioSpsTarget(out _, out Vector2 bioCenter))
                 throw new InvalidOperationException("[5.4] TryGetActiveBioSpsTarget failed for BioContamination ship.");
@@ -3196,18 +3198,28 @@ public sealed partial class DeskScreen
             UpdateSpsLensRect(aimBio);
             UpdateSpsHoldToLock(SpsLockDurationSeconds + 0.05f, aimBio);
             if (!_spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.BioContamination))
-                throw new InvalidOperationException("[5.4] SPS Probe hold did not lock [!] BIO-CONTAMINATION.");
+                throw new InvalidOperationException("[5.4] SPS Probe hold did not lock [!] BIO HIT.");
 
             Rectangle row4 = GetSpsMiniAnomalyRowRect(3, 4);
             if (row4.Y + row4.Height >= SpsMiniY + SpsMiniH - 12)
                 throw new InvalidOperationException($"[5.4] 4th SPS mini-screen row clipped lock bar ({row4.Y + row4.Height} vs {SpsMiniY + SpsMiniH - 12}).");
 
-            _protocolReviewModeActive = true;
-            EvaluateProtocolReviewPair(ReviewTarget.SpsMiniScreenBioAnomaly, ReviewTarget.BioClearanceWaferSeal);
+            // Addendum A: 1-click interrogation directly on SPS LOG row 4 flags UndeclaredBioContamination cleanly
+            Update(0.016f, new VirtualMouseState
+            {
+                X = (int)(row4.X + row4.Width * 0.5f),
+                Y = (int)(row4.Y + row4.Height * 0.5f),
+                IsInsideViewport = true,
+                LeftPressed = true,
+                LeftDown = true,
+                Scale = 1.0f
+            });
             if (!bioSpec.ProtocolReviewVerified || !bioSpec.FlaggedInfractions.Contains(ShipInfractionType.UndeclaredBioContamination))
-                throw new InvalidOperationException("[5.4] Protocol Review failed to verify UndeclaredBioContamination.");
+                throw new InvalidOperationException("[5.4] 1-click SPS LOG Bio interrogation failed to verify UndeclaredBioContamination.");
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+            ResetFaultSequenceState();
 
-            // 3. Day 24 Simultaneous 3 Cert-Wafers across OptionA / B1 / B2 + Empty Hopper Queue + Individual [RE-TRANSMIT]
+            // 3. Day 24 Simultaneous 3 Cert-Wafers across Layouts A / B / C / D + Empty Hopper Queue + Individual [RE-TRANSMIT]
             _gameState.AdvanceToDay(config.DayUnlockTransitPass);
             ShipSpec tripleShip = gen54.GenerateShipForSlot(_gameState, 0, forceValidity: DebugSpawnValidityMode.ForceValid);
             tripleShip.GroundTruth.ExpectsCargoManifestWafer = true;
@@ -3216,10 +3228,9 @@ public sealed partial class DeskScreen
             tripleShip.GroundTruth.ExpectsTransitPassWafer = true;
             tripleShip.GroundTruth.TransitPassWafer = new TransitPassWaferData { VesselRegistration = tripleShip.Slate.RegistrationCode, ExpiryDisplay = tripleShip.Slate.RegistrationExpiryDisplay };
 
-            DeskUpperLayoutMode[] layoutsToTest = [DeskUpperLayoutMode.OptionA_Classic, DeskUpperLayoutMode.OptionB1_CommsSwap, DeskUpperLayoutMode.OptionB2_CommsSwapFlush];
-            foreach (DeskUpperLayoutMode layMode in layoutsToTest)
+            foreach (DeskLayoutMode layMode in Enum.GetValues<DeskLayoutMode>())
             {
-                DevDebugState.SetDeskUpperLayoutMode(layMode, config);
+                DevDebugState.SetDeskLayoutMode(layMode, config);
                 SyncLayoutFromConfig();
                 StageExactShipForSmokeTest(tripleShip);
                 _deskWafers.Clear();
@@ -3311,7 +3322,404 @@ public sealed partial class DeskScreen
         {
             pauseMenu.Close();
             devDebug.ForceUnlockDestroyOverride = savedForceDestroy;
-            DevDebugState.SetDeskUpperLayoutMode(savedLayout, config);
+            DevDebugState.SetDeskLayoutMode(savedLayout, config);
+            FontManager.SetActiveNotesPreset(savedNotesPreset);
+            FontManager.SetFontSizeOffset(prevFontOff);
+            SyncLayoutFromConfig();
+            OnExit();
+            _gameState.SuppressDiskPersistence = prevSuppress;
+        }
+    }
+
+    internal void SmokeVerifyBuild545Features(
+        VirtualCanvas canvas,
+        ScreenManager screenManager,
+        DebugOverlay debugOverlay,
+        PauseMenuOverlay pauseMenu,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = _gameState.SuppressDiskPersistence;
+        bool prevModalSuppress = SuppressModalBriefingForSmokeTest;
+        DeskLayoutMode savedLayout = config.DeskLayoutMode;
+        string savedUiPreset = FontManager.ActivePresetName;
+        string savedNotesPreset = FontManager.ActiveNotesPresetName;
+        int prevFontOff = FontManager.FontSizeOffset;
+        _gameState.SuppressDiskPersistence = true;
+
+        VirtualMouseState idle = new() { X = 310, Y = 165, IsInsideViewport = true, Scale = 1.0f };
+        void RenderFrame(VirtualMouseState m)
+        {
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(m);
+            canvas.EndVirtualDrawAndBlit();
+        }
+
+        try
+        {
+            // 1. Legacy config.json migration & atomic persistence round-trip
+            string tmpDir = Path.Combine(Path.GetTempPath(), $"SubspaceProtocols_Smoke545_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tmpDir);
+            try
+            {
+                foreach (string legacy in new[] { "OptionA_Classic", "OptionB1_CommsSwap", "OptionB2_CommsSwapFlush" })
+                {
+                    string cfgPath = Path.Combine(tmpDir, $"{legacy}.json");
+                    File.WriteAllText(cfgPath, $$"""
+                        {
+                          "deskUpperLayoutMode": "{{legacy}}",
+                          "dialogueTypewriterCharsPerSec": 72
+                        }
+                        """);
+                    Core.ConfigFlags migrated = Core.ConfigFlags.LoadFromPath(cfgPath);
+                    if (migrated.DeskLayoutMode != DeskLayoutMode.LayoutA_B1Baseline ||
+                        MathF.Abs(migrated.DialogueTypewriterCharsPerSec - 72f) > 0.01f)
+                    {
+                        throw new InvalidOperationException($"[5.4.5] Legacy config '{legacy}' failed safe migration to LayoutA_B1Baseline.");
+                    }
+
+                    if (!Core.ConfigFlags.TryPersistDeskLayoutModeToPath(cfgPath, DeskLayoutMode.LayoutC_VerticalSpine))
+                        throw new InvalidOperationException("[5.4.5] TryPersistDeskLayoutModeToPath failed.");
+                    Core.ConfigFlags reloaded = Core.ConfigFlags.LoadFromPath(cfgPath);
+                    if (reloaded.DeskLayoutMode != DeskLayoutMode.LayoutC_VerticalSpine)
+                        throw new InvalidOperationException("[5.4.5] Persisted LayoutC_VerticalSpine failed reload round-trip.");
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(tmpDir, recursive: true); } catch { }
+            }
+
+            // 2. Layout B Speech Bubbles, [TRANSCRIPT] toggle, Protocol Review Auto-Transcript & Day 18+ Bribe Safety
+            SuppressModalBriefingForSmokeTest = true;
+            _gameState.ResetForNewSave(1);
+            _gameState.RunSeed = 5450;
+            _gameState.AdvanceToDay(config.DayUnlockFaceBribes);
+            screenManager.SwitchTo(ScreenId.Desk);
+            DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutB_B1Bubbles, config);
+            SyncLayoutFromConfig();
+            SmokeStageShipLoadedAndInspecting(enableSps: true);
+            if (!IsLayoutBBubbleViewActive)
+                throw new InvalidOperationException("[5.4.5] Layout B did not start in Bubble View by default.");
+
+            StripCommsConsolePrefix("CAPT: \"Clear to berth.\"", CommsSpeakerKind.Captain, out string capTag, out string capClean);
+            StripCommsConsolePrefix("> BOOTH 04: \"Transmit papers.\"", CommsSpeakerKind.Officer, out string offTag, out string offClean);
+            if (capTag != "CAPTAIN" || capClean != "Clear to berth." || offTag != "BOOTH 04" || offClean != "Transmit papers.")
+                throw new InvalidOperationException($"[5.4.5] StripCommsConsolePrefix failed ({capTag}:{capClean} / {offTag}:{offClean}).");
+
+            _commsQueue.Clear();
+            EnqueueOfficerLine("State your cargo.", CommsTextTone.ClearanceTeal);
+            EnqueueCaptainLine("CAPT: \"Refined ore for VG-3.\"", CommsTextTone.AmberPrimary, suppressAutoReceivingLag: true, isCaptainStatementEvidence: true);
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+            RenderFrame(idle);
+
+            // Toggle to Transcript and back to Bubbles via [TRANSCRIPT] / [BUBBLES] button
+            Rectangle togRect = GetLayoutBTranscriptToggleRect();
+            Update(0.016f, new VirtualMouseState { X = (int)(togRect.X + 10), Y = (int)(togRect.Y + 6), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (IsLayoutBBubbleViewActive)
+                throw new InvalidOperationException("[5.4.5] Clicking [TRANSCRIPT] in Layout B did not switch to Transcript View.");
+            Update(0.016f, new VirtualMouseState { X = (int)(togRect.X + 10), Y = (int)(togRect.Y + 6), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!IsLayoutBBubbleViewActive)
+                throw new InvalidOperationException("[5.4.5] Clicking [BUBBLES] in Layout B did not restore Bubble View.");
+
+            // Protocol Review auto-switches to Transcript & makes CommsTranscriptStatement clickable; exiting restores Bubbles!
+            _protocolReviewModeActive = true;
+            if (IsLayoutBBubbleViewActive || !TryGetVisibleTranscriptStatementRect(out Rectangle stmtB) || stmtB.Width <= 0)
+                throw new InvalidOperationException("[5.4.5] Entering PROTOCOL REVIEW in Layout B did not auto-switch to clickable Transcript.");
+            _protocolReviewModeActive = false;
+            if (!IsLayoutBBubbleViewActive)
+                throw new InvalidOperationException("[5.4.5] Exiting PROTOCOL REVIEW in Layout B did not restore Bubble View.");
+
+            // Bribe bar remains unobstructed & clickable in Layout B
+            _activeShip!.Slate.BribeOfferScrip = 40;
+            _bribeState = EncounterBribeState.OfferedPending;
+            _bribeArmDelayTimer = 0f;
+            RenderFrame(idle);
+            GetEncryptedBribeBarRects(out Rectangle bribeBarB, out Rectangle bribeAcceptB, out _);
+            if (bribeBarB.Y <= togRect.Y + togRect.Height)
+                throw new InvalidOperationException("[5.4.5] Layout B [TRANSCRIPT] button collided with Bribe bar.");
+            Update(0.016f, new VirtualMouseState { X = (int)(bribeAcceptB.X + 12), Y = (int)(bribeAcceptB.Y + 6), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (_bribeState != EncounterBribeState.Accepted)
+                throw new InvalidOperationException("[5.4.5] Bribe [ACCEPT] click failed in Layout B Bubble View.");
+            _bribeState = EncounterBribeState.None;
+            _activeShip.Slate.BribeOfferScrip = 0;
+
+            // 3. Layout C Compact 52px Transponder (including Day 22 Hostile Countdown), 72px DestroyOverride & Non-Blocking Seam Bubble
+            _gameState.AdvanceToDay(config.DayUnlockHostilityDestroy);
+            DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutC_VerticalSpine, config);
+            SyncLayoutFromConfig();
+            ShipGenerator gen545 = new(config);
+            ShipSpec hSpec = gen545.GenerateDebugStageDShip(_gameState, DebugStageDSpawnKind.HostileRefusal, 0, nonce: 45u, config: config);
+            StageExactShipForSmokeTest(hSpec);
+
+            _commsQueue.Clear();
+            EnqueueCaptainLine("CAPT: \"We are holding orbit.\"", CommsTextTone.AmberPrimary, suppressAutoReceivingLag: true);
+            Update(0.08f, idle); // actively typing -> seam bubble active
+            RenderFrame(idle);
+
+            // Seam bubble must never block clicking Transponder ID (FeedBox) inside Layout C
+            _protocolReviewModeActive = true;
+            Update(0.016f, new VirtualMouseState
+            {
+                X = _layout.FeedBox.X + 20,
+                Y = _layout.FeedBox.Y + 26,
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            });
+            if (_reviewFirstSelection != ReviewTarget.VisualSignalTransponderId)
+                throw new InvalidOperationException("[5.4.5] Seam bubble or compact Transponder blocked FeedBox selection in Layout C.");
+            _protocolReviewModeActive = false;
+            _reviewFirstSelection = ReviewTarget.None;
+
+            // Render Day 22 Hostile Refusal countdown in compact 52px Transponder + fire Destroy Override in 72px box
+            TriggerHostileRefusalStandoff(fromDetainAttempt: false);
+            RenderFrame(idle);
+            var (guardRect, fireRect) = GetDestroyOverrideButtonRects();
+            if (!_layout.DestroyOverride.Contains(new DeskRect((int)guardRect.X, (int)guardRect.Y, (int)guardRect.Width, (int)guardRect.Height)) ||
+                !_layout.DestroyOverride.Contains(new DeskRect((int)fireRect.X, (int)fireRect.Y, (int)fireRect.Width, (int)fireRect.Height)))
+            {
+                throw new InvalidOperationException("[5.4.5] Layout C DestroyOverride child buttons fell outside (1052,640,220,72).");
+            }
+            TryHandleDestroyOverrideClick(new VirtualMouseState { X = (int)(guardRect.X + 8), Y = (int)(guardRect.Y + 8), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            TryHandleDestroyOverrideClick(new VirtualMouseState { X = (int)(fireRect.X + 8), Y = (int)(fireRect.Y + 8), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (_pendingDecision != PlayerDecision.Destroy || !_shipDestroyedDebrisActive)
+                throw new InvalidOperationException("[5.4.5] Layout C DestroyOverride click flow failed to fire.");
+
+            // 4. Layout D Split-Speaker Comms & Clickable Captain Statement Bounds
+            DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutD_B1SplitComms, config);
+            SyncLayoutFromConfig();
+            StageExactShipForSmokeTest(gen545.GenerateShipForSlot(_gameState, 1, forceValidity: DebugSpawnValidityMode.ForceValid));
+            _commsQueue.Clear();
+            EnqueueOfficerLine("Transmit route and cargo.", CommsTextTone.ClearanceTeal);
+            EnqueueCaptainLine("CAPT: \"Veridia outbound with cooling coils.\"", CommsTextTone.AmberPrimary, suppressAutoReceivingLag: true, isCaptainStatementEvidence: true);
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+            RenderFrame(idle);
+
+            if (!TryGetVisibleTranscriptStatementRect(out Rectangle stmtD) ||
+                stmtD.Width > _layout.Transcript.W - ScrollbarW - 8 ||
+                stmtD.X != _layout.Transcript.X + 4)
+            {
+                throw new InvalidOperationException("[5.4.5] Layout D left-aligned Captain statement rect invalid.");
+            }
+            _protocolReviewModeActive = true;
+            Update(0.016f, new VirtualMouseState { X = (int)(stmtD.X + 12), Y = (int)(stmtD.Y + 5), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (_reviewFirstSelection != ReviewTarget.CommsTranscriptStatement)
+                throw new InvalidOperationException("[5.4.5] Layout D CommsTranscriptStatement failed selection.");
+            _protocolReviewModeActive = false;
+            _reviewFirstSelection = ReviewTarget.None;
+
+            // 5. Addendum A: All 4 SPS LOG entries -> Direct 1-click Interrogate + ZERO SPS-vs-SPS pairing
+            _gameState.AdvanceToDay(config.DayUnlockBioQuarantine);
+            ShipSpec spsShip = gen545.GenerateShipForSlot(_gameState, 2, forceValidity: DebugSpawnValidityMode.ForceInvalid);
+            StageExactShipForSmokeTest(spsShip);
+            spsShip.FlaggedInfractions.Clear();
+            spsShip.GroundTruth.ActiveInfractions.Clear();
+            spsShip.GroundTruth.ActualShieldsUp = false;
+
+            // 5a. Honest omitted Cargo Manifest recovery on VioletCargoPower 1-click
+            spsShip.GroundTruth.ExpectsCargoManifestWafer = true;
+            spsShip.GroundTruth.CargoManifestInitiallyOmitted = true;
+            spsShip.GroundTruth.CargoManifestTransmitted = false;
+            spsShip.GroundTruth.OmittedManifestIsDishonest = false;
+            spsShip.GroundTruth.ActualCargoPowerDraw = true;
+            _spsLoggedAnomalies.Clear();
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.VioletCargoPower, Label = "VIOLET DRAW", AccentColor = Palette.SpsCargoHighDraw });
+            Rectangle rowCrg = GetSpsMiniAnomalyRowRect(0, 1);
+            Update(0.016f, new VirtualMouseState { X = (int)(rowCrg.X + 12), Y = (int)(rowCrg.Y + 8), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!_isTransmittingMissingWafer || _transmittingMissingWaferType != CertWaferType.CargoManifest || !_spsLoggedAnomalies[0].IsCooled)
+                throw new InvalidOperationException("[5.4.5] Addendum A: Honest omitted Cargo Manifest did not trigger [REQUESTING MANIFEST...] on 1-click Violet Cargo.");
+            _isTransmittingMissingWafer = false;
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+
+            // 5b. Accounted Bio-Clearance clarification vs Guilty SpoofedComms 1-click + SPS-vs-SPS non-contradiction
+            spsShip.GroundTruth.ExpectsBioClearanceWafer = true;
+            spsShip.GroundTruth.BioClearanceInitiallyOmitted = false;
+            spsShip.GroundTruth.ActualCargoBioSignature = true;
+            spsShip.GroundTruth.UsesStaticViewscreen = true;
+            spsShip.GroundTruth.ActualCommsPowered = true;
+            spsShip.GroundTruth.ActiveInfractions.Add(new ShipInfraction { Type = ShipInfractionType.SpoofedBrokenCamera, Code = "PROTO-18C", CitationReason = "SPOOFED" });
+            _spsLoggedAnomalies.Clear();
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.BioContamination, Label = "BIO SCAN", AccentColor = Palette.FromHex("#22c55e") });
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.SpoofedComms, Label = "COMMS LIVE", AccentColor = Palette.SpsCommsActive });
+
+            Rectangle rowBio = GetSpsMiniAnomalyRowRect(0, 2);
+            Update(0.016f, new VirtualMouseState { X = (int)(rowBio.X + 12), Y = (int)(rowBio.Y + 8), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (_faultStage != FaultSequenceStage.None || !_spsLoggedAnomalies[0].IsCooled || spsShip.FlaggedInfractions.Contains(ShipInfractionType.UndeclaredBioContamination))
+                throw new InvalidOperationException("[5.4.5] Addendum A: Legal declared bio ship was falsely flagged on 1-click Bio interrogation.");
+
+            Rectangle rowCam = GetSpsMiniAnomalyRowRect(1, 2);
+            Update(0.016f, new VirtualMouseState { X = (int)(rowCam.X + 12), Y = (int)(rowCam.Y + 8), IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!spsShip.FlaggedInfractions.Contains(ShipInfractionType.SpoofedBrokenCamera))
+                throw new InvalidOperationException("[5.4.5] Addendum A: 1-click SpoofedComms interrogation failed to flag SpoofedBrokenCamera.");
+            _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+            ResetFaultSequenceState();
+
+            // Zero SPS-vs-SPS pairing
+            spsShip.FlaggedInfractions.Clear();
+            _protocolReviewModeActive = true;
+            EvaluateProtocolReviewPair(ReviewTarget.SpsMiniScreenBioAnomaly, ReviewTarget.SpsMiniScreenCargoPower);
+            if (_faultStage != FaultSequenceStage.None || spsShip.FlaggedInfractions.Count != 0)
+                throw new InvalidOperationException("[5.4.5] Addendum A: SPS-vs-SPS pairing triggered a false contradiction.");
+            _protocolReviewModeActive = false;
+
+            // 6. Addendum B: Modal Unlock-Day "884-D — MY NOTES" Gate (Day 12 unlock locks until [-], Day 18 ESC, Day 3 non-unlock unlocked)
+            SuppressModalBriefingForSmokeTest = false;
+            _gameState.ResetForNewSave(1);
+            _gameState.RunSeed = 5450;
+            _gameState.AdvanceToDay(config.DayUnlockWaferCargo);
+            OnEnter();
+            if (!IsUnlockDayBookletModalActive)
+                throw new InvalidOperationException("[5.4.5] Addendum B: Unlock Day 12 did not open modal FieldBooklet briefing gate.");
+
+            // Clicking [NEXT HAIL] must be blocked while modal is active
+            Update(0.016f, new VirtualMouseState { X = _layout.NextHailBtn.X + 24, Y = _layout.NextHailBtn.Y + 12, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (_activeShip != null)
+                throw new InvalidOperationException("[5.4.5] Addendum B: Modal briefing gate allowed [NEXT HAIL] while locked.");
+
+            // Click [-] on centered modal booklet -> unlocks desk!
+            DraggableDeskItem modalItem = _deskItems[DeskItemId.FieldBooklet];
+            Update(0.016f, new VirtualMouseState { X = modalItem.X + FieldBookletWidget.OpenW - 18, Y = modalItem.Y + 10, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (IsUnlockDayBookletModalActive)
+                throw new InvalidOperationException("[5.4.5] Addendum B: Clicking [-] did not dismiss modal FieldBooklet briefing gate.");
+
+            // Re-entering Day 12 must NOT re-lock
+            OnEnter();
+            if (IsUnlockDayBookletModalActive)
+                throw new InvalidOperationException("[5.4.5] Addendum B: Repeat Day 12 entry re-locked modal gate.");
+
+            // Day 18 Escape dismissal
+            _gameState.AdvanceToDay(config.DayUnlockFaceBribes);
+            OnEnter();
+            if (!IsUnlockDayBookletModalActive || !TryConsumeEscape() || IsUnlockDayBookletModalActive)
+                throw new InvalidOperationException("[5.4.5] Addendum B: Day 18 modal Escape dismissal failed.");
+
+            // Non-unlock Day 3 must NOT open modal lock
+            _gameState.AdvanceToDay(Constants.DayGhostRouteSuspect);
+            OnEnter();
+            if (IsUnlockDayBookletModalActive)
+                throw new InvalidOperationException("[5.4.5] Addendum B: Normal non-unlock Day 3 triggered modal briefing lock.");
+            SuppressModalBriefingForSmokeTest = true;
+
+            // 7. Addendum C: Covert Mission Slate Wrong-Recipient Rejection Never Overlaps Active Cert-Wafers
+            _gameState.AdvanceToDay(config.DayUnlockTransitPass);
+            foreach (DeskLayoutMode checkMode in new[] { DeskLayoutMode.LayoutA_B1Baseline, DeskLayoutMode.LayoutC_VerticalSpine })
+            {
+                DevDebugState.SetDeskLayoutMode(checkMode, config);
+                SyncLayoutFromConfig();
+                StageExactShipForSmokeTest(gen545.GenerateShipForSlot(_gameState, 0, forceValidity: DebugSpawnValidityMode.ForceValid));
+                _deskWafers.Clear();
+                _waferHopperCount = MaxWaferHopperCount;
+                QueueOrEjectCargoManifestWafer(_activeShip!);
+                QueueOrEjectBioClearanceWafer(_activeShip!);
+                QueueOrEjectTransitPassWafer(_activeShip!);
+
+                _activeDeskContrabandItem = new ContrabandPocketItem
+                {
+                    ItemId = "smoke_545_op",
+                    ItemType = ContrabandPocketItem.TypeMissionDataSlate,
+                    DisplayName = "COVERT OP SLATE",
+                    TargetShipPrefix = "KDF-",
+                    TargetShipRegistration = "KDF-000001"
+                };
+                DraggableDeskItem cSlate = _deskItems[DeskItemId.ContrabandSlate];
+                cSlate.IsVisible = true;
+                _contrabandPulledDirectlyFromPocket = true;
+                _contrabandSlateInSlateBus = true;
+                CompleteCovertMissionSlateUpload();
+
+                DeskRect cRect = new(cSlate.X, cSlate.Y, cSlate.Width, cSlate.Height);
+                foreach (CertWaferCard w in _deskWafers)
+                {
+                    if (cRect.Intersects(new DeskRect(w.X, w.Y, WaferCardW, WaferCardH)))
+                        throw new InvalidOperationException($"[5.4.5] Addendum C: Rejected Covert Mission Slate overlapped Cert-Wafer in layout {checkMode}.");
+                }
+                if (cRect.Intersects(_layout.SlateBusDockedSlate) || cRect.Intersects(_layout.WaferWriter))
+                    throw new InvalidOperationException($"[5.4.5] Addendum C: Rejected Covert Mission Slate overlapped hardware in layout {checkMode}.");
+                _activeDeskContrabandItem = null;
+                cSlate.IsVisible = false;
+            }
+
+            // 8. Addendum D: 3-Wafer Fan Header Visibility Across All 4 Layouts + Single-Wafer Top-Peel Unstacking
+            foreach (DeskLayoutMode layMode in Enum.GetValues<DeskLayoutMode>())
+            {
+                DeskLayoutRects lay = DeskLayoutRects.Compute(layMode, true);
+                var p0 = ComputeWaferLeftFanTarget(0, lay);
+                var p1 = ComputeWaferLeftFanTarget(1, lay);
+                var p2 = ComputeWaferLeftFanTarget(2, lay);
+                if (p0.Y - p1.Y < 22 || p1.Y - p2.Y < 22)
+                    throw new InvalidOperationException($"[5.4.5] Addendum D: 3-wafer vertical header stagger < 22px in {layMode}.");
+            }
+
+            config.WaferScoopMode = WaferScoopMode.CenterSwipeScoop;
+            for (int i = 0; i < _deskWafers.Count; i++)
+            {
+                _deskWafers[i].IsEjecting = false;
+                _deskWafers[i].X = 480 + i * 4;
+                _deskWafers[i].Y = 460 + i * 24;
+            }
+            CertWaferCard bottomW = _deskWafers[0];
+            CertWaferCard midW = _deskWafers[1];
+            CertWaferCard topW = _deskWafers[2];
+            int bx0 = bottomW.X, by0 = bottomW.Y, mx0 = midW.X, my0 = midW.Y;
+
+            // Left-click drag the topmost wafer across lower wafers -> ONLY topmost wafer moves!
+            Update(0.016f, new VirtualMouseState { X = topW.X + 20, Y = topW.Y + 10, IsInsideViewport = true, LeftPressed = true, LeftDown = true, Scale = 1.0f });
+            Update(0.016f, new VirtualMouseState { X = 360, Y = 400, IsInsideViewport = true, LeftDown = true, Scale = 1.0f });
+            Update(0.016f, new VirtualMouseState { X = 360, Y = 400, IsInsideViewport = true, LeftDown = false, LeftReleased = true, Scale = 1.0f });
+            if (bottomW.X != bx0 || bottomW.Y != by0 || midW.X != mx0 || midW.Y != my0 || topW.Y > my0 - 10)
+                throw new InvalidOperationException("[5.4.5] Addendum D: Left-drag unstacking moved lower wafers or failed single-wafer top peel.");
+
+            // 9. Addendum E & F: Supersampled PatrickHand & Zero Clipping Under PixelOperatorMono-Bold (+3 offset)
+            FontManager.SetActivePreset("PixelOperatorMono-Bold");
+            FontManager.SetActiveNotesPreset("PatrickHand-Regular");
+            FontManager.SetFontSizeOffset(FontManager.MaxFontSizeOffset);
+
+            int manualInnerW = ManualW - 14;
+            foreach (string line in new[]
+            {
+                "BANNED CARGO (0 EXCEPTIONS):",
+                "LEGAL INERT/BIO NEED MANIFEST.",
+                "BANNED ITEM -> DETAIN VESSEL.",
+                "ASHEN/SILT BIO WAFER = FORGED"
+            })
+            {
+                if (UiText.MeasureWidth(line, 10, denseRow: true) > manualInnerW)
+                    throw new InvalidOperationException($"[5.4.5] Addendum F: Manual CARGO string '{line}' exceeded inner width {manualInnerW}px.");
+            }
+
+            int waferHdrW = WaferCardW - 18;
+            int waferInnerW = WaferCardW - 18;
+            foreach (string wStr in new[] { "BIO-CLEARANCE", "TRANSIT PASS", "CARGO MANIFEST", "REG: ORN-442525", "EXP CYC 2411.08" })
+            {
+                if (UiText.MeasureWidth(wStr, 10, denseRow: true) > Math.Min(waferHdrW, waferInnerW))
+                    throw new InvalidOperationException($"[5.4.5] Addendum F: Cert-Wafer string '{wStr}' clipped wafer width.");
+            }
+
+            int spsInnerW = SpsMiniW - 14;
+            foreach (string sStr in new[] { "[!] HOT WPN", "[!] CRG PWR", "[!] CAM SPF", "[!] BIO HIT", "[VERIFIED]", "[OK] CLEAR", "BIO SCAN", "VIOLET DRAW" })
+            {
+                if (UiText.MeasureWidth(sStr, 10, denseRow: true) > spsInnerW)
+                    throw new InvalidOperationException($"[5.4.5] Addendum F: SPS LOG label '{sStr}' exceeded inner width {spsInnerW}px.");
+            }
+
+            if (UiText.MeasureWidth("[-]", 10, denseRow: true) > 26 - 2)
+                throw new InvalidOperationException("[5.4.5] Addendum F: '[-]' exceeded 26px booklet minimize button.");
+
+            _gameState.AdvanceToDay(config.DayUnlockClimax);
+            foreach (FieldBookletPage pg in FieldBookletWidget.GetUnlockedPages(_gameState, config))
+            {
+                List<string> wrappedNotes = UiText.WrapNotes(pg.BodyText, 11, FieldBookletWidget.OpenW - 36, maxLines: 9);
+                if (wrappedNotes.Count == 0 || !string.Join(" ", wrappedNotes).EndsWith(".", StringComparison.Ordinal))
+                    throw new InvalidOperationException($"[5.4.5] Addendum E: FieldBooklet page '{pg.Tag}' wrapped imperfectly under PatrickHand-Regular.");
+            }
+        }
+        finally
+        {
+            pauseMenu.Close();
+            SuppressModalBriefingForSmokeTest = prevModalSuppress;
+            DevDebugState.SetDeskLayoutMode(savedLayout, config);
+            FontManager.SetActivePreset(savedUiPreset);
             FontManager.SetActiveNotesPreset(savedNotesPreset);
             FontManager.SetFontSizeOffset(prevFontOff);
             SyncLayoutFromConfig();

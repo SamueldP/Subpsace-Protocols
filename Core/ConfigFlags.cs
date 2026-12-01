@@ -4,12 +4,54 @@ using System.Text.RegularExpressions;
 
 namespace SubspaceProtocols.Core;
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
-public enum DeskUpperLayoutMode
+[JsonConverter(typeof(DeskLayoutModeJsonConverter))]
+public enum DeskLayoutMode
 {
-    OptionA_Classic = 0,
-    OptionB1_CommsSwap = 1,
-    OptionB2_CommsSwapFlush = 2
+    LayoutA_B1Baseline = 0,
+    LayoutB_B1Bubbles = 1,
+    LayoutC_VerticalSpine = 2,
+    LayoutD_B1SplitComms = 3
+}
+
+public sealed class DeskLayoutModeJsonConverter : JsonConverter<DeskLayoutMode>
+{
+    public override DeskLayoutMode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int intVal))
+        {
+            return Enum.IsDefined(typeof(DeskLayoutMode), intVal)
+                ? (DeskLayoutMode)intVal
+                : DeskLayoutMode.LayoutA_B1Baseline;
+        }
+
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            string? raw = reader.GetString()?.Trim();
+            if (string.IsNullOrEmpty(raw))
+                return DeskLayoutMode.LayoutA_B1Baseline;
+
+            if (raw.Equals("LayoutB_B1Bubbles", StringComparison.OrdinalIgnoreCase))
+                return DeskLayoutMode.LayoutB_B1Bubbles;
+            if (raw.Equals("LayoutC_VerticalSpine", StringComparison.OrdinalIgnoreCase))
+                return DeskLayoutMode.LayoutC_VerticalSpine;
+            if (raw.Equals("LayoutD_B1SplitComms", StringComparison.OrdinalIgnoreCase))
+                return DeskLayoutMode.LayoutD_B1SplitComms;
+
+            // Legacy configs (OptionA_Classic / OptionB1_CommsSwap / OptionB2_CommsSwapFlush) map safely onto Layout A.
+            return DeskLayoutMode.LayoutA_B1Baseline;
+        }
+
+        if (reader.TokenType != JsonTokenType.Null)
+        {
+            reader.Skip();
+        }
+        return DeskLayoutMode.LayoutA_B1Baseline;
+    }
+
+    public override void Write(Utf8JsonWriter writer, DeskLayoutMode value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(value.ToString());
+    }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -51,9 +93,34 @@ public sealed class ConfigFlags
     [JsonPropertyName("enableDenyTurnBack")]
     public bool EnableDenyTurnBack { get; set; } = false;
 
-    // Booth 04 Upper/Lower-Right Layout Mode (OptionA_Classic / OptionB1_CommsSwap / OptionB2_CommsSwapFlush)
+    // Booth 04 Layout Mode (LayoutA_B1Baseline / LayoutB_B1Bubbles / LayoutC_VerticalSpine / LayoutD_B1SplitComms)
+    private DeskLayoutMode _deskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
+    private bool _hasExplicitDeskLayoutMode;
+
+    [JsonPropertyName("deskLayoutMode")]
+    public DeskLayoutMode DeskLayoutMode
+    {
+        get => _deskLayoutMode;
+        set
+        {
+            _deskLayoutMode = Enum.IsDefined(value) ? value : DeskLayoutMode.LayoutA_B1Baseline;
+            _hasExplicitDeskLayoutMode = true;
+        }
+    }
+
     [JsonPropertyName("deskUpperLayoutMode")]
-    public DeskUpperLayoutMode DeskUpperLayoutMode { get; set; } = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DeskLayoutMode? LegacyDeskUpperLayoutMode
+    {
+        get => null;
+        set
+        {
+            if (!_hasExplicitDeskLayoutMode && value.HasValue)
+            {
+                _deskLayoutMode = Enum.IsDefined(value.Value) ? value.Value : DeskLayoutMode.LayoutA_B1Baseline;
+            }
+        }
+    }
 
     // Procedural Ship Art Renderer (V1_Classic / V2_HiBit)
     [JsonPropertyName("shipArtVersion")]
@@ -380,7 +447,12 @@ public sealed class ConfigFlags
     public static ConfigFlags Load()
     {
         string configPath = Path.Combine(AppContext.BaseDirectory, "data", "config.json");
-        if (!File.Exists(configPath))
+        return LoadFromPath(configPath);
+    }
+
+    public static ConfigFlags LoadFromPath(string configPath)
+    {
+        if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
         {
             return new ConfigFlags();
         }
@@ -397,9 +469,9 @@ public sealed class ConfigFlags
             {
                 loaded.TalkingHeadAdvanceMode = TalkingHeadAdvanceMode.AutoAdvance;
             }
-            if (!Enum.IsDefined(loaded.DeskUpperLayoutMode))
+            if (!Enum.IsDefined(loaded.DeskLayoutMode))
             {
-                loaded.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+                loaded.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
             }
             if (!Enum.IsDefined(loaded.ShipArtVersion))
             {
@@ -642,6 +714,72 @@ public sealed class ConfigFlags
                 bool needsComma = prefix.Length > 0 && !prefix.EndsWith(',') && !prefix.EndsWith('{');
                 updated = prefix + (needsComma ? "," : "") +
                           Environment.NewLine + $"  \"uiFontSizeOffset\": {clampedOffset.ToString(System.Globalization.CultureInfo.InvariantCulture)}" +
+                          Environment.NewLine + "}" + Environment.NewLine;
+            }
+
+            File.WriteAllText(tmpPath, updated);
+            File.Move(tmpPath, configPath, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                    File.Delete(tmpPath);
+            }
+            catch
+            {
+                // Ignore cleanup errors
+            }
+            return false;
+        }
+    }
+
+    public bool TryPersistDeskLayoutMode(bool suppressDiskPersistence = false)
+    {
+        if (suppressDiskPersistence)
+            return false;
+
+        string configPath = Path.Combine(AppContext.BaseDirectory, "data", "config.json");
+        return TryPersistDeskLayoutModeToPath(configPath, DeskLayoutMode, suppressDiskPersistence);
+    }
+
+    public static bool TryPersistDeskLayoutModeToPath(
+        string configPath,
+        DeskLayoutMode mode,
+        bool suppressDiskPersistence = false)
+    {
+        if (suppressDiskPersistence || string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
+            return false;
+
+        string tmpPath = configPath + ".tmp";
+        try
+        {
+            string json = File.ReadAllText(configPath);
+            string modeStr = Enum.IsDefined(mode) ? mode.ToString() : DeskLayoutMode.LayoutA_B1Baseline.ToString();
+
+            Regex newKeyRx = new("(\"deskLayoutMode\"\\s*:\\s*\")([^\"]*)(\")", RegexOptions.IgnoreCase);
+            Regex legacyKeyRx = new("(\"deskUpperLayoutMode\"\\s*:\\s*\")([^\"]*)(\")", RegexOptions.IgnoreCase);
+
+            string updated;
+            if (newKeyRx.IsMatch(json))
+            {
+                updated = newKeyRx.Replace(json, m => m.Groups[1].Value + modeStr + m.Groups[3].Value, 1);
+            }
+            else if (legacyKeyRx.IsMatch(json))
+            {
+                updated = legacyKeyRx.Replace(json, $"\"deskLayoutMode\": \"{modeStr}\"", 1);
+            }
+            else
+            {
+                int insertIdx = json.LastIndexOf('}');
+                if (insertIdx < 0)
+                    return false;
+                string prefix = json[..insertIdx].TrimEnd();
+                bool needsComma = prefix.Length > 0 && !prefix.EndsWith(',') && !prefix.EndsWith('{');
+                updated = prefix + (needsComma ? "," : "") +
+                          Environment.NewLine + $"  \"deskLayoutMode\": \"{modeStr}\"" +
                           Environment.NewLine + "}" + Environment.NewLine;
             }
 

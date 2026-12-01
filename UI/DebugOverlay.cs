@@ -451,32 +451,42 @@ public sealed class DebugOverlay
                 return true;
             }
 
-            // Row 14 (y = PanelY + 416): Live Booth 04 Layout Switcher (A / B1 / B2), Portrait (B) 3x/2x & Ships V1/V2 Toggle
-            if (mouse.IsHit(PanelX + 8, PanelY + 416, 70, 20))
+            // Row 14 (y = PanelY + 416): Live Booth 04 Layout Switcher (A / B / C / D), Portrait 3x/2x & Ships V1/V2 Toggle
+            if (mouse.IsHit(PanelX + 8, PanelY + 416, 65, 20))
             {
-                DevDebugState.SetDeskUpperLayoutMode(DeskUpperLayoutMode.OptionA_Classic, _config);
+                DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutA_B1Baseline, _config);
+                _config.TryPersistDeskLayoutMode(_gameState.SuppressDiskPersistence);
                 AudioHooks.Play("terminal_key_tab");
                 return true;
             }
-            if (mouse.IsHit(PanelX + 82, PanelY + 416, 72, 20))
+            if (mouse.IsHit(PanelX + 75, PanelY + 416, 65, 20))
             {
-                DevDebugState.SetDeskUpperLayoutMode(DeskUpperLayoutMode.OptionB1_CommsSwap, _config);
+                DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutB_B1Bubbles, _config);
+                _config.TryPersistDeskLayoutMode(_gameState.SuppressDiskPersistence);
                 AudioHooks.Play("terminal_key_tab");
                 return true;
             }
-            if (mouse.IsHit(PanelX + 158, PanelY + 416, 72, 20))
+            if (mouse.IsHit(PanelX + 142, PanelY + 416, 65, 20))
             {
-                DevDebugState.SetDeskUpperLayoutMode(DeskUpperLayoutMode.OptionB2_CommsSwapFlush, _config);
+                DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutC_VerticalSpine, _config);
+                _config.TryPersistDeskLayoutMode(_gameState.SuppressDiskPersistence);
                 AudioHooks.Play("terminal_key_tab");
                 return true;
             }
-            if (mouse.IsHit(PanelX + 236, PanelY + 416, 114, 20))
+            if (mouse.IsHit(PanelX + 209, PanelY + 416, 65, 20))
+            {
+                DevDebugState.SetDeskLayoutMode(DeskLayoutMode.LayoutD_B1SplitComms, _config);
+                _config.TryPersistDeskLayoutMode(_gameState.SuppressDiskPersistence);
+                AudioHooks.Play("terminal_key_tab");
+                return true;
+            }
+            if (mouse.IsHit(PanelX + 278, PanelY + 416, 90, 20))
             {
                 _devDebug.TogglePortraitScaleB();
                 AudioHooks.Play("terminal_key_click");
                 return true;
             }
-            if (mouse.IsHit(PanelX + 354, PanelY + 416, 106, 20))
+            if (mouse.IsHit(PanelX + 370, PanelY + 416, 90, 20))
             {
                 _config.ShipArtVersion = _config.ShipArtVersion == ShipArtVersion.V1_Classic
                     ? ShipArtVersion.V2_HiBit
@@ -1297,23 +1307,25 @@ public sealed class DebugOverlay
         DrawDebugButton(mouse, PanelX + 236, PanelY + 392, 224, 20,
             "LOAD DAY 06 AM (HACK DROP)", Palette.CrtAmberPrimary);
 
-        // Row 14: Live Booth 04 Layout Switcher (A / B1 / B2), Portrait (B) 3x/2x & Ships V1/V2 Toggle
-        bool isA = _config.DeskUpperLayoutMode == DeskUpperLayoutMode.OptionA_Classic;
-        bool isB1 = _config.DeskUpperLayoutMode == DeskUpperLayoutMode.OptionB1_CommsSwap;
-        bool isB2 = _config.DeskUpperLayoutMode == DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
-        DrawDebugToggleButton(mouse, PanelX + 8, PanelY + 416, 70, 20, "DESK: A", isA, Palette.ClearanceTeal);
-        DrawDebugToggleButton(mouse, PanelX + 82, PanelY + 416, 72, 20, "DESK: B1", isB1, Palette.ClearanceTeal);
-        DrawDebugToggleButton(mouse, PanelX + 158, PanelY + 416, 72, 20, "DESK: B2", isB2, Palette.ClearanceTeal);
+        // Row 14: Live Booth 04 Layout Switcher (A / B / C / D), Portrait 3x/2x & Ships V1/V2 Toggle
+        bool isA = _config.DeskLayoutMode == DeskLayoutMode.LayoutA_B1Baseline;
+        bool isB = _config.DeskLayoutMode == DeskLayoutMode.LayoutB_B1Bubbles;
+        bool isC = _config.DeskLayoutMode == DeskLayoutMode.LayoutC_VerticalSpine;
+        bool isD = _config.DeskLayoutMode == DeskLayoutMode.LayoutD_B1SplitComms;
+        DrawDebugToggleButton(mouse, PanelX + 8, PanelY + 416, 65, 20, "DESK: A", isA, Palette.ClearanceTeal);
+        DrawDebugToggleButton(mouse, PanelX + 75, PanelY + 416, 65, 20, "DESK: B", isB, Palette.ClearanceTeal);
+        DrawDebugToggleButton(mouse, PanelX + 142, PanelY + 416, 65, 20, "DESK: C", isC, Palette.ClearanceTeal);
+        DrawDebugToggleButton(mouse, PanelX + 209, PanelY + 416, 65, 20, "DESK: D", isD, Palette.ClearanceTeal);
 
         string portraitScaleLabel = _devDebug.Use3xPortraitInLayoutB
-            ? "PORTRAIT: 3x"
-            : "PORTRAIT: 2x";
-        DrawDebugToggleButton(mouse, PanelX + 236, PanelY + 416, 114, 20,
+            ? "PORT: 3x"
+            : "PORT: 2x";
+        DrawDebugToggleButton(mouse, PanelX + 278, PanelY + 416, 90, 20,
             portraitScaleLabel,
-            !isA, Palette.ClearanceTeal);
+            true, Palette.ClearanceTeal);
 
         bool isShipV2 = _config.ShipArtVersion == ShipArtVersion.V2_HiBit;
-        DrawDebugToggleButton(mouse, PanelX + 354, PanelY + 416, 106, 20,
+        DrawDebugToggleButton(mouse, PanelX + 370, PanelY + 416, 90, 20,
             isShipV2 ? "SHIPS: V2" : "SHIPS: V1",
             isShipV2, Palette.ClearanceTeal);
 
@@ -1444,6 +1456,9 @@ public sealed class DebugOverlay
         DrawDebugButton(mouse, sideX, PanelY + 420, sideW, 20, camBtnLabel, Palette.CrtAmberPrimary);
         DrawDebugButton(mouse, sideX, PanelY + 444, sideW, 20, "SPAWN BRIBE", Palette.ClearanceTeal);
         DrawDebugButton(mouse, sideX, PanelY + 468, sideW, 20, "SPAWN IA STING", Palette.AlertCrimson);
+
+        DrawStepperReadout(sideX, PanelY + 496, sideW, 20,
+            $"LAY: {DevDebugState.GetDeskLayoutShortLabel(_config.DeskLayoutMode)}", Palette.ClearanceTeal);
 
         UiText.Draw(UiText.TruncateToWidth($"CPS: {_config.DialogueTypewriterCharsPerSec:0}/{_config.TalkingHeadCharsPerSec:0}", 10, sideW, denseRow: true), sideX, PanelY + 628, 10, Palette.CrtAmberDimmed, denseRow: true);
         UiText.Draw(UiText.TruncateToWidth("[F1/`] CLOSE DEBUG", 10, sideW, denseRow: true), sideX, PanelY + 646, 10, Palette.WeatheredGunmetalEdge, denseRow: true);

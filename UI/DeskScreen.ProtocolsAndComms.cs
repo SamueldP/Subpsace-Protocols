@@ -678,13 +678,6 @@ public sealed partial class DeskScreen
             return true;
         }
 
-        // Single-clicking [!] SPOOFED COMMS directly confronts Viewscreen Portrait -> "Demand video feed."
-        if (hitTarget == ReviewTarget.SpsMiniScreenCommsSpoof && _reviewFirstSelection == ReviewTarget.None)
-        {
-            EvaluateProtocolReviewPair(ReviewTarget.SpsMiniScreenCommsSpoof, ReviewTarget.ViewscreenPortrait);
-            return true;
-        }
-
         if (_reviewFirstSelection == ReviewTarget.None)
         {
             _reviewFirstSelection = hitTarget;
@@ -794,33 +787,8 @@ public sealed partial class DeskScreen
             return ReviewTarget.WaferWriterModule;
         }
 
-        // Day 2+ SPS Anomaly Mini-Screen: strictly selectable evidence source inside Protocol Review mode (up to 4 rows)
-        if (IsSpsUnlocked && _spsLoggedAnomalies.Count > 0)
-        {
-            int maxRows = Math.Min(4, _spsLoggedAnomalies.Count);
-            for (int i = 0; i < maxRows; i++)
-            {
-                SpsAnomalyEntry entry = _spsLoggedAnomalies[i];
-                if (entry.IsCooled)
-                    continue;
-
-                ReviewTarget rowTarget = entry.Kind switch
-                {
-                    SpsAnomalyKind.HotWeaponMount => ReviewTarget.SpsMiniScreenHotWeapons,
-                    SpsAnomalyKind.SpoofedComms => ReviewTarget.SpsMiniScreenCommsSpoof,
-                    SpsAnomalyKind.BioContamination => ReviewTarget.SpsMiniScreenBioAnomaly,
-                    _ => ReviewTarget.SpsMiniScreenCargoPower
-                };
-                if (!IsReviewTargetUnlocked(rowTarget))
-                    continue;
-
-                Rectangle rowRect = GetSpsMiniAnomalyRowRect(i, maxRows);
-                if (mouse.IsHit(rowRect))
-                {
-                    return rowTarget;
-                }
-            }
-        }
+        // Day 2+ SPS Anomaly Mini-Screen rows act as direct 1-click Interrogate triggers (Addendum A),
+        // never 2-item Protocol Review pairing targets (eliminating SPS-vs-SPS false contradictions).
 
         if (IsReviewTargetUnlocked(ReviewTarget.SpsLensConduit) && _spsEnabled && mouse.IsHit(_lastSpsLensRect))
         {
@@ -956,8 +924,8 @@ public sealed partial class DeskScreen
                 }
                 else if (activeTab == 3 && IsCargoManualTabUnlocked)
                 {
-                    int bannedRowsH = CargoCatalog.Load().BannedCargoList.Count * 20;
-                    if (mouse.IsHit(mx + 6, my + 54, item.Width - 12, bannedRowsH))
+                    int bannedRowsH = CargoCatalog.Load().BannedCargoList.Count * 18 + 4;
+                    if (mouse.IsHit(mx + 6, my + 50, item.Width - 12, bannedRowsH))
                         return ReviewTarget.ReferenceManualCargoBannedEntry;
                 }
 
@@ -968,6 +936,282 @@ public sealed partial class DeskScreen
         }
 
         return ReviewTarget.None;
+    }
+
+    /// <summary>
+    /// Addendum A: Clicking any active [!] alert on the SPS Anomaly Mini-Screen issues a direct 1-click
+    /// Comms Interrogation challenge to the vessel (both inside and outside Protocol Review mode).
+    /// </summary>
+    internal bool TryHandleSpsMiniScreenDirectInterrogate(VirtualMouseState mouse)
+    {
+        if (!mouse.LeftPressed || !IsSpsUnlocked || _activeShip == null || !IsShipInspectableForReview)
+            return false;
+
+        if (_hostileRefusalActive || HasActiveProtocolFaultTrace || _isTransmittingMissingWafer)
+            return false;
+
+        if (_spsLoggedAnomalies.Count == 0 || !mouse.IsHit(SpsMiniX, SpsMiniY, SpsMiniW, SpsMiniH))
+            return false;
+
+        int maxRows = Math.Min(4, _spsLoggedAnomalies.Count);
+        for (int i = 0; i < maxRows; i++)
+        {
+            SpsAnomalyEntry entry = _spsLoggedAnomalies[i];
+            if (entry.IsCooled)
+                continue;
+
+            Rectangle rowRect = GetSpsMiniAnomalyRowRect(i, maxRows);
+            if (!mouse.IsHit(rowRect))
+                continue;
+
+            _protocolReviewModeActive = false;
+            _reviewFirstSelection = ReviewTarget.None;
+            InterrogateSpsLoggedAnomaly(entry);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void InterrogateSpsLoggedAnomaly(SpsAnomalyEntry entry)
+    {
+        if (_activeShip == null)
+            return;
+
+        ShipGroundTruth truth = _activeShip.GroundTruth;
+        switch (entry.Kind)
+        {
+            case SpsAnomalyKind.SpoofedComms:
+            {
+                if (!IsFaceBribesUnlocked)
+                    return;
+
+                entry.WasVerified = true;
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.SpoofedBrokenCamera) ||
+                    (truth.UsesStaticViewscreen && truth.ActualCommsPowered))
+                {
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.SpoofedBrokenCamera,
+                        "SPOOFED CAMERA: BRIDGE COMMS POWERED ON SPS",
+                        ReviewTarget.SpsMiniScreenCommsSpoof,
+                        ReviewTarget.ViewscreenPortrait);
+                }
+                else
+                {
+                    LogNoDiscrepancyDetected(ReviewTarget.SpsMiniScreenCommsSpoof, ReviewTarget.ViewscreenPortrait);
+                }
+                return;
+            }
+
+            case SpsAnomalyKind.HotWeaponMount:
+            {
+                if (_pendingWeaponsOrder)
+                {
+                    _reviewStatusNote = "AWAITING WEAPONS...";
+                    AudioHooks.Play("terminal_key_click");
+                    return;
+                }
+
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.SpoofedWeaponsHot) ||
+                    (truth.HasSpoofedWeapons && truth.ActualWeaponsHot && !truth.ActualShieldsUp))
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.SpoofedWeaponsHot,
+                        "SPOOFED WEAPONS: SLATE 'OFFLINE' vs HOT SPS MOUNT",
+                        ReviewTarget.SpsMiniScreenHotWeapons,
+                        ReviewTarget.DataSlateWeapons);
+                }
+                else if (_captainRefusedCompliance)
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.RefusedShieldsOrWeaponsCompliance,
+                        "OUTRIGHT REFUSAL TO POWER DOWN WEAPONS",
+                        ReviewTarget.SpsMiniScreenHotWeapons,
+                        ReviewTarget.ViewportShipHull);
+                }
+                else if (truth.ActualWeaponsHot && !truth.ActualShieldsUp)
+                {
+                    _pendingWeaponsOrder = true;
+                    _complianceTimer = _activeShip.ComplianceDelaySeconds;
+                    _reviewStatusNote = "ORDER: PWR DOWN WPN.";
+                    AudioHooks.Play("terminal_key_confirm");
+                    EnqueueOfficerLine("Power down weapons.", CommsTextTone.ClearanceTeal);
+                }
+                else
+                {
+                    LogNoDiscrepancyDetected(ReviewTarget.SpsMiniScreenHotWeapons, ReviewTarget.DataSlateWeapons);
+                }
+                return;
+            }
+
+            case SpsAnomalyKind.VioletCargoPower:
+            {
+                if (!IsCargoPowerUnlocked || truth.ActualShieldsUp)
+                    return;
+
+                if (IsWaferWriterOperational &&
+                    truth.ExpectsCargoManifestWafer &&
+                    truth.CargoManifestInitiallyOmitted &&
+                    !truth.CargoManifestTransmitted &&
+                    !truth.OmittedManifestIsDishonest)
+                {
+                    entry.IsCooled = true;
+                    entry.WasVerified = true;
+                    _noFaultTraceTimer = NoFaultTraceDurationSeconds;
+                    _noFaultTargetA = ReviewTarget.SpsMiniScreenCargoPower;
+                    _noFaultTargetB = ReviewTarget.WaferWriterModule;
+                    _reviewStatusNote = "REQUESTING MANIFEST...";
+                    _transmittingMissingWaferType = CertWaferType.CargoManifest;
+                    _isTransmittingMissingWafer = true;
+                    _missingWaferTransmitElapsed = 0f;
+                    AudioHooks.Play("terminal_key_confirm");
+                    // TODO: USER DIALOGUE PASS
+                    EnqueueOfficerLine("SPS shows cargo power draw. Transmit your Cargo Manifest.", CommsTextTone.ClearanceTeal);
+                    EnqueueCaptainLine(
+                        $"CAPT: \"{_activeShip.HonestOmittedManifestReplyLine}\"",
+                        CommsTextTone.AmberPrimary,
+                        preDelaySeconds: 0.18f,
+                        showReceivingIndicatorDuringPreDelay: true,
+                        suppressAutoReceivingLag: true);
+                    return;
+                }
+
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.WithheldIllicitCargoManifest) ||
+                    (truth.ExpectsCargoManifestWafer &&
+                     truth.CargoManifestInitiallyOmitted &&
+                     !truth.CargoManifestTransmitted &&
+                     truth.OmittedManifestIsDishonest))
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.WithheldIllicitCargoManifest,
+                        "WITHHELD CARGO MANIFEST PACKET",
+                        ReviewTarget.SpsMiniScreenCargoPower,
+                        ReviewTarget.WaferWriterModule);
+                    return;
+                }
+
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.BannedCargoItem))
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.BannedCargoItem,
+                        $"SPS VIOLET POWERED CONTRABAND ({truth.WaferCargoManifestItem.ToUpperInvariant()})",
+                        ReviewTarget.SpsMiniScreenCargoPower,
+                        ReviewTarget.CargoManifestWafer);
+                    return;
+                }
+
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.UnexplainedCargoPowerDraw))
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.UnexplainedCargoPowerDraw,
+                        "SPS VIOLET POWER DRAW IN DECLARED HOLD",
+                        ReviewTarget.SpsMiniScreenCargoPower,
+                        ReviewTarget.DataSlateCargo);
+                    return;
+                }
+
+                // Honest powered freight (or draw already explained by manifest)
+                entry.IsCooled = true;
+                entry.WasVerified = true;
+                _noFaultTraceTimer = NoFaultTraceDurationSeconds;
+                _noFaultTargetA = ReviewTarget.SpsMiniScreenCargoPower;
+                _noFaultTargetB = ReviewTarget.CargoManifestWafer;
+                _reviewStatusNote = "CARGO DRAW ACCOUNTED.";
+                AudioHooks.Play("terminal_key_confirm");
+                // TODO: USER DIALOGUE PASS
+                EnqueueOfficerLine("SPS reads active power in your hold.", CommsTextTone.ClearanceTeal);
+                EnqueueCaptainLine(
+                    "CAPT: \"Thermal coils on our declared freight—manifest checks out.\"",
+                    CommsTextTone.AmberPrimary,
+                    preDelaySeconds: 0.16f,
+                    showReceivingIndicatorDuringPreDelay: true,
+                    suppressAutoReceivingLag: true);
+                return;
+            }
+
+            case SpsAnomalyKind.BioContamination:
+            {
+                if (!IsBioQuarantineUnlocked || truth.ActualShieldsUp)
+                    return;
+
+                if (IsWaferWriterOperational &&
+                    truth.ExpectsBioClearanceWafer &&
+                    truth.BioClearanceInitiallyOmitted &&
+                    !truth.BioClearanceTransmitted &&
+                    !truth.BioClearanceOmittedIsDishonest)
+                {
+                    entry.IsCooled = true;
+                    entry.WasVerified = true;
+                    _noFaultTraceTimer = NoFaultTraceDurationSeconds;
+                    _noFaultTargetA = ReviewTarget.SpsMiniScreenBioAnomaly;
+                    _noFaultTargetB = ReviewTarget.WaferWriterModule;
+                    _reviewStatusNote = "REQUESTING BIO WAFER...";
+                    _transmittingMissingWaferType = CertWaferType.BioClearance;
+                    _isTransmittingMissingWafer = true;
+                    _missingWaferTransmitElapsed = 0f;
+                    AudioHooks.Play("terminal_key_confirm");
+                    // TODO: USER DIALOGUE PASS
+                    EnqueueOfficerLine("SPS detects live bio-matter. Transmit Bio-Clearance wafer.", CommsTextTone.ClearanceTeal);
+                    EnqueueCaptainLine(
+                        $"CAPT: \"{_activeShip.HonestOmittedBioWaferReplyLine}\"",
+                        CommsTextTone.AmberPrimary,
+                        preDelaySeconds: 0.18f,
+                        showReceivingIndicatorDuringPreDelay: true,
+                        suppressAutoReceivingLag: true);
+                    return;
+                }
+
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.MissingBioClearanceWafer) ||
+                    (truth.ExpectsBioClearanceWafer &&
+                     truth.BioClearanceInitiallyOmitted &&
+                     !truth.BioClearanceTransmitted &&
+                     truth.BioClearanceOmittedIsDishonest))
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.MissingBioClearanceWafer,
+                        "MISSING REQUIRED BIO-CLEARANCE WAFER",
+                        ReviewTarget.SpsMiniScreenBioAnomaly,
+                        ReviewTarget.WaferWriterModule);
+                    return;
+                }
+
+                if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.UndeclaredBioContamination) ||
+                    !truth.ExpectsBioClearanceWafer)
+                {
+                    entry.WasVerified = true;
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.UndeclaredBioContamination,
+                        "UNDECLARED BIO-CONTAMINATION (SPS GREEN)",
+                        ReviewTarget.SpsMiniScreenBioAnomaly,
+                        ReviewTarget.DataSlateCargo);
+                    return;
+                }
+
+                // Vessel carries declared biological lot + Bio-Clearance wafer (valid OR forged permit for inspection)
+                entry.IsCooled = true;
+                entry.WasVerified = true;
+                _noFaultTraceTimer = NoFaultTraceDurationSeconds;
+                _noFaultTargetA = ReviewTarget.SpsMiniScreenBioAnomaly;
+                _noFaultTargetB = ReviewTarget.BioClearanceWafer;
+                _reviewStatusNote = "CHECK BIO WAFER.";
+                AudioHooks.Play("terminal_key_confirm");
+                // TODO: USER DIALOGUE PASS
+                EnqueueOfficerLine("SPS flags biological load in hold.", CommsTextTone.ClearanceTeal);
+                EnqueueCaptainLine(
+                    "CAPT: \"Declared specimen cargo—our Bio-Clearance wafer is on your desk.\"",
+                    CommsTextTone.AmberPrimary,
+                    preDelaySeconds: 0.16f,
+                    showReceivingIndicatorDuringPreDelay: true,
+                    suppressAutoReceivingLag: true);
+                return;
+            }
+        }
     }
 
     private void TryTriggerOrReportDuplicateFault(
@@ -997,6 +1241,19 @@ public sealed partial class DeskScreen
     {
         if (_activeShip == null)
             return;
+
+        static bool IsSpsMiniScreenTarget(ReviewTarget t) =>
+            t is ReviewTarget.SpsMiniScreenHotWeapons
+                or ReviewTarget.SpsMiniScreenCargoPower
+                or ReviewTarget.SpsMiniScreenCommsSpoof
+                or ReviewTarget.SpsMiniScreenBioAnomaly;
+
+        // Addendum A: SPS LOG alerts are direct 1-click Interrogate prompts; never pair SPS rows against each other.
+        if (IsSpsMiniScreenTarget(a) && IsSpsMiniScreenTarget(b))
+        {
+            LogNoDiscrepancyDetected(a, b);
+            return;
+        }
 
         bool IsPair(ReviewTarget x, ReviewTarget y) => (a == x && b == y) || (a == y && b == x);
         static bool IsManualRegistryTarget(ReviewTarget t) =>
@@ -1556,7 +1813,9 @@ public sealed partial class DeskScreen
         if (IsBioQuarantineUnlocked &&
             (a == ReviewTarget.SpsMiniScreenBioAnomaly || b == ReviewTarget.SpsMiniScreenBioAnomaly))
         {
-            if (truth.ActualCargoBioSignature && !truth.ActualShieldsUp)
+            bool isUndeclaredBio = truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.UndeclaredBioContamination) ||
+                                   (truth.ActualCargoBioSignature && !truth.ExpectsBioClearanceWafer);
+            if (isUndeclaredBio && !truth.ActualShieldsUp)
             {
                 foreach (SpsAnomalyEntry entry in _spsLoggedAnomalies)
                 {
@@ -1752,6 +2011,36 @@ public sealed partial class DeskScreen
     // =========================================================================
     // Thematic CRT Dialogue Transcript Scrolling & Click-to-Finish (w = 16 amber pixel scrollbar)
     // =========================================================================
+    private int GetEffectiveTranscriptVisibleRows(DeskLayoutRects layout)
+    {
+        bool bribeBarVisible = HasActiveEncryptedBribePromptBar;
+        return bribeBarVisible
+            ? Math.Max(3, layout.TranscriptVisibleRows - 2)
+            : layout.TranscriptVisibleRows;
+    }
+
+    internal Rectangle GetLayoutBTranscriptToggleRect() =>
+        new(_layout.Transcript.X + 4, _layout.Transcript.Y + 2, 104, 14);
+
+    private bool TryHandleLayoutBTranscriptToggleClick(VirtualMouseState mouse)
+    {
+        if (_layout.Mode != DeskLayoutMode.LayoutB_B1Bubbles)
+            return false;
+
+        if (!mouse.IsHit(GetLayoutBTranscriptToggleRect()))
+            return false;
+
+        if (IsProtocolReviewUnlocked && _protocolReviewModeActive)
+        {
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        _layoutBManualTranscriptView = !_layoutBManualTranscriptView;
+        AudioHooks.Play("terminal_key_tab");
+        return true;
+    }
+
     private void HandleTranscriptScrollInput(VirtualMouseState mouse)
     {
         if (MathF.Abs(mouse.WheelMove) < 0.01f)
@@ -1760,8 +2049,9 @@ public sealed partial class DeskScreen
         if (!mouse.IsHit(_layout.Transcript.X, _layout.Transcript.Y, _layout.Transcript.W, _layout.Transcript.H))
             return;
 
+        int visibleRows = GetEffectiveTranscriptVisibleRows(_layout);
         List<WrappedTranscriptRow> wrapped = WrapTranscriptForDisplay(_layout.TranscriptTextMaxPx);
-        int maxTop = Math.Max(0, wrapped.Count - _layout.TranscriptVisibleRows);
+        int maxTop = Math.Max(0, wrapped.Count - visibleRows);
         if (maxTop == 0)
             return;
 
@@ -1776,8 +2066,9 @@ public sealed partial class DeskScreen
         int upBtnY = _layout.Transcript.Y + 18;
         int downBtnY = _layout.Transcript.Bottom - 18;
 
+        int visibleRows = GetEffectiveTranscriptVisibleRows(_layout);
         List<WrappedTranscriptRow> wrapped = WrapTranscriptForDisplay(_layout.TranscriptTextMaxPx);
-        int maxTop = Math.Max(0, wrapped.Count - _layout.TranscriptVisibleRows);
+        int maxTop = Math.Max(0, wrapped.Count - visibleRows);
 
         if (mouse.IsHit(barX, upBtnY, ScrollbarW, 16))
         {
@@ -1798,7 +2089,7 @@ public sealed partial class DeskScreen
 
     private bool TryHandleTranscriptClickToFinish(VirtualMouseState mouse)
     {
-        int clickableW = _layout.Transcript.W - ScrollbarW - 4;
+        int clickableW = IsLayoutBBubbleViewActive ? _layout.Transcript.W - 8 : _layout.Transcript.W - ScrollbarW - 4;
         if (!mouse.IsHit(_layout.Transcript.X, _layout.Transcript.Y, clickableW, _layout.Transcript.H))
             return false;
 
@@ -1830,166 +2121,587 @@ public sealed partial class DeskScreen
         return false;
     }
 
+    internal static void StripCommsConsolePrefix(
+        string rawText,
+        CommsSpeakerKind speaker,
+        out string speakerTag,
+        out string cleanBody)
+    {
+        string text = rawText.Trim();
+        speakerTag = speaker == CommsSpeakerKind.Officer ? "BOOTH 04" : "CAPTAIN";
+
+        if (text.StartsWith("> BOOTH 04:", StringComparison.OrdinalIgnoreCase))
+        {
+            speakerTag = "BOOTH 04";
+            text = text["> BOOTH 04:".Length..].Trim();
+        }
+        else if (text.StartsWith("CAPT:", StringComparison.OrdinalIgnoreCase))
+        {
+            speakerTag = "CAPTAIN";
+            text = text["CAPT:".Length..].Trim();
+        }
+        else if (text.StartsWith("HAIL [", StringComparison.OrdinalIgnoreCase))
+        {
+            int closeBracket = text.IndexOf("]:", StringComparison.Ordinal);
+            if (closeBracket >= 0)
+            {
+                speakerTag = text[6..closeBracket].Trim();
+                text = text[(closeBracket + 2)..].Trim();
+            }
+        }
+        else if (speaker == CommsSpeakerKind.Captain)
+        {
+            int colonIdx = text.IndexOf(':');
+            if (colonIdx > 0 && colonIdx <= 24)
+            {
+                string prefix = text[..colonIdx].Trim();
+                speakerTag = prefix.ToUpperInvariant();
+                text = text[(colonIdx + 1)..].Trim();
+            }
+        }
+
+        if (text.Length >= 2 && text[0] == '"' && text[^1] == '"')
+        {
+            text = text[1..^1].Trim();
+        }
+        else if (text.StartsWith('"'))
+        {
+            text = text[1..].TrimStart();
+        }
+
+        cleanBody = text;
+    }
+
     // =========================================================================
-    // CRT Comms Dialogue Log (A: 908,40,364,216 [14 rows] | B1/B2: 680,40,364,172 [11 rows])
+    // CRT Comms Dialogue Log (Layouts A / B / C / D)
     // =========================================================================
     private void DrawCrtCommsDialogueLog(VirtualMouseState mouse)
     {
         DeskRect tr = _layout.Transcript;
         bool bribeBarVisible = HasActiveEncryptedBribePromptBar;
-        int visibleRows = bribeBarVisible
-            ? Math.Max(3, _layout.TranscriptVisibleRows - 2)
-            : _layout.TranscriptVisibleRows;
+        int visibleRows = GetEffectiveTranscriptVisibleRows(_layout);
         bool faultLocked = HasActiveProtocolFaultTrace;
+        bool isLayoutC = _layout.Mode == DeskLayoutMode.LayoutC_VerticalSpine;
+        bool isLayoutD = _layout.Mode == DeskLayoutMode.LayoutD_B1SplitComms;
+        bool isLayoutB = _layout.Mode == DeskLayoutMode.LayoutB_B1Bubbles;
+
+        Color borderCol = faultLocked
+            ? Palette.AlertCrimson
+            : (isLayoutC && !(_protocolReviewModeActive && IsProtocolReviewUnlocked)
+                ? Palette.WeatheredGunmetalEdge
+                : Palette.OxidizedBronzeWorn);
 
         Raylib.DrawRectangle(tr.X, tr.Y, tr.W, tr.H, Palette.DeepSpaceVoid);
-        Raylib.DrawRectangleLines(tr.X, tr.Y, tr.W, tr.H,
-            faultLocked ? Palette.AlertCrimson : Palette.OxidizedBronzeWorn);
+        Raylib.DrawRectangleLines(tr.X, tr.Y, tr.W, tr.H, borderCol);
 
         // Header bar
         Raylib.DrawRectangle(tr.X + 1, tr.Y + 1, tr.W - 2, 16, Palette.OutlineVoid);
         Raylib.DrawLine(tr.X + 1, tr.Y + 17, tr.Right - 1, tr.Y + 17, Palette.WeatheredGunmetalEdge);
+
         string channelTitle = _preShiftStage switch
         {
             PreShiftStage.Day1VorstLiveHail or PreShiftStage.Day3KordaniLiveHail => "INTERNAL COMMS // CMDR. VORST",
             PreShiftStage.Day2NixaLiveHail or PreShiftStage.Day8NixaLiveHail or PreShiftStage.Day15ForemanLiveHail => "INTERNAL COMMS // REGEER NIXA",
-            _ => "CRT COMMS DIALOGUE LOG"
+            _ => isLayoutC ? "COMMS TRANSCRIPT" : (isLayoutD ? "CRT COMMS // SPLIT" : "CRT COMMS DIALOGUE LOG")
         };
         Color channelCol = IsPreShiftTalkingHeadHailActive
             ? (IsPreShiftBrengopHailActive ? Palette.CrtAmberPrimary : Palette.AlertCrimson)
-            : Palette.CrtAmberPrimary;
-        UiText.Draw(TruncateByPixelWidth(channelTitle, 10, tr.W - 14), tr.X + 8, tr.Y + 4, 10, channelCol);
+            : (isLayoutC ? Palette.CrtAmberDimmed : Palette.CrtAmberPrimary);
 
-        List<WrappedTranscriptRow> wrapped = WrapTranscriptForDisplay(_layout.TranscriptTextMaxPx);
-        int maxTop = Math.Max(0, wrapped.Count - visibleRows);
-        if (_transcriptAutoFollowBottom)
+        if (isLayoutB)
         {
-            _transcriptScrollTopLine = maxTop;
+            DrawLayoutBHeaderToggleAndChannel(mouse, tr, channelTitle, channelCol);
         }
         else
         {
-            _transcriptScrollTopLine = Math.Clamp(_transcriptScrollTopLine, 0, maxTop);
+            UiText.Draw(TruncateByPixelWidth(channelTitle, 10, tr.W - 14), tr.X + 8, tr.Y + 4, 10, channelCol);
         }
 
-        int drawY = tr.Y + 22;
-        int endIdx = Math.Min(wrapped.Count, _transcriptScrollTopLine + visibleRows);
-        bool cursorBlinkOn = ((int)(_elapsedVisualTime * 7.0f) % 2) == 0;
-        int maxCursorRight = tr.Right - ScrollbarW - 6;
-        int firstVisibleStmtRow = -1;
-        int lastVisibleStmtRow = -1;
-
-        for (int i = _transcriptScrollTopLine; i < endIdx; i++)
+        if (IsLayoutBBubbleViewActive)
         {
-            if (wrapped[i].IsStatementEvidence)
-            {
-                int visOffset = i - _transcriptScrollTopLine;
-                if (firstVisibleStmtRow < 0) firstVisibleStmtRow = visOffset;
-                lastVisibleStmtRow = visOffset;
-            }
+            DrawLayoutBBubbleStage(tr, bribeBarVisible);
         }
-
-        if (firstVisibleStmtRow >= 0)
+        else
         {
-            int stmtX = tr.X + 4;
-            int stmtY = tr.Y + 21 + firstVisibleStmtRow * 13;
-            int stmtW = tr.W - ScrollbarW - 8;
-            int stmtH = (lastVisibleStmtRow - firstVisibleStmtRow + 1) * 13 + 1;
-
-            if (IsTargetFaultHighlighted(ReviewTarget.CommsTranscriptStatement))
+            List<WrappedTranscriptRow> wrapped = WrapTranscriptForDisplay(_layout.TranscriptTextMaxPx);
+            int maxTop = Math.Max(0, wrapped.Count - visibleRows);
+            if (_transcriptAutoFollowBottom)
             {
-                Color fCol = GetFaultPulseColor();
-                Raylib.DrawRectangle(stmtX, stmtY, stmtW, stmtH, Palette.BrownDwarfGlowDeep);
-                Raylib.DrawRectangleLines(stmtX, stmtY, stmtW, stmtH, fCol);
-            }
-            else if (_protocolReviewModeActive && IsShipInspectableForReview && IsReviewTargetUnlocked(ReviewTarget.CommsTranscriptStatement))
-            {
-                bool hovered = mouse.IsHit(stmtX, stmtY, stmtW, stmtH);
-                bool selected = _reviewFirstSelection == ReviewTarget.CommsTranscriptStatement;
-                if (hovered || selected)
-                {
-                    Raylib.DrawRectangle(stmtX, stmtY, stmtW, stmtH, new Color(46, 36, 18, 180));
-                }
-                DrawReviewHotspotOutline(mouse, stmtX, stmtY, stmtW, stmtH, selected);
-            }
-        }
-
-        for (int i = _transcriptScrollTopLine; i < endIdx; i++)
-        {
-            WrappedTranscriptRow row = wrapped[i];
-            UiText.Draw(row.Line, tr.X + 8, drawY, 10, row.Col);
-            if (row.ShowTypingCursor && cursorBlinkOn)
-            {
-                int cx = tr.X + 8 + UiText.MeasureWidth(row.Line, 10) + 2;
-                if (cx + 5 <= maxCursorRight)
-                {
-                    Raylib.DrawRectangle(cx, drawY + 1, 5, 8, row.Col);
-                }
-            }
-            drawY += 13;
-        }
-
-        DrawThematicCrtScrollbar(mouse, wrapped.Count, maxTop, visibleRows);
-
-        if (bribeBarVisible && _activeShip != null)
-        {
-            GetEncryptedBribeBarRects(out Rectangle barRect, out Rectangle acceptBtn, out Rectangle rejectBtn);
-            int bx = (int)barRect.X;
-            int by = (int)barRect.Y;
-            int bw = (int)barRect.Width;
-            int bh = (int)barRect.Height;
-            bool armed = _bribeState == EncounterBribeState.Accepted;
-
-            Raylib.DrawRectangle(bx, by, bw, bh, armed ? new Color(36, 26, 12, 245) : Palette.OutlineVoid);
-            Raylib.DrawRectangleLines(bx, by, bw, bh, armed ? Palette.CrtAmberPrimary : Palette.OxidizedBronzeWorn);
-
-            int textMaxW = (int)acceptBtn.X - bx - 8;
-            string bribeLabel = armed
-                ? $"BRIBE ARMED (+{_activeShip.Slate.BribeOfferScrip} SC)"
-                : $"ENC BRIBE: +{_activeShip.Slate.BribeOfferScrip} SC";
-            UiText.Draw(
-                UiText.TruncateToWidth(bribeLabel, 10, Math.Max(40, textMaxW), denseRow: true),
-                bx + 6, by + 6, 10, Palette.CrtAmberPrimary, denseRow: true);
-
-            if (!armed)
-            {
-                bool accHov = !_protocolReviewModeActive && _bribeArmDelayTimer <= 0f && mouse.IsHit(acceptBtn);
-                Raylib.DrawRectangle((int)acceptBtn.X, (int)acceptBtn.Y, (int)acceptBtn.Width, (int)acceptBtn.Height,
-                    accHov ? Palette.OxidizedBronzeShadow : Palette.WeatheredGunmetalMid);
-                Raylib.DrawRectangleLines((int)acceptBtn.X, (int)acceptBtn.Y, (int)acceptBtn.Width, (int)acceptBtn.Height,
-                    accHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
-                const string accTxt = "[ACCEPT]";
-                int aw = UiText.MeasureWidth(accTxt, 10, denseRow: true);
-                UiText.Draw(accTxt, (int)acceptBtn.X + ((int)acceptBtn.Width - aw) / 2, (int)acceptBtn.Y + 3, 10,
-                    accHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal, denseRow: true);
-
-                bool rejHov = !_protocolReviewModeActive && _bribeArmDelayTimer <= 0f && mouse.IsHit(rejectBtn);
-                Raylib.DrawRectangle((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
-                    rejHov ? Palette.BrownDwarfGlowDeep : Palette.WeatheredGunmetalMid);
-                Raylib.DrawRectangleLines((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
-                    rejHov ? Palette.AlertCrimson : Palette.WeatheredGunmetalEdge);
-                const string rejTxt = "[REJECT]";
-                int rw = UiText.MeasureWidth(rejTxt, 10, denseRow: true);
-                UiText.Draw(rejTxt, (int)rejectBtn.X + ((int)rejectBtn.Width - rw) / 2, (int)rejectBtn.Y + 3, 10,
-                    rejHov ? Palette.AlertCrimson : Palette.CrtAmberDimmed, denseRow: true);
+                _transcriptScrollTopLine = maxTop;
             }
             else
             {
-                bool canHov = !_protocolReviewModeActive && mouse.IsHit(rejectBtn);
-                Raylib.DrawRectangle((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
-                    canHov ? Palette.BrownDwarfGlowDeep : Palette.WeatheredGunmetalMid);
-                Raylib.DrawRectangleLines((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
-                    canHov ? Palette.AlertCrimson : Palette.CrtAmberPrimary);
-                const string canTxt = "[CANCEL]";
-                int cw = UiText.MeasureWidth(canTxt, 10, denseRow: true);
-                UiText.Draw(canTxt, (int)rejectBtn.X + ((int)rejectBtn.Width - cw) / 2, (int)rejectBtn.Y + 3, 10,
-                    canHov ? Palette.AlertCrimson : Palette.CrtAmberPrimary, denseRow: true);
+                _transcriptScrollTopLine = Math.Clamp(_transcriptScrollTopLine, 0, maxTop);
             }
+
+            int drawY = tr.Y + 22;
+            int endIdx = Math.Min(wrapped.Count, _transcriptScrollTopLine + visibleRows);
+            bool cursorBlinkOn = ((int)(_elapsedVisualTime * 7.0f) % 2) == 0;
+            int innerRight = tr.Right - ScrollbarW - 6;
+            int firstVisibleStmtRow = -1;
+            int lastVisibleStmtRow = -1;
+
+            for (int i = _transcriptScrollTopLine; i < endIdx; i++)
+            {
+                if (wrapped[i].IsStatementEvidence)
+                {
+                    int visOffset = i - _transcriptScrollTopLine;
+                    if (firstVisibleStmtRow < 0) firstVisibleStmtRow = visOffset;
+                    lastVisibleStmtRow = visOffset;
+                }
+            }
+
+            if (firstVisibleStmtRow >= 0)
+            {
+                int stmtX = tr.X + 4;
+                int stmtY = tr.Y + 21 + firstVisibleStmtRow * 13;
+                int stmtW = isLayoutD
+                    ? Math.Min(tr.W - ScrollbarW - 8, (int)MathF.Floor(_layout.TranscriptTextMaxPx * 0.78f) + 12)
+                    : tr.W - ScrollbarW - 8;
+                int stmtH = (lastVisibleStmtRow - firstVisibleStmtRow + 1) * 13 + 1;
+
+                if (IsTargetFaultHighlighted(ReviewTarget.CommsTranscriptStatement))
+                {
+                    Color fCol = GetFaultPulseColor();
+                    Raylib.DrawRectangle(stmtX, stmtY, stmtW, stmtH, Palette.BrownDwarfGlowDeep);
+                    Raylib.DrawRectangleLines(stmtX, stmtY, stmtW, stmtH, fCol);
+                }
+                else if (_protocolReviewModeActive && IsShipInspectableForReview && IsReviewTargetUnlocked(ReviewTarget.CommsTranscriptStatement))
+                {
+                    bool hovered = mouse.IsHit(stmtX, stmtY, stmtW, stmtH);
+                    bool selected = _reviewFirstSelection == ReviewTarget.CommsTranscriptStatement;
+                    if (hovered || selected)
+                    {
+                        Raylib.DrawRectangle(stmtX, stmtY, stmtW, stmtH, new Color(46, 36, 18, 180));
+                    }
+                    DrawReviewHotspotOutline(mouse, stmtX, stmtY, stmtW, stmtH, selected);
+                }
+            }
+
+            for (int i = _transcriptScrollTopLine; i < endIdx; i++)
+            {
+                WrappedTranscriptRow row = wrapped[i];
+                int rowW = UiText.MeasureWidth(row.Line, 10);
+                int rowX = tr.X + 8;
+
+                if (isLayoutD)
+                {
+                    if (row.Speaker == CommsSpeakerKind.Officer)
+                    {
+                        rowX = Math.Max(tr.X + 10, innerRight - 4 - rowW);
+                        Raylib.DrawRectangle(innerRight - 1, drawY + 1, 2, 10, Palette.ClearanceTeal);
+                    }
+                    else if (row.Speaker == CommsSpeakerKind.Captain)
+                    {
+                        rowX = tr.X + 11;
+                        Raylib.DrawRectangle(tr.X + 5, drawY + 1, 2, 10, Palette.CrtAmberDimmed);
+                    }
+                    else
+                    {
+                        rowX = tr.X + 8 + Math.Max(0, (innerRight - (tr.X + 8) - rowW) / 2);
+                    }
+                }
+
+                UiText.Draw(row.Line, rowX, drawY, 10, row.Col);
+                if (row.ShowTypingCursor && cursorBlinkOn)
+                {
+                    int cx = rowX + rowW + 2;
+                    if (cx + 5 <= innerRight)
+                    {
+                        Raylib.DrawRectangle(cx, drawY + 1, 5, 8, row.Col);
+                    }
+                }
+                drawY += 13;
+            }
+
+            DrawThematicCrtScrollbar(mouse, wrapped.Count, maxTop, visibleRows);
+        }
+
+        if (bribeBarVisible && _activeShip != null)
+        {
+            DrawEncryptedBribePromptBar(mouse);
         }
 
         float crtCollapseT = Math.Clamp((ClockOutPowerDownProgress - 0.06f) / 0.28f, 0f, 1f);
         if (crtCollapseT > 0.001f)
         {
             DrawCrtPowerDownCollapse(tr.X + 1, tr.Y + 18, tr.W - 2, tr.H - 19, crtCollapseT);
+        }
+    }
+
+    private void DrawLayoutBHeaderToggleAndChannel(VirtualMouseState mouse, DeskRect tr, string channelTitle, Color channelCol)
+    {
+        Rectangle togRect = GetLayoutBTranscriptToggleRect();
+        bool inReview = IsProtocolReviewUnlocked && _protocolReviewModeActive;
+        bool hovered = !inReview && mouse.IsHit(togRect);
+        string btnTxt = inReview
+            ? "[REVIEW LOG]"
+            : (_layoutBManualTranscriptView ? "[BUBBLES]" : "[TRANSCRIPT]");
+
+        Color btnBg = hovered ? Palette.OxidizedBronzeShadow : Palette.WeatheredGunmetalMid;
+        Color btnBorder = inReview
+            ? Palette.ClearanceTeal
+            : (hovered ? Palette.CrtAmberPrimary : (_layoutBManualTranscriptView ? Palette.CrtAmberPrimary : Palette.ClearanceTeal));
+        Color btnFg = inReview ? Palette.ClearanceTeal : (hovered ? Palette.CrtAmberPrimary : btnBorder);
+
+        Raylib.DrawRectangle((int)togRect.X, (int)togRect.Y, (int)togRect.Width, (int)togRect.Height, btnBg);
+        Raylib.DrawRectangleLines((int)togRect.X, (int)togRect.Y, (int)togRect.Width, (int)togRect.Height, btnBorder);
+        int btw = UiText.MeasureWidth(btnTxt, 10, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth(btnTxt, 10, (int)togRect.Width - 6, denseRow: true),
+            (int)togRect.X + Math.Max(3, ((int)togRect.Width - btw) / 2), (int)togRect.Y + 2, 10, btnFg, denseRow: true);
+
+        int titleX = (int)togRect.X + (int)togRect.Width + 8;
+        int titleMaxW = tr.Right - titleX - 8;
+        string headerStatus = IsPreShiftTalkingHeadHailActive
+            ? channelTitle
+            : (_commsQueue.IsWaitingReceiving
+                ? "[RECEIVING...]"
+                : (_activeShip != null ? $"LIVE // {_activeShip.Slate.RegistrationCode}" : "COMMS // STANDBY"));
+        UiText.Draw(UiText.TruncateToWidth(headerStatus, 10, titleMaxW, denseRow: true), titleX, tr.Y + 4, 10,
+            IsPreShiftTalkingHeadHailActive ? channelCol : Palette.CrtAmberDimmed, denseRow: true);
+    }
+
+    private void DrawLayoutBBubbleStage(DeskRect tr, bool bribeBarVisible)
+    {
+        int stageTop = tr.Y + 21;
+        int stageBottom = bribeBarVisible ? (tr.Bottom - 29) : (tr.Bottom - 6);
+        int stageH = stageBottom - stageTop;
+        if (stageH <= 24)
+            return;
+
+        // Subtle oscilloscope backdrop grid inside stage
+        for (int sy = stageTop + 6; sy < stageBottom; sy += 12)
+        {
+            Raylib.DrawLine(tr.X + 4, sy, tr.Right - 4, sy, new Color(18, 24, 30, 255));
+        }
+
+        // Pull latest External Speaker & Booth 04 lines (supporting active typewriter streaming)
+        string extRaw = string.Empty;
+        CommsTextTone extTone = CommsTextTone.AmberPrimary;
+        bool extTyping = false;
+        string offRaw = string.Empty;
+        CommsTextTone offTone = CommsTextTone.ClearanceTeal;
+        bool offTyping = false;
+
+        if (_commsQueue.IsTypingActiveLine)
+        {
+            if (_commsQueue.ActiveSpeaker == CommsSpeakerKind.Captain)
+            {
+                extRaw = _commsQueue.ActiveVisibleText;
+                extTone = _commsQueue.ActiveTone;
+                extTyping = true;
+            }
+            else if (_commsQueue.ActiveSpeaker == CommsSpeakerKind.Officer)
+            {
+                offRaw = _commsQueue.ActiveVisibleText;
+                offTone = _commsQueue.ActiveTone;
+                offTyping = true;
+            }
+        }
+
+        IReadOnlyList<CommsTranscriptLine> committed = _commsQueue.CommittedLines;
+        for (int i = committed.Count - 1; i >= 0 && (extRaw.Length == 0 || offRaw.Length == 0); i--)
+        {
+            CommsTranscriptLine line = committed[i];
+            if (extRaw.Length == 0 && line.Speaker == CommsSpeakerKind.Captain)
+            {
+                extRaw = line.Text;
+                extTone = line.Tone;
+            }
+            else if (offRaw.Length == 0 && line.Speaker == CommsSpeakerKind.Officer)
+            {
+                offRaw = line.Text;
+                offTone = line.Tone;
+            }
+        }
+
+        if (extRaw.Length == 0 && offRaw.Length == 0)
+        {
+            // Fallback to latest 1-2 System cues when no spoken dialogue is active yet
+            List<CommsTranscriptLine> sysLines = [];
+            for (int i = committed.Count - 1; i >= 0 && sysLines.Count < 2; i--)
+            {
+                if (committed[i].Speaker == CommsSpeakerKind.System)
+                {
+                    sysLines.Add(committed[i]);
+                }
+            }
+            sysLines.Reverse();
+
+            int cy = stageTop + Math.Max(8, stageH / 2 - sysLines.Count * 14);
+            foreach (CommsTranscriptLine sl in sysLines)
+            {
+                List<string> wrapped = WrapTextByPixelWidth(sl.Text, 10, tr.W - 24, maxLines: 2, denseRow: true);
+                foreach (string wl in wrapped)
+                {
+                    if (cy + 12 > stageBottom) break;
+                    int lw = UiText.MeasureWidth(wl, 10, denseRow: true);
+                    UiText.Draw(wl, tr.X + Math.Max(8, (tr.W - lw) / 2), cy, 10, ToneToColor(sl.Tone), denseRow: true);
+                    cy += 13;
+                }
+                cy += 4;
+            }
+            return;
+        }
+
+        bool showBoth = extRaw.Length > 0 && offRaw.Length > 0;
+        int extMaxLines = bribeBarVisible ? 2 : (showBoth ? 3 : 4);
+        int offMaxLines = bribeBarVisible ? 1 : 2;
+        int extBottom = stageTop + 2;
+
+        if (extRaw.Length > 0)
+        {
+            StripCommsConsolePrefix(extRaw, CommsSpeakerKind.Captain, out string extTag, out string extBody);
+            if (extTyping && string.IsNullOrEmpty(extBody))
+                extBody = "...";
+
+            int maxBubbleW = tr.W - 36;
+            int innerMaxW = maxBubbleW - 14;
+            List<string> extLines = WrapTextByPixelWidth(extBody, 10, innerMaxW, extMaxLines, denseRow: true);
+            if (extLines.Count == 0 && extBody.Length > 0)
+            {
+                extLines.Add(TruncateByPixelWidth(extBody, 10, innerMaxW, denseRow: true));
+            }
+
+            int contentW = UiText.MeasureWidth(extTag, 10, denseRow: true);
+            foreach (string l in extLines)
+            {
+                contentW = Math.Max(contentW, UiText.MeasureWidth(l, 10, denseRow: true));
+            }
+
+            int bW = Math.Clamp(contentW + 16, 112, maxBubbleW);
+            int bH = 16 + Math.Max(1, extLines.Count) * 13;
+            if (showBoth && stageTop + bH + 34 > stageBottom && extLines.Count > 1)
+            {
+                extLines = extLines.Take(1).ToList();
+                bH = 16 + 13;
+            }
+
+            int bX = tr.Right - 14 - bW;
+            int bY = stageTop + 2;
+            Color rimCol = ToneToColor(extTone);
+            Color fillCol = extTone == CommsTextTone.AlertCrimson ? new Color(36, 14, 16, 250) : new Color(30, 22, 12, 250);
+
+            Raylib.DrawRectangle(bX, bY, bW, bH, fillCol);
+            Raylib.DrawRectangleLines(bX, bY, bW, bH, rimCol);
+            // Right-pointing pixel pointer tail aimed toward Hailing Viewscreen
+            int tailY = bY + Math.Min(16, bH - 8);
+            Raylib.DrawRectangle(bX + bW, tailY, 4, 4, fillCol);
+            Raylib.DrawLine(bX + bW, tailY - 1, bX + bW + 5, tailY + 2, rimCol);
+            Raylib.DrawLine(bX + bW, tailY + 4, bX + bW + 5, tailY + 2, rimCol);
+
+            UiText.Draw(UiText.TruncateToWidth(extTag, 10, bW - 14, denseRow: true), bX + 7, bY + 3, 10, rimCol, denseRow: true);
+            for (int r = 0; r < extLines.Count; r++)
+            {
+                UiText.Draw(extLines[r], bX + 7, bY + 15 + r * 13, 10, Palette.CrtAmberPrimary, denseRow: true);
+            }
+            extBottom = bY + bH;
+        }
+
+        if (offRaw.Length > 0 && extBottom + 32 <= stageBottom)
+        {
+            StripCommsConsolePrefix(offRaw, CommsSpeakerKind.Officer, out string offTag, out string offBody);
+            if (offTyping && string.IsNullOrEmpty(offBody))
+                offBody = "...";
+
+            int maxBubbleW = tr.W - 44;
+            int innerMaxW = maxBubbleW - 14;
+            List<string> offLines = WrapTextByPixelWidth(offBody, 10, innerMaxW, offMaxLines, denseRow: true);
+            if (offLines.Count == 0 && offBody.Length > 0)
+            {
+                offLines.Add(TruncateByPixelWidth(offBody, 10, innerMaxW, denseRow: true));
+            }
+
+            int contentW = UiText.MeasureWidth(offTag, 10, denseRow: true);
+            foreach (string l in offLines)
+            {
+                contentW = Math.Max(contentW, UiText.MeasureWidth(l, 10, denseRow: true));
+            }
+
+            int bW = Math.Clamp(contentW + 16, 106, maxBubbleW);
+            int bH = 16 + Math.Max(1, offLines.Count) * 13;
+            while (extBottom + 4 + bH > stageBottom && offLines.Count > 1)
+            {
+                offLines.RemoveAt(offLines.Count - 1);
+                bH = 16 + offLines.Count * 13;
+            }
+
+            if (extBottom + 4 + bH <= stageBottom)
+            {
+                int bX = tr.X + 12;
+                int bY = Math.Max(extBottom + 4, stageBottom - bH - 2);
+                Color rimCol = Palette.ClearanceTeal;
+                Color fillCol = new(12, 26, 28, 250);
+
+                Raylib.DrawRectangle(bX, bY, bW, bH, fillCol);
+                Raylib.DrawRectangleLines(bX, bY, bW, bH, rimCol);
+                // Left-pointing lower pixel pointer tail above Slate Bus
+                int tailY = bY + bH - 9;
+                Raylib.DrawRectangle(bX - 4, tailY, 4, 4, fillCol);
+                Raylib.DrawLine(bX - 5, tailY + 2, bX, tailY - 1, rimCol);
+                Raylib.DrawLine(bX - 5, tailY + 2, bX, tailY + 4, rimCol);
+
+                UiText.Draw(UiText.TruncateToWidth(offTag, 10, bW - 14, denseRow: true), bX + 7, bY + 3, 10, rimCol, denseRow: true);
+                for (int r = 0; r < offLines.Count; r++)
+                {
+                    UiText.Draw(offLines[r], bX + 7, bY + 15 + r * 13, 10, Palette.ClearanceTeal, denseRow: true);
+                }
+            }
+        }
+    }
+
+    private void DrawLayoutCSeamSpeechBubbles()
+    {
+        if (_layout.Mode != DeskLayoutMode.LayoutC_VerticalSpine ||
+            _protocolReviewModeActive ||
+            ClockOutPowerDownProgress > 0.01f)
+        {
+            return;
+        }
+
+        bool isTypingSpoken = _commsQueue.IsTypingActiveLine &&
+                              _commsQueue.ActiveSpeaker is CommsSpeakerKind.Captain or CommsSpeakerKind.Officer;
+        if (!isTypingSpoken && _layoutCSeamBubbleHoldTimer <= 0.02f)
+            return;
+
+        CommsSpeakerKind speaker = CommsSpeakerKind.System;
+        CommsTextTone tone = CommsTextTone.AmberPrimary;
+        string raw = string.Empty;
+
+        if (isTypingSpoken)
+        {
+            speaker = _commsQueue.ActiveSpeaker;
+            tone = _commsQueue.ActiveTone;
+            raw = _commsQueue.ActiveVisibleText;
+        }
+        else if (_layoutCSeamBubbleSawTyping)
+        {
+            IReadOnlyList<CommsTranscriptLine> lines = _commsQueue.CommittedLines;
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                if (lines[i].Speaker is CommsSpeakerKind.Captain or CommsSpeakerKind.Officer)
+                {
+                    speaker = lines[i].Speaker;
+                    tone = lines[i].Tone;
+                    raw = lines[i].Text;
+                    break;
+                }
+            }
+        }
+
+        if (speaker == CommsSpeakerKind.System || string.IsNullOrWhiteSpace(raw))
+            return;
+
+        StripCommsConsolePrefix(raw, speaker, out string speakerTag, out string cleanBody);
+        if (string.IsNullOrEmpty(cleanBody))
+            return;
+
+        float fadeAlpha = isTypingSpoken ? 1.0f : Math.Clamp(_layoutCSeamBubbleHoldTimer / 0.45f, 0f, 1f);
+        byte a = (byte)Math.Clamp((int)MathF.Round(fadeAlpha * 246f), 0, 246);
+        if (a < 18)
+            return;
+
+        bool isOfficer = speaker == CommsSpeakerKind.Officer;
+        int maxLines = HasActiveEncryptedBribePromptBar ? 2 : 3;
+        int maxBubbleW = isOfficer ? 236 : 244;
+        List<string> wrapped = WrapTextByPixelWidth(cleanBody, 10, maxBubbleW - 14, maxLines, denseRow: true);
+        if (wrapped.Count == 0)
+            return;
+
+        int contentW = UiText.MeasureWidth(speakerTag, 10, denseRow: true);
+        foreach (string line in wrapped)
+        {
+            contentW = Math.Max(contentW, UiText.MeasureWidth(line, 10, denseRow: true));
+        }
+
+        int bW = Math.Clamp(contentW + 16, 104, maxBubbleW);
+        int bH = 16 + wrapped.Count * 13;
+        int bX = isOfficer ? (_layout.SlateBus.Right - 8) : (_layout.Viewscreen.Right - 8);
+        int bY = isOfficer ? (_layout.SlateBus.Y + 4) : (_layout.Viewscreen.Y + 16);
+
+        Color baseRim = isOfficer ? Palette.ClearanceTeal : ToneToColor(tone);
+        Color rimCol = new(baseRim.R, baseRim.G, baseRim.B, a);
+        Color fillCol = isOfficer
+            ? new Color((byte)12, (byte)26, (byte)28, a)
+            : (tone == CommsTextTone.AlertCrimson
+                ? new Color((byte)36, (byte)14, (byte)16, a)
+                : new Color((byte)30, (byte)22, (byte)12, a));
+        Color textCol = isOfficer
+            ? new Color(Palette.ClearanceTeal.R, Palette.ClearanceTeal.G, Palette.ClearanceTeal.B, a)
+            : new Color(Palette.CrtAmberPrimary.R, Palette.CrtAmberPrimary.G, Palette.CrtAmberPrimary.B, a);
+
+        Raylib.DrawRectangle(bX, bY, bW, bH, fillCol);
+        Raylib.DrawRectangleLines(bX, bY, bW, bH, rimCol);
+
+        // Left-pointing tail aiming into Viewscreen portrait or Slate Bus without intercepting mouse clicks
+        int tailY = bY + 10;
+        Raylib.DrawRectangle(bX - 4, tailY, 4, 4, fillCol);
+        Raylib.DrawLine(bX - 6, tailY + 2, bX, tailY - 1, rimCol);
+        Raylib.DrawLine(bX - 6, tailY + 2, bX, tailY + 4, rimCol);
+
+        UiText.Draw(UiText.TruncateToWidth(speakerTag, 10, bW - 14, denseRow: true), bX + 7, bY + 3, 10, rimCol, denseRow: true);
+        for (int r = 0; r < wrapped.Count; r++)
+        {
+            UiText.Draw(wrapped[r], bX + 7, bY + 15 + r * 13, 10, textCol, denseRow: true);
+        }
+    }
+
+    private void DrawEncryptedBribePromptBar(VirtualMouseState mouse)
+    {
+        if (_activeShip == null)
+            return;
+
+        GetEncryptedBribeBarRects(out Rectangle barRect, out Rectangle acceptBtn, out Rectangle rejectBtn);
+        int bx = (int)barRect.X;
+        int by = (int)barRect.Y;
+        int bw = (int)barRect.Width;
+        int bh = (int)barRect.Height;
+        bool armed = _bribeState == EncounterBribeState.Accepted;
+
+        Raylib.DrawRectangle(bx, by, bw, bh, armed ? new Color(36, 26, 12, 245) : Palette.OutlineVoid);
+        Raylib.DrawRectangleLines(bx, by, bw, bh, armed ? Palette.CrtAmberPrimary : Palette.OxidizedBronzeWorn);
+
+        int textMaxW = (int)acceptBtn.X - bx - 8;
+        string bribeLabel = armed
+            ? $"BRIBE ARMED (+{_activeShip.Slate.BribeOfferScrip} SC)"
+            : $"ENC BRIBE: +{_activeShip.Slate.BribeOfferScrip} SC";
+        UiText.Draw(
+            UiText.TruncateToWidth(bribeLabel, 10, Math.Max(40, textMaxW), denseRow: true),
+            bx + 6, by + 6, 10, Palette.CrtAmberPrimary, denseRow: true);
+
+        if (!armed)
+        {
+            bool accHov = !_protocolReviewModeActive && _bribeArmDelayTimer <= 0f && mouse.IsHit(acceptBtn);
+            Raylib.DrawRectangle((int)acceptBtn.X, (int)acceptBtn.Y, (int)acceptBtn.Width, (int)acceptBtn.Height,
+                accHov ? Palette.OxidizedBronzeShadow : Palette.WeatheredGunmetalMid);
+            Raylib.DrawRectangleLines((int)acceptBtn.X, (int)acceptBtn.Y, (int)acceptBtn.Width, (int)acceptBtn.Height,
+                accHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
+            const string accTxt = "[ACCEPT]";
+            int aw = UiText.MeasureWidth(accTxt, 10, denseRow: true);
+            UiText.Draw(accTxt, (int)acceptBtn.X + ((int)acceptBtn.Width - aw) / 2, (int)acceptBtn.Y + 3, 10,
+                accHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal, denseRow: true);
+
+            bool rejHov = !_protocolReviewModeActive && _bribeArmDelayTimer <= 0f && mouse.IsHit(rejectBtn);
+            Raylib.DrawRectangle((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                rejHov ? Palette.BrownDwarfGlowDeep : Palette.WeatheredGunmetalMid);
+            Raylib.DrawRectangleLines((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                rejHov ? Palette.AlertCrimson : Palette.WeatheredGunmetalEdge);
+            const string rejTxt = "[REJECT]";
+            int rw = UiText.MeasureWidth(rejTxt, 10, denseRow: true);
+            UiText.Draw(rejTxt, (int)rejectBtn.X + ((int)rejectBtn.Width - rw) / 2, (int)rejectBtn.Y + 3, 10,
+                rejHov ? Palette.AlertCrimson : Palette.CrtAmberDimmed, denseRow: true);
+        }
+        else
+        {
+            bool canHov = !_protocolReviewModeActive && mouse.IsHit(rejectBtn);
+            Raylib.DrawRectangle((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                canHov ? Palette.BrownDwarfGlowDeep : Palette.WeatheredGunmetalMid);
+            Raylib.DrawRectangleLines((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                canHov ? Palette.AlertCrimson : Palette.CrtAmberPrimary);
+            const string canTxt = "[CANCEL]";
+            int cw = UiText.MeasureWidth(canTxt, 10, denseRow: true);
+            UiText.Draw(canTxt, (int)rejectBtn.X + ((int)rejectBtn.Width - cw) / 2, (int)rejectBtn.Y + 3, 10,
+                canHov ? Palette.AlertCrimson : Palette.CrtAmberPrimary, denseRow: true);
         }
     }
 
@@ -2213,8 +2925,8 @@ public sealed partial class DeskScreen
             case ReviewTarget.ReferenceManualCargoBannedEntry:
             {
                 DraggableDeskItem manual = _deskItems[DeskItemId.ReferenceManual];
-                int bannedH = CargoCatalog.Load().BannedCargoList.Count * 20;
-                rect = new Rectangle(manual.X + 6, manual.Y + 54, manual.Width - 12, bannedH);
+                int bannedH = CargoCatalog.Load().BannedCargoList.Count * 18 + 4;
+                rect = new Rectangle(manual.X + 6, manual.Y + 50, manual.Width - 12, bannedH);
                 return manual.IsVisible;
             }
             case ReviewTarget.CommsTranscriptStatement:
@@ -2318,14 +3030,18 @@ public sealed partial class DeskScreen
     private readonly record struct WrappedTranscriptRow(
         string Line,
         Color Col,
+        CommsSpeakerKind Speaker = CommsSpeakerKind.System,
         bool ShowTypingCursor = false,
         bool IsStatementEvidence = false);
 
     internal bool TryGetVisibleTranscriptStatementRect(out Rectangle rect)
     {
         rect = default;
+        if (IsLayoutBBubbleViewActive)
+            return false;
+
         DeskRect tr = _layout.Transcript;
-        int visibleRows = _layout.TranscriptVisibleRows;
+        int visibleRows = GetEffectiveTranscriptVisibleRows(_layout);
         List<WrappedTranscriptRow> wrapped = WrapTranscriptForDisplay(_layout.TranscriptTextMaxPx);
         int maxTop = Math.Max(0, wrapped.Count - visibleRows);
         int topLine = _transcriptAutoFollowBottom ? maxTop : Math.Clamp(_transcriptScrollTopLine, 0, maxTop);
@@ -2346,10 +3062,14 @@ public sealed partial class DeskScreen
         if (firstVis < 0)
             return false;
 
+        int stmtW = _layout.Mode == DeskLayoutMode.LayoutD_B1SplitComms
+            ? Math.Min(tr.W - ScrollbarW - 8, (int)MathF.Floor(_layout.TranscriptTextMaxPx * 0.78f) + 12)
+            : tr.W - ScrollbarW - 8;
+
         rect = new Rectangle(
             tr.X + 4,
             tr.Y + 21 + firstVis * 13,
-            tr.W - ScrollbarW - 8,
+            stmtW,
             (lastVis - firstVis + 1) * 13 + 1);
         return true;
     }
@@ -2453,13 +3173,21 @@ public sealed partial class DeskScreen
 
     private List<WrappedTranscriptRow> WrapTranscriptForDisplay(int maxPixelWidth)
     {
+        bool isSplitD = _layout.Mode == DeskLayoutMode.LayoutD_B1SplitComms;
+        int splitMaxPx = Math.Max(96, (int)MathF.Floor(maxPixelWidth * 0.78f));
+
         List<WrappedTranscriptRow> output = [];
         foreach (CommsTranscriptLine entry in _commsQueue.CommittedLines)
         {
             Color col = ToneToColor(entry.Tone);
-            foreach (string line in WrapTextByPixelWidth(entry.Text, fontSize: 10, maxPixelWidth, maxLines: 64))
+            int entryMaxPx = (isSplitD && entry.Speaker != CommsSpeakerKind.System) ? splitMaxPx : maxPixelWidth;
+            foreach (string line in WrapTextByPixelWidth(entry.Text, fontSize: 10, entryMaxPx, maxLines: 64))
             {
-                output.Add(new WrappedTranscriptRow(line, col, IsStatementEvidence: entry.IsCaptainStatementEvidence));
+                output.Add(new WrappedTranscriptRow(
+                    line,
+                    col,
+                    Speaker: entry.Speaker,
+                    IsStatementEvidence: entry.IsCaptainStatementEvidence));
             }
         }
 
@@ -2469,9 +3197,11 @@ public sealed partial class DeskScreen
             string fullText = _commsQueue.ActiveFullText;
             int visibleCount = _commsQueue.ActiveVisibleCharCount;
             Color activeCol = ToneToColor(_commsQueue.ActiveTone);
+            CommsSpeakerKind activeSpeaker = _commsQueue.ActiveSpeaker;
             bool activeStmt = _commsQueue.ActiveIsCaptainStatementEvidence;
+            int activeMaxPx = (isSplitD && activeSpeaker != CommsSpeakerKind.System) ? splitMaxPx : maxPixelWidth;
 
-            List<string> fullWrapped = WrapTextByPixelWidth(fullText, fontSize: 10, maxPixelWidth, maxLines: 64);
+            List<string> fullWrapped = WrapTextByPixelWidth(fullText, fontSize: 10, activeMaxPx, maxLines: 64);
             int remaining = visibleCount;
             int lastAddedIdx = -1;
 
@@ -2483,14 +3213,23 @@ public sealed partial class DeskScreen
 
                 if (remaining >= rowText.Length)
                 {
-                    output.Add(new WrappedTranscriptRow(rowText, activeCol, IsStatementEvidence: activeStmt));
+                    output.Add(new WrappedTranscriptRow(
+                        rowText,
+                        activeCol,
+                        Speaker: activeSpeaker,
+                        IsStatementEvidence: activeStmt));
                     lastAddedIdx = output.Count - 1;
                     // Account for the space separator between wrapped lines
                     remaining -= rowText.Length + 1;
                 }
                 else
                 {
-                    output.Add(new WrappedTranscriptRow(rowText[..remaining], activeCol, ShowTypingCursor: true, IsStatementEvidence: activeStmt));
+                    output.Add(new WrappedTranscriptRow(
+                        rowText[..remaining],
+                        activeCol,
+                        Speaker: activeSpeaker,
+                        ShowTypingCursor: true,
+                        IsStatementEvidence: activeStmt));
                     lastAddedIdx = output.Count - 1;
                     remaining = 0;
                     break;
@@ -2507,13 +3246,13 @@ public sealed partial class DeskScreen
         {
             float pulseT = 0.35f + 0.65f * (0.5f + 0.5f * MathF.Sin(_elapsedVisualTime * 8.0f));
             Color pulseCol = BlendRgb(Palette.WeatheredGunmetalEdge, Palette.CrtAmberPrimary, pulseT);
-            output.Add(new WrappedTranscriptRow("[RECEIVING...]", pulseCol));
+            output.Add(new WrappedTranscriptRow("[RECEIVING...]", pulseCol, Speaker: CommsSpeakerKind.System));
         }
         else if (_commsQueue.IsWaitingTalkingHeadClickAdvance)
         {
             float pulseT = 0.35f + 0.65f * (0.5f + 0.5f * MathF.Sin(_elapsedVisualTime * 6.5f));
             Color pulseCol = BlendRgb(Palette.CrtAmberDimmed, Palette.CrtAmberPrimary, pulseT);
-            output.Add(new WrappedTranscriptRow("[CLICK / SPACE]", pulseCol));
+            output.Add(new WrappedTranscriptRow("[CLICK / SPACE]", pulseCol, Speaker: CommsSpeakerKind.System));
         }
 
         return output;

@@ -52,6 +52,9 @@ public sealed partial class DeskScreen
         _activeDeskContrabandItem = picked;
         _gameState.PocketItems.RemoveAt(clickedIdx);
         _contrabandSlateInSlateBus = false;
+        _contrabandPulledDirectlyFromPocket = true;
+        _contrabandPreDragX = LapPocketX + 36;
+        _contrabandPreDragY = Math.Max(_layout.FreeDeskRestMinY, LapPocketY - ContrabandSlateH - 8);
 
         DeskRect bounds = _layout.FreeDragBounds;
         DraggableDeskItem cItem = _deskItems[DeskItemId.ContrabandSlate];
@@ -214,6 +217,12 @@ public sealed partial class DeskScreen
                     _draggingItemId = null;
                     AudioHooks.Play("citation_buzz");
                     return true;
+                }
+                if (!_contrabandSlateInSlateBus)
+                {
+                    _contrabandPulledDirectlyFromPocket = false;
+                    _contrabandPreDragX = item.X;
+                    _contrabandPreDragY = item.Y;
                 }
                 if (!(_isDownloadingToBlankSlate && _phase == EncounterPhase.DownloadingProtocols && _contrabandSlateInSlateBus))
                 {
@@ -454,11 +463,11 @@ public sealed partial class DeskScreen
         else if (_manualActiveTab == 3 && cargoUnlocked)
         {
             IReadOnlyList<BannedCargoEntry> banned = CargoCatalog.Load().BannedCargoList;
-            int listStartY = my + 54;
+            int listStartY = my + 50;
             if (mouse.X >= mx + 6 && mouse.X <= mx + w - 6 &&
-                mouse.Y >= listStartY && mouse.Y < listStartY + banned.Count * 20)
+                mouse.Y >= listStartY && mouse.Y < listStartY + banned.Count * 18)
             {
-                int idx = (mouse.Y - listStartY) / 20;
+                int idx = (mouse.Y - listStartY) / 18;
                 if (idx >= 0 && idx < banned.Count)
                 {
                     _selectedManualBannedCargoIndex = idx;
@@ -881,6 +890,15 @@ public sealed partial class DeskScreen
         _fieldBooklet.IsOpen = true;
         _fieldBooklet.SelectPageByTag(unlockTag, _gameState, _config);
         SyncFieldBookletItemSize();
+
+        if (!SuppressModalBriefingForSmokeTest &&
+            _deskItems.TryGetValue(DeskItemId.FieldBooklet, out DraggableDeskItem? modalItem))
+        {
+            _isUnlockDayBookletModalActive = true;
+            modalItem.X = (Constants.VirtualWidth - modalItem.Width) / 2;
+            modalItem.Y = (Constants.VirtualHeight - modalItem.Height) / 2;
+        }
+
         BringDeskItemToFront(DeskItemId.FieldBooklet);
         _gameState.SaveToDisk();
     }
@@ -1748,28 +1766,28 @@ public sealed partial class DeskScreen
         {
             CargoCatalog catalog = CargoCatalog.Load();
             UiText.Draw(
-                UiText.TruncateToWidth("PERMANENT BANNED CARGO (0 EXCEPTIONS):", 10, w - 14, denseRow: true),
+                UiText.TruncateToWidth("BANNED CARGO (0 EXCEPTIONS):", 10, w - 14, denseRow: true),
                 x + 7,
-                y + 40,
+                y + 38,
                 10,
                 Palette.AlertCrimson,
                 denseRow: true);
 
             int listX = x + 6;
-            int listY = y + 54;
+            int listY = y + 50;
             int listW = w - 12;
-            int listH = catalog.BannedCargoList.Count * 20;
+            int listH = catalog.BannedCargoList.Count * 18;
 
             for (int i = 0; i < catalog.BannedCargoList.Count; i++)
             {
                 BannedCargoEntry bEntry = catalog.BannedCargoList[i];
-                int ry = listY + i * 20;
-                bool hovered = mouse.IsHit(listX, ry, listW, 19);
+                int ry = listY + i * 18;
+                bool hovered = mouse.IsHit(listX, ry, listW, 17);
                 bool selected = i == _selectedManualBannedCargoIndex;
 
-                Raylib.DrawRectangle(listX, ry, listW, 19,
+                Raylib.DrawRectangle(listX, ry, listW, 17,
                     hovered || selected ? Palette.OxidizedBronzeShadow : Palette.DeepSpaceVoid);
-                Raylib.DrawRectangleLines(listX, ry, listW, 19,
+                Raylib.DrawRectangleLines(listX, ry, listW, 17,
                     hovered ? Palette.CrtAmberPrimary : Palette.WeatheredGunmetalEdge);
 
                 Color tagCol = bEntry.SpsViolet
@@ -1781,11 +1799,11 @@ public sealed partial class DeskScreen
                 UiText.Draw(
                     UiText.TruncateToWidth(leftText, 10, listW - tagW - 14, denseRow: true),
                     listX + 5,
-                    ry + 4,
+                    ry + 3,
                     10,
                     Palette.CrtAmberPrimary,
                     denseRow: true);
-                UiText.Draw(rightTag, listX + listW - tagW - 5, ry + 4, 10, tagCol, denseRow: true);
+                UiText.Draw(rightTag, listX + listW - tagW - 5, ry + 3, 10, tagCol, denseRow: true);
             }
 
             if (IsTargetFaultHighlighted(ReviewTarget.ReferenceManualCargoBannedEntry))
@@ -1799,26 +1817,28 @@ public sealed partial class DeskScreen
                 DrawReviewHotspotOutline(mouse, listX, listY, listW, listH, _reviewFirstSelection == ReviewTarget.ReferenceManualCargoBannedEntry);
             }
 
+            int ruleStartY = listY + listH + 4; // y + 144 (fits 3 lines inside ManualH = 192 with >= 5px bottom margin)
+            Raylib.DrawLine(x + 6, ruleStartY - 2, x + w - 7, ruleStartY - 2, Palette.WeatheredGunmetalEdge);
             UiText.Draw(
-                UiText.TruncateToWidth("INERT & REG. BIO LEGAL W/ MANIFEST.", 10, w - 14, denseRow: true),
+                UiText.TruncateToWidth("LEGAL INERT/BIO NEED MANIFEST.", 10, w - 14, denseRow: true),
                 x + 7,
-                y + 158,
+                ruleStartY + 1,
                 10,
                 Palette.ClearanceTeal,
                 denseRow: true);
             UiText.Draw(
-                UiText.TruncateToWidth("PAIR BANNED ITEM -> DETAIN IMMEDIATELY.", 10, w - 14, denseRow: true),
+                UiText.TruncateToWidth("BANNED ITEM -> DETAIN VESSEL.", 10, w - 14, denseRow: true),
                 x + 7,
-                y + 172,
+                ruleStartY + 14,
                 10,
                 Palette.CrtAmberDimmed,
                 denseRow: true);
             if (IsBioQuarantineUnlocked)
             {
                 UiText.Draw(
-                    UiText.TruncateToWidth("ASHEN SPORES / SILT WORMS BIO = FORGED", 10, w - 14, denseRow: true),
+                    UiText.TruncateToWidth("ASHEN/SILT BIO WAFER = FORGED", 10, w - 14, denseRow: true),
                     x + 7,
-                    y + 186,
+                    ruleStartY + 27,
                     10,
                     Palette.AlertCrimson,
                     denseRow: true);
@@ -1834,12 +1854,12 @@ public sealed partial class DeskScreen
         DeskLayoutRects lay = layoutOverride ?? _layout;
         DeskRect bounds = lay.FreeDragBounds;
         int fanRight = lay.WaferWriter.X - 16;
-        const int fanStepX = 88;
+        int fanStepX = lay.Mode == DeskLayoutMode.LayoutC_VerticalSpine ? 92 : 112;
         int minSafeLeft = Math.Max(ManualDefaultX + ManualW + 8, 8 + FieldBookletWidget.OpenW + 8); // 332
 
         int idx = Math.Clamp(slotIndex, 0, 2);
         int targetX = Math.Clamp(fanRight - WaferCardW - idx * fanStepX, minSafeLeft, fanRight - WaferCardW);
-        int targetY = Math.Clamp(540 - idx * 8, lay.FreeDeskRestMinY, bounds.Bottom - WaferCardH);
+        int targetY = Math.Clamp(548 - idx * 26, lay.FreeDeskRestMinY, bounds.Bottom - WaferCardH);
         return (targetX, targetY);
     }
 
@@ -1959,7 +1979,7 @@ public sealed partial class DeskScreen
             InstanceId = _nextWaferInstanceId++,
             WaferType = CertWaferType.BioClearance,
             ShipRegistration = reg,
-            HeaderTitle = "BIO-CLEARANCE WAFER",
+            HeaderTitle = "BIO-CLEARANCE",
             PrimaryLabel = "BIO SPECIMEN:",
             PrimaryCargoItem = specimen,
             SecondaryNote = $"SEAL: {seal}",
@@ -1989,7 +2009,7 @@ public sealed partial class DeskScreen
             InstanceId = _nextWaferInstanceId++,
             WaferType = CertWaferType.TransitPass,
             ShipRegistration = reg,
-            HeaderTitle = "BRENGOP TRANSIT PASS",
+            HeaderTitle = "TRANSIT PASS",
             PrimaryLabel = "CORRIDOR / PASS:",
             PrimaryCargoItem = $"{corridor} // TRANSIT OK",
             SecondaryNote = $"SEAL: {seal}",
@@ -2234,13 +2254,9 @@ public sealed partial class DeskScreen
             _draggedWaferIds.Add(clicked.InstanceId);
             _waferDragOffsetX = mouse.X - clicked.X;
             _waferDragOffsetY = mouse.Y - clicked.Y;
-            _waferScoopGestureActive = _config.WaferScoopMode switch
-            {
-                WaferScoopMode.PostVerdictAutoScoop => IsEncounterPostVerdictForWaferScoop,
-                WaferScoopMode.CenterSwipeScoop => true,
-                WaferScoopMode.ModifierScoop => Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift),
-                _ => false
-            };
+            // Addendum D: Left-clicking and dragging a stack ALWAYS peels only the single topmost wafer so players can freely unstack.
+            // Explicit Shift-drag (ModifierScoop) opts into multi-wafer stacking toward the wipe slot.
+            _waferScoopGestureActive = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
 
             AudioHooks.Play("terminal_key_click");
             return true;
@@ -2338,14 +2354,10 @@ public sealed partial class DeskScreen
 
         if (stillHolding)
         {
-            // Refresh scoop eligibility dynamically (e.g. Shift held mid-drag in ModifierScoop, or verdict reached in PostVerdictAutoScoop)
-            bool canScoopNow = _config.WaferScoopMode switch
-            {
-                WaferScoopMode.PostVerdictAutoScoop => IsEncounterPostVerdictForWaferScoop,
-                WaferScoopMode.CenterSwipeScoop => true,
-                WaferScoopMode.ModifierScoop => _waferScoopGestureActive || Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift),
-                _ => false
-            };
+            // Normal left-click drag moves only the single topmost wafer; explicit Shift or Right-drag modifier scoops stacks
+            bool canScoopNow = _waferScoopGestureActive ||
+                               Raylib.IsKeyDown(KeyboardKey.LeftShift) ||
+                               Raylib.IsKeyDown(KeyboardKey.RightShift);
 
             DeskRect bounds = _layout.FreeDragBounds;
             int maxDragX = Math.Max(bounds.Right - WaferCardW, _layout.WaferFeedSlot.Right - WaferCardW / 2);
@@ -2632,8 +2644,8 @@ public sealed partial class DeskScreen
         };
 
         UiText.Draw(
-            UiText.TruncateToWidth($"VESSEL: {card.ShipRegistration}", 10, ew - 8, denseRow: true),
-            ex + 4,
+            UiText.TruncateToWidth($"REG: {card.ShipRegistration}", 10, ew - 6, denseRow: true),
+            ex + 3,
             ey + 5,
             10,
             inkSubtle,
@@ -2641,27 +2653,30 @@ public sealed partial class DeskScreen
         Raylib.DrawLine(ex + 4, ey + 19, ex + ew - 5, ey + 19, eInkRule);
 
         string primaryHdr = string.IsNullOrWhiteSpace(card.PrimaryLabel) ? "DECLARED HOLD:" : card.PrimaryLabel;
-        UiText.Draw(UiText.TruncateToWidth(primaryHdr, 10, ew - 8, denseRow: true), ex + 4, ey + 24, 10, inkSubtle, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth(primaryHdr, 10, ew - 6, denseRow: true), ex + 3, ey + 24, 10, inkSubtle, denseRow: true);
 
-        List<string> itemLines = WrapTextByPixelWidth(card.PrimaryCargoItem.ToUpperInvariant(), 10, ew - 10, maxLines: 2, denseRow: true);
+        List<string> itemLines = WrapTextByPixelWidth(card.PrimaryCargoItem.ToUpperInvariant(), 10, ew - 8, maxLines: 2, denseRow: true);
         for (int l = 0; l < itemLines.Count; l++)
         {
-            UiText.Draw(itemLines[l], ex + 5, ey + 38 + l * 13, 10, inkDark, denseRow: true);
+            UiText.Draw(itemLines[l], ex + 4, ey + 38 + l * 13, 10, inkDark, denseRow: true);
         }
 
         Raylib.DrawLine(ex + 4, ey + 68, ex + ew - 5, ey + 68, eInkRule);
         if (card.WaferType is CertWaferType.BioClearance or CertWaferType.TransitPass)
         {
+            string rawCycle = card.ExpiryCycle.StartsWith("CYC ", StringComparison.OrdinalIgnoreCase)
+                ? card.ExpiryCycle[4..].Trim()
+                : card.ExpiryCycle.Trim();
             UiText.Draw(
-                UiText.TruncateToWidth($"EXP CYC: {card.ExpiryCycle}", 10, ew - 8, denseRow: true),
-                ex + 4,
+                UiText.TruncateToWidth($"EXP CYC {rawCycle}", 10, ew - 6, denseRow: true),
+                ex + 3,
                 ey + 74,
                 10,
                 inkDark,
                 denseRow: true);
             UiText.Draw(
-                UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 8, denseRow: true),
-                ex + 4,
+                UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 6, denseRow: true),
+                ex + 3,
                 ey + 90,
                 10,
                 inkSubtle,
@@ -2670,15 +2685,15 @@ public sealed partial class DeskScreen
         else
         {
             UiText.Draw(
-                UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 8, denseRow: true),
-                ex + 4,
+                UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 6, denseRow: true),
+                ex + 3,
                 ey + 74,
                 10,
                 inkSubtle,
                 denseRow: true);
             UiText.Draw(
-                UiText.TruncateToWidth("STAGE-2 E-INK WAFER", 10, ew - 8, denseRow: true),
-                ex + 4,
+                UiText.TruncateToWidth("STAGE-2 E-INK WAFER", 10, ew - 6, denseRow: true),
+                ex + 3,
                 ey + 90,
                 10,
                 inkSubtle,

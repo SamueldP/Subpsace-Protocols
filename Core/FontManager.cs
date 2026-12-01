@@ -537,6 +537,8 @@ public static class FontManager
         return Math.Clamp(basePx + Math.Clamp(_fontSizeOffset, -1, 2), 14, 24);
     }
 
+    private const float HandwritingNotesSpacing = 0.70f;
+
     public static void DrawNotesText(string text, int x, int y, int fontSize, Color color)
     {
         if (string.IsNullOrEmpty(text) || !Raylib.IsWindowReady())
@@ -565,8 +567,9 @@ public static class FontManager
             return;
         }
 
+        float spacing = notesPreset.IsPixelFont ? 0f : HandwritingNotesSpacing;
         int drawY = snapY - 2;
-        Raylib.DrawTextEx(font, text, new Vector2(snapX, drawY), effectivePx, 0.25f, color);
+        Raylib.DrawTextEx(font, text, new Vector2(snapX, drawY), effectivePx, spacing, color);
     }
 
     public static int MeasureNotesWidth(string text, int fontSize)
@@ -588,7 +591,8 @@ public static class FontManager
         if (!TryGetOrLoadNotesBucketFont(notesPreset.FilePath, effectivePx, notesPreset.IsPixelFont, out Font font))
             return MeasureWidth(text, fontSize, denseRow: true);
 
-        Vector2 measured = Raylib.MeasureTextEx(font, text, effectivePx, 0.25f);
+        float spacing = notesPreset.IsPixelFont ? 0f : HandwritingNotesSpacing;
+        Vector2 measured = Raylib.MeasureTextEx(font, text, effectivePx, spacing);
         return Math.Max(0, (int)MathF.Ceiling(measured.X));
     }
 
@@ -721,14 +725,18 @@ public static class FontManager
 
     private static bool TryGetOrLoadNotesBucketFont(string filePath, int effectivePx, bool isPixelFont, out Font font)
     {
-        if (LoadedNotesGpuFonts.TryGetValue(effectivePx, out font))
+        // Addendum E: Rasterize non-pixel handwriting fonts at 2x supersampled resolution (32-44px),
+        // use crisp Bilinear downscaling at DrawNotesText target size, and skip alpha contrast boosting.
+        int atlasPx = isPixelFont ? effectivePx : Math.Clamp(effectivePx * 2, 32, 44);
+        int cacheKey = isPixelFont ? atlasPx : (1000 + atlasPx);
+        if (LoadedNotesGpuFonts.TryGetValue(cacheKey, out font))
             return true;
 
         font = default;
         if (!File.Exists(filePath))
             return false;
 
-        Font loaded = Raylib.LoadFontEx(filePath, effectivePx, Codepoints, Codepoints.Length);
+        Font loaded = Raylib.LoadFontEx(filePath, atlasPx, Codepoints, Codepoints.Length);
         Font defaultFont = Raylib.GetFontDefault();
         if (loaded.Texture.Id == 0 ||
             loaded.Texture.Id == defaultFont.Texture.Id ||
@@ -738,10 +746,16 @@ public static class FontManager
             return false;
         }
 
-        // Smooth print-handwriting TTFs use bilinear filtering so organic curves stay intact; pixel fallbacks stay Point.
-        ApplyGlyphAtlasContrastBoost(ref loaded, effectivePx, isPixelFont, useBilinearFilter: !isPixelFont);
+        if (isPixelFont)
+        {
+            ApplyGlyphAtlasContrastBoost(ref loaded, atlasPx, isPixelFont: true, useBilinearFilter: false);
+        }
+        else
+        {
+            Raylib.SetTextureFilter(loaded.Texture, TextureFilter.Bilinear);
+        }
 
-        LoadedNotesGpuFonts[effectivePx] = loaded;
+        LoadedNotesGpuFonts[cacheKey] = loaded;
         font = loaded;
         return true;
     }

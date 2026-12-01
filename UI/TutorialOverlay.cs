@@ -311,8 +311,8 @@ public sealed class TutorialOverlay
                         "Sweeping over hot weapon mounts automatically fires 'Power down weapons.' Honest armed ships reply and visibly cool inside the SPS lens, clearing any concern with zero manual command buttons.",
                         Palette.ClearanceTeal),
                     new TutorialSection(
-                        "3. CATCHING SPOOFED HOT WEAPONS LIARS",
-                        "Dishonest ships claiming WPN: OFFLINE stall while mounts stay orange-hot in SPS. Hold over the hot mount for 0.5s to lock [!] HOT WEAPONS onto the SPS LOG, then pair it vs WPN: OFFLINE in [PROTOCOL REVIEW] before detaining.",
+                        "3. CATCHING SPOOFED HOT WEAPONS LIARS (1-CLICK SPS LOG)",
+                        "Dishonest ships claiming WPN: OFFLINE stall while mounts stay orange-hot in SPS. Hold over the hot mount for 0.5s to lock [!] HOT WPN onto the SPS LOG, then click that SPS LOG entry directly to interrogate and expose them before detaining.",
                         Palette.AlertCrimson)
                 ],
                 "TIP: Day 03 is a breather watch before the Day 04 Warp Checker rollout."),

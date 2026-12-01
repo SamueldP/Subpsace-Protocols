@@ -18,9 +18,9 @@ public readonly record struct DeskRect(int X, int Y, int W, int H)
 }
 
 /// <summary>
-/// Single shared Booth 04 layout coordinate struct computed from the active DeskUpperLayoutMode
-/// and B1/B2 portrait scale toggle each frame. Eliminates hardcoded upper/lower-right magic numbers.
-/// Left region (x = 8..672) and Top HUD bar (y = 0..32) stay 100% identical across all three modes.
+/// Single shared Booth 04 layout coordinate struct computed from the active DeskLayoutMode
+/// and 3x/2x portrait scale toggle each frame. Eliminates hardcoded upper/lower-right magic numbers.
+/// Left region (x = 8..672) and Top HUD bar (y = 0..32) stay 100% identical across all four modes.
 /// </summary>
 public readonly record struct DeskLayoutRects
 {
@@ -29,12 +29,13 @@ public readonly record struct DeskLayoutRects
     public const int DataSlateH = 216;
     public const int ClearanceHeaderH = 24;
 
-    public DeskUpperLayoutMode Mode { get; init; }
+    public DeskLayoutMode Mode { get; init; }
     public bool Use3xPortrait { get; init; }
     public bool IsTransponderSeparatePanel { get; init; }
+    public bool IsCompactTransponderPanel { get; init; }
     public bool IsConduitStraightDrop { get; init; }
 
-    // Fixed Top HUD Bar & Left Region (identical across A / B1 / B2)
+    // Fixed Top HUD Bar & Left Region (identical across Layouts A / B / C / D)
     public DeskRect TopBar { get; init; }
     public DeskRect DetainLever { get; init; }
     public DeskRect Viewport { get; init; }
@@ -50,6 +51,7 @@ public readonly record struct DeskLayoutRects
     public DeskRect Portrait { get; init; }
     public DeskRect FeedBox { get; init; }
     public DeskRect Transcript { get; init; }
+    public DeskRect CommsLog => Transcript;
     public int TranscriptVisibleRows { get; init; }
     public int TranscriptTextMaxPx { get; init; }
     public DeskRect CommsStrip { get; init; }
@@ -77,13 +79,13 @@ public readonly record struct DeskLayoutRects
     // Free Desk Document Drag Bounds
     public DeskRect FreeDragBounds { get; init; }
 
-    public int FreeDeskRestMinY => Mode == DeskUpperLayoutMode.OptionA_Classic ? 356 : FreeDragBounds.Y;
+    public int FreeDeskRestMinY => FreeDragBounds.Y;
     public int SlateBusDockedX => SlateBusDockedSlate.X;
     public int SlateBusDockedY => SlateBusDockedSlate.Y;
     public int DeskSeamRightX => FreeDragBounds.Right;
     public int DeskSeamVerticalX => ClearanceDock.X - 4;
 
-    public static DeskLayoutRects Compute(DeskUpperLayoutMode mode, bool use3xPortraitInLayoutB = true)
+    public static DeskLayoutRects Compute(DeskLayoutMode mode, bool use3xPortraitInLayoutB = true)
     {
         DeskRect topBar = new(0, 0, Constants.VirtualWidth, 32);
         DeskRect detainLever = new(8, 40, 96, 216);
@@ -95,14 +97,37 @@ public readonly record struct DeskLayoutRects
         DeskRect warpRefSpot = new(440, 264, 232, 88);
         DeskRect lapPocket = new(8, 656, 280, 56);
 
-        if (mode == DeskUpperLayoutMode.OptionA_Classic)
+        if (mode == DeskLayoutMode.LayoutC_VerticalSpine)
         {
+            DeskRect viewscreenC = new(680, 40, 220, 216);
+            DeskRect portraitC = use3xPortraitInLayoutB
+                ? new DeskRect(694, 52, 192, 192)
+                : new DeskRect(726, 72, 128, 128);
+            DeskRect feedBoxC = new(680, 264, 220, 52);
+            DeskRect slateBusC = new(680, 324, 220, 44);
+            DeskRect dockedSlateC = new(698, 368, DataSlateW, DataSlateH);
+            DeskRect waferWriterC = new(680, 624, 220, 88);
+            DeskRect waferFeedSlotC = new(692, 624, 196, 16);
+
+            // Right shoulder at x = 894 stays clear of docked Data Slate (698..882) and WaferFeedSlot (692..888)
+            const int conduitSpineX = 894;
+
+            DeskRect transcriptC = new(908, 40, 364, 160);
+            DeskRect commsStripC = new(908, 208, 364, 36);
+            DeskRect protocolReviewC = new(908, 252, 364, 36);
+            DeskRect clearanceDockC = new(1052, 360, 220, 272);
+            DeskRect clearanceSlotC = new(1070, 384, DataSlateW, DataSlateH);
+            DeskRect clearanceBarC = new(1070, 604, DataSlateW, 20);
+            DeskRect destroyOverrideC = new(1052, 640, 220, 72);
+            DeskRect freeDragBoundsC = new(8, 360, 1036, 352);
+
             return new DeskLayoutRects
             {
                 Mode = mode,
-                Use3xPortrait = false,
-                IsTransponderSeparatePanel = false,
-                IsConduitStraightDrop = false,
+                Use3xPortrait = use3xPortraitInLayoutB,
+                IsTransponderSeparatePanel = true,
+                IsCompactTransponderPanel = true,
+                IsConduitStraightDrop = true,
                 TopBar = topBar,
                 DetainLever = detainLever,
                 Viewport = viewport,
@@ -112,34 +137,34 @@ public readonly record struct DeskLayoutRects
                 WarpPrinter = warpPrinter,
                 WarpRefSpot = warpRefSpot,
                 LapPocket = lapPocket,
-                Viewscreen = new DeskRect(680, 40, 220, 216),
-                Portrait = new DeskRect(726, 48, 128, 128),
-                FeedBox = new DeskRect(688, 184, 204, 64),
-                Transcript = new DeskRect(908, 40, 364, 216),
-                TranscriptVisibleRows = 14,
+                Viewscreen = viewscreenC,
+                Portrait = portraitC,
+                FeedBox = feedBoxC,
+                Transcript = transcriptC,
+                TranscriptVisibleRows = 10,
                 TranscriptTextMaxPx = 364 - ScrollbarW - 14,
-                CommsStrip = new DeskRect(908, 264, 364, 44),
-                NextHailBtn = new DeskRect(908, 264, 364, 44),
-                ProtocolReviewBtn = new DeskRect(908, 316, 364, 36),
-                SlateBus = new DeskRect(680, 264, 220, 44),
-                SlateBusDockedSlate = new DeskRect(698, 308, DataSlateW, DataSlateH),
-                WaferWriter = new DeskRect(680, 624, 220, 88),
-                WaferFeedSlot = new DeskRect(692, 624, 196, 16),
-                ConduitStartX = 900,
-                ConduitStartY = 286,
-                ConduitGutterX = 904,
+                CommsStrip = commsStripC,
+                NextHailBtn = commsStripC,
+                ProtocolReviewBtn = protocolReviewC,
+                SlateBus = slateBusC,
+                SlateBusDockedSlate = dockedSlateC,
+                WaferWriter = waferWriterC,
+                WaferFeedSlot = waferFeedSlotC,
+                ConduitStartX = conduitSpineX,
+                ConduitStartY = slateBusC.Bottom,
+                ConduitGutterX = conduitSpineX,
                 ConduitBendY = 604,
-                ConduitEndX = 894,
-                ConduitEndY = 624,
-                ClearanceDock = new DeskRect(1072, 360, 200, 272),
-                ClearanceSlot = new DeskRect(1080, 384, DataSlateW, DataSlateH),
-                ClearanceBar = new DeskRect(1080, 604, DataSlateW, 20),
-                DestroyOverride = new DeskRect(1072, 640, 200, 72),
-                FreeDragBounds = new DeskRect(8, 308, 1056, 404)
+                ConduitEndX = conduitSpineX,
+                ConduitEndY = waferWriterC.Y,
+                ClearanceDock = clearanceDockC,
+                ClearanceSlot = clearanceSlotC,
+                ClearanceBar = clearanceBarC,
+                DestroyOverride = destroyOverrideC,
+                FreeDragBounds = freeDragBoundsC
             };
         }
 
-        // OptionB1_CommsSwap & OptionB2_CommsSwapFlush share upper columns, Slate Bus, Wafer Writer, and straight conduit
+        // Layouts A (Baseline), B (Bubbles), and D (Split Comms) share the exact verbatim B1 hardware grid
         DeskRect viewscreenB = new(1052, 40, 220, 216);
         DeskRect portraitB = use3xPortraitInLayoutB
             ? new DeskRect(1066, 52, 192, 192)
@@ -157,28 +182,18 @@ public readonly record struct DeskLayoutRects
         // Straight vertical drop along right shoulder x = 966 (clear of docked Data Slate x=770..954 & Wipe Feed Slot x=764..960)
         const int conduitStraightX = 966;
 
-        bool isFlushB2 = mode == DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
-        DeskRect clearanceDockB = isFlushB2
-            ? new DeskRect(1052, 360, 220, 272)
-            : new DeskRect(1072, 360, 200, 272);
-        DeskRect clearanceSlotB = isFlushB2
-            ? new DeskRect(1070, 384, DataSlateW, DataSlateH)
-            : new DeskRect(1080, 384, DataSlateW, DataSlateH);
-        DeskRect clearanceBarB = isFlushB2
-            ? new DeskRect(1070, 604, DataSlateW, 20)
-            : new DeskRect(1080, 604, DataSlateW, 20);
-        DeskRect destroyOverrideB = isFlushB2
-            ? new DeskRect(1052, 640, 220, 72)
-            : new DeskRect(1072, 640, 200, 72);
-        DeskRect freeDragBoundsB = isFlushB2
-            ? new DeskRect(8, 352, 1036, 360)
-            : new DeskRect(8, 352, 1056, 360);
+        DeskRect clearanceDockB = new(1072, 360, 200, 272);
+        DeskRect clearanceSlotB = new(1080, 384, DataSlateW, DataSlateH);
+        DeskRect clearanceBarB = new(1080, 604, DataSlateW, 20);
+        DeskRect destroyOverrideB = new(1072, 640, 200, 72);
+        DeskRect freeDragBoundsB = new(8, 352, 1056, 360);
 
         return new DeskLayoutRects
         {
             Mode = mode,
             Use3xPortrait = use3xPortraitInLayoutB,
             IsTransponderSeparatePanel = true,
+            IsCompactTransponderPanel = false,
             IsConduitStraightDrop = true,
             TopBar = topBar,
             DetainLever = detainLever,

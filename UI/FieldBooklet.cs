@@ -160,9 +160,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day2_sps",
                 "DAY 02 // SPS WEAPONS SWEEP",
-                "1. Press SPS button. 2. Sweep ship with SPS probe. 3. Hot weapons trigger mandatory order \"Power down weapons.\" If weapons remain powered, hold to lock [!] HOT WEAPONS on the mini-screen, flag in Protocol Review, and Detain.",
+                "1. Toggle SPS PROBE & sweep ship. 2. Hot mounts auto-order weapons off. 3. If mounts stay hot, lock [!] HOT WPN on SPS LOG (~0.5s hold), then click [!] HOT WPN on SPS LOG directly to interrogate & flag before Detain.",
                 "booklet/day2_sps.png",
-                "CRT REF // SPS PROBE -> HOT WPN"));
+                "CRT REF // SPS LOG -> 1-CLICK ASK"));
         }
 
         if (state.Day > config.DayUnlockWarpScanner ||
@@ -213,7 +213,7 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day12_cargo",
                 "DAY 12 // WAFERS & CARGO",
-                "Wafer Writer prints a Cargo Manifest per ship. Check CARGO tab for the 5 banned items and sweep cargo bays on SPS for Violet [!] POWERED CARGO. Wipe used wafers in the top slot (3 blanks).",
+                "Wafer Writer prints Cargo Manifests. Check CARGO tab for the 5 banned items. Lock Violet [!] CRG PWR on SPS LOG and click it directly to challenge hold power or request omitted wafers. Wipe in top slot.",
                 "booklet/day12_cargo.png",
                 "CRT REF // WAFER & VIOLET CARGO"));
         }
@@ -234,7 +234,7 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day18_face_bribes",
                 "DAY 18 // FACE, CAM & BRIBES",
-                "Match live Viewscreen face to Slate holo. If cam is static: probe Bridge/Comms in SPS—dead link earns [VISUAL WAIVER]; steady cyan locks [!] SPOOFED COMMS -> demand feed. Non-GU ships may bribe (30-50 SC); watch for Kordani sting tells: formal wording, spotless hull, mil comms.",
+                "Match live Viewscreen face to Slate holo. If cam is static: sweep Bridge/Comms in SPS—dead link earns [VISUAL WAIVER]; steady cyan locks [!] CAM SPF on SPS LOG -> click it to demand feed. Watch Kordani sting tells.",
                 "booklet/day18_face_bribes.png",
                 "CRT REF // FACE MATCH & SPS COMMS"));
         }
@@ -244,7 +244,7 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day21_bio_quarantine",
                 "DAY 21 // BIO-QUARANTINE",
-                "Outbreak ships print a green Bio-Clearance Wafer. Sweep hull compartments on SPS for green [!] BIO-CONTAMINATION (~0.5s hold). Flag undeclared bio, missing permits, mismatched Reg/Cycle, or forged MED seals. Ashen Spores & Silt Worms are ALWAYS forged.",
+                "Outbreak ships print a green Bio-Clearance wafer. Sweep holds on SPS to lock [!] BIO HIT, then click it directly to challenge undeclared bio or request omitted permits. Check MED seals. Ashen Spores/Silt Worms = forged.",
                 "booklet/day21_bio_quarantine.png",
                 "CRT REF // SPS GREEN & BIO WAFER"));
         }
@@ -353,8 +353,8 @@ public sealed class FieldBookletWidget
             return false;
         }
 
-        // Minimize [-] button in top-right corner of header
-        if (mouse.IsHit(x + OpenW - 28, y + 3, 22, 16))
+        // Minimize [-] button in top-right corner of header (26px wide for zero bracket clipping)
+        if (mouse.IsHit(x + OpenW - 32, y + 3, 26, 16))
         {
             IsOpen = false;
             AudioHooks.Play("terminal_key_click");
@@ -364,14 +364,14 @@ public sealed class FieldBookletWidget
         // Covert [NOTES] / [TO-DO] tab strip in header (strictly hidden on Days 1-5 before TerminalHackedUnlocked)
         if (state.TerminalHackedUnlocked)
         {
-            if (mouse.IsHit(x + 158, y + 3, 56, 16))
+            if (mouse.IsHit(x + 150, y + 3, 54, 16))
             {
                 state.BookletActiveTab = 0;
                 AudioHooks.Play("terminal_key_tab");
                 return true;
             }
 
-            if (mouse.IsHit(x + 218, y + 3, 62, 16))
+            if (mouse.IsHit(x + 206, y + 3, 58, 16))
             {
                 state.BookletActiveTab = 1;
                 state.HasUnreadBookletTodo = false;
@@ -472,27 +472,29 @@ public sealed class FieldBookletWidget
         if (state.TerminalHackedUnlocked)
         {
             bool notesActive = !viewingTodo;
-            bool notesHov = mouse.IsHit(x + 158, y + 3, 56, 16);
-            Raylib.DrawRectangle(x + 158, y + 3, 56, 16, notesActive ? PaperCream : (notesHov ? KraftSpine : KraftCoverBg));
-            Raylib.DrawRectangleLines(x + 158, y + 3, 56, 16, KraftBorder);
-            UiText.Draw("NOTES", x + 167, y + 6, 10, notesActive ? InkDark : (notesHov ? PaperCream : InkDim), denseRow: true);
+            bool notesHov = mouse.IsHit(x + 150, y + 3, 54, 16);
+            Raylib.DrawRectangle(x + 150, y + 3, 54, 16, notesActive ? PaperCream : (notesHov ? KraftSpine : KraftCoverBg));
+            Raylib.DrawRectangleLines(x + 150, y + 3, 54, 16, KraftBorder);
+            UiText.Draw("NOTES", x + 157, y + 6, 10, notesActive ? InkDark : (notesHov ? PaperCream : InkDim), denseRow: true);
 
             bool todoActive = viewingTodo;
-            bool todoHov = mouse.IsHit(x + 218, y + 3, 62, 16);
-            Raylib.DrawRectangle(x + 218, y + 3, 62, 16, todoActive ? PaperCream : (todoHov ? KraftSpine : KraftCoverBg));
-            Raylib.DrawRectangleLines(x + 218, y + 3, 62, 16, KraftBorder);
-            UiText.Draw("TO-DO", x + 226, y + 6, 10, todoActive ? InkRedPen : (todoHov ? PaperCream : InkDark), denseRow: true);
+            bool todoHov = mouse.IsHit(x + 206, y + 3, 58, 16);
+            Raylib.DrawRectangle(x + 206, y + 3, 58, 16, todoActive ? PaperCream : (todoHov ? KraftSpine : KraftCoverBg));
+            Raylib.DrawRectangleLines(x + 206, y + 3, 58, 16, KraftBorder);
+            UiText.Draw("TO-DO", x + 212, y + 6, 10, todoActive ? InkRedPen : (todoHov ? PaperCream : InkDark), denseRow: true);
 
             if (state.HasUnreadBookletTodo && !todoActive)
             {
-                Raylib.DrawRectangle(x + 272, y + 5, 5, 5, InkRedPen);
+                Raylib.DrawRectangle(x + 256, y + 5, 5, 5, InkRedPen);
             }
         }
 
-        bool minHov = mouse.IsHit(x + OpenW - 28, y + 3, 22, 16);
-        Raylib.DrawRectangle(x + OpenW - 28, y + 3, 22, 16, minHov ? KraftSpine : KraftCoverBg);
-        Raylib.DrawRectangleLines(x + OpenW - 28, y + 3, 22, 16, KraftBorder);
-        UiText.Draw("[-]", x + OpenW - 25, y + 6, 10, minHov ? PaperCream : InkDark, denseRow: true);
+        int minBtnX = x + OpenW - 32;
+        bool minHov = mouse.IsHit(minBtnX, y + 3, 26, 16);
+        Raylib.DrawRectangle(minBtnX, y + 3, 26, 16, minHov ? KraftSpine : KraftCoverBg);
+        Raylib.DrawRectangleLines(minBtnX, y + 3, 26, 16, KraftBorder);
+        int minTw = UiText.MeasureWidth("[-]", 10, denseRow: true);
+        UiText.Draw("[-]", minBtnX + (26 - minTw) / 2, y + 6, 10, minHov ? PaperCream : InkDark, denseRow: true);
 
         if (viewingTodo)
         {

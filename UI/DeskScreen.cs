@@ -266,7 +266,7 @@ public sealed partial class DeskScreen : IScreen
     private const int SpsMiniH = 148;
 
     // Dynamic Upper/Lower-Right Region dimensions are routed strictly through DeskLayoutRects (_layout)
-    // computed from ConfigFlags.DeskUpperLayoutMode (OptionA_Classic / OptionB1_CommsSwap / OptionB2_CommsSwapFlush).
+    // computed from ConfigFlags.DeskLayoutMode (LayoutA_B1Baseline / LayoutB_B1Bubbles / LayoutC_VerticalSpine / LayoutD_B1SplitComms).
     private const int ScrollbarW = DeskLayoutRects.ScrollbarW;
     private const int DataSlateW = DeskLayoutRects.DataSlateW;
     private const int DataSlateH = DeskLayoutRects.DataSlateH;
@@ -399,14 +399,28 @@ public sealed partial class DeskScreen : IScreen
     internal FieldBookletWidget FieldBooklet => _fieldBooklet;
     internal bool IsFieldBookletOpen => _fieldBooklet.IsOpen;
 
-    // Shared Booth 04 layout state computed each frame from ConfigFlags.DeskUpperLayoutMode & DevDebugState.Use3xPortraitInLayoutB
+    // Shared Booth 04 layout state computed each frame from ConfigFlags.DeskLayoutMode & DevDebugState.Use3xPortraitInLayoutB
     private DeskLayoutRects _layout;
-    private DeskUpperLayoutMode _lastAppliedLayoutMode;
+    private DeskLayoutMode _lastAppliedLayoutMode;
     private ShipArtVersion _lastAppliedShipArtVersion;
     public DeskLayoutRects CurrentLayout => _layout;
     public CommsTypewriterQueue CommsQueue => _commsQueue;
     public ShipArtVersion ActiveShipArtVersion => _config.ShipArtVersion;
     private bool IsUsingShipArtV2 => _config.ShipArtVersion == ShipArtVersion.V2_HiBit;
+
+    // Layout B (Bubble Stage) & Layout C (Non-Blocking Seam Bubble) Comms presentation state
+    private bool _layoutBManualTranscriptView;
+    private float _layoutCSeamBubbleHoldTimer;
+    private bool _layoutCSeamBubbleSawTyping;
+    internal bool IsLayoutBBubbleViewActive =>
+        _layout.Mode == DeskLayoutMode.LayoutB_B1Bubbles &&
+        !_layoutBManualTranscriptView &&
+        !(IsProtocolReviewUnlocked && _protocolReviewModeActive);
+
+    // Addendum B: Modal unlock-day "884-D — MY NOTES" briefing gate
+    private bool _isUnlockDayBookletModalActive;
+    public bool SuppressModalBriefingForSmokeTest { get; set; }
+    public bool IsUnlockDayBookletModalActive => _isUnlockDayBookletModalActive && _fieldBooklet.IsOpen;
 
     // Clock-Out ~4.0s Sequential Booth 04 Power-Down, Plain-Text Leave Prompt & End-of-Shift Ledger state
     private const string ClockOutLeavePromptText = "Shift complete. Click to walk back to quarters.";
@@ -428,6 +442,9 @@ public sealed partial class DeskScreen : IScreen
     private ContrabandPocketItem? _activeDeskContrabandItem;
     private readonly List<(int X, int Y)> _parkedBurntSlatesOnDesk = [];
     private bool _contrabandSlateInSlateBus;
+    private int _contrabandPreDragX = -1;
+    private int _contrabandPreDragY = -1;
+    private bool _contrabandPulledDirectlyFromPocket;
     private bool _isDownloadingToBlankSlate;
     private bool _silentBlankSlateCaptureMode;
     private bool _isUploadingCovertMissionSlate;
@@ -833,7 +850,7 @@ public sealed partial class DeskScreen : IScreen
         _shiftController = new ShiftController(config);
         _shipGenerator = new ShipGenerator(config);
 
-        _layout = DeskLayoutRects.Compute(_config.DeskUpperLayoutMode, _devDebug.Use3xPortraitInLayoutB);
+        _layout = DeskLayoutRects.Compute(_config.DeskLayoutMode, _devDebug.Use3xPortraitInLayoutB);
         _lastAppliedLayoutMode = _layout.Mode;
         _lastAppliedShipArtVersion = _config.ShipArtVersion;
 
@@ -842,12 +859,16 @@ public sealed partial class DeskScreen : IScreen
 
     public void SyncLayoutFromConfig()
     {
-        DeskLayoutRects next = DeskLayoutRects.Compute(_config.DeskUpperLayoutMode, _devDebug.Use3xPortraitInLayoutB);
+        DeskLayoutRects next = DeskLayoutRects.Compute(_config.DeskLayoutMode, _devDebug.Use3xPortraitInLayoutB);
         bool modeChanged = next.Mode != _lastAppliedLayoutMode;
         _layout = next;
 
         if (modeChanged)
         {
+            if (next.Mode == DeskLayoutMode.LayoutB_B1Bubbles)
+            {
+                _layoutBManualTranscriptView = false;
+            }
             ReconcileItemsForLayoutChange(next);
             _lastAppliedLayoutMode = next.Mode;
         }
@@ -961,7 +982,7 @@ public sealed partial class DeskScreen : IScreen
         if (!_transcriptAutoFollowBottom)
         {
             List<WrappedTranscriptRow> wrapped = WrapTranscriptForDisplay(layout.TranscriptTextMaxPx);
-            int maxTop = Math.Max(0, wrapped.Count - layout.TranscriptVisibleRows);
+            int maxTop = Math.Max(0, wrapped.Count - GetEffectiveTranscriptVisibleRows(layout));
             _transcriptScrollTopLine = Math.Clamp(_transcriptScrollTopLine, 0, maxTop);
             if (_transcriptScrollTopLine >= maxTop)
             {
@@ -1076,7 +1097,14 @@ public sealed partial class DeskScreen : IScreen
         _activeDeskContrabandItem = null;
         _parkedBurntSlatesOnDesk.Clear();
         _contrabandSlateInSlateBus = false;
+        _contrabandPreDragX = -1;
+        _contrabandPreDragY = -1;
+        _contrabandPulledDirectlyFromPocket = false;
         _isDownloadingToBlankSlate = false;
+        _layoutBManualTranscriptView = false;
+        _layoutCSeamBubbleHoldTimer = 0f;
+        _layoutCSeamBubbleSawTyping = false;
+        _isUnlockDayBookletModalActive = false;
         _silentBlankSlateCaptureMode = false;
         _isUploadingCovertMissionSlate = false;
         _covertUploadElapsed = 0f;
@@ -1145,7 +1173,7 @@ public sealed partial class DeskScreen : IScreen
             _gameState.SaveToDisk();
         }
 
-        _layout = DeskLayoutRects.Compute(_config.DeskUpperLayoutMode, _devDebug.Use3xPortraitInLayoutB);
+        _layout = DeskLayoutRects.Compute(_config.DeskLayoutMode, _devDebug.Use3xPortraitInLayoutB);
         _lastAppliedLayoutMode = _layout.Mode;
         _lastAppliedShipArtVersion = _config.ShipArtVersion;
         _fieldBooklet.IsOpen = false;
@@ -1576,6 +1604,41 @@ public sealed partial class DeskScreen : IScreen
             }
         }
 
+        // Addendum B: Modal Unlock-Day "884-D — MY NOTES" briefing gate locks shift clock & desk interactions until dismissed via [-] or ESC
+        if (IsUnlockDayBookletModalActive)
+        {
+            UpdateBrownoutLightingState(deltaTime);
+            PowerIndicatorBrightness = ComputeActiveWatchPowerLedBrightness();
+
+            if (_draggingItemId == DeskItemId.FieldBooklet)
+            {
+                UpdateActiveDrag(mouse);
+            }
+            else if (mouse.LeftPressed && _deskItems.TryGetValue(DeskItemId.FieldBooklet, out DraggableDeskItem? modalBooklet))
+            {
+                if (mouse.IsHit(modalBooklet.X, modalBooklet.Y, modalBooklet.Width, modalBooklet.Height))
+                {
+                    if (!TryHandleFieldBookletInternalClick(mouse, modalBooklet))
+                    {
+                        _draggingItemId = DeskItemId.FieldBooklet;
+                        _dragOffsetX = mouse.X - modalBooklet.X;
+                        _dragOffsetY = mouse.Y - modalBooklet.Y;
+                        _dragStartMouseX = mouse.X;
+                        _dragStartMouseY = mouse.Y;
+                    }
+                    else if (!_fieldBooklet.IsOpen)
+                    {
+                        DismissUnlockDayBookletModal();
+                    }
+                }
+            }
+            return;
+        }
+        else if (_isUnlockDayBookletModalActive && !_fieldBooklet.IsOpen)
+        {
+            DismissUnlockDayBookletModal();
+        }
+
         _shiftController.Tick(deltaTime);
 
         _tickAccum += deltaTime * 60f;
@@ -1668,6 +1731,21 @@ public sealed partial class DeskScreen : IScreen
             _config.TalkingHeadAdvanceMode,
             rawDeltaSeconds: deltaTime);
 
+        if (_commsQueue.IsTypingActiveLine &&
+            _commsQueue.ActiveSpeaker is CommsSpeakerKind.Captain or CommsSpeakerKind.Officer)
+        {
+            _layoutCSeamBubbleSawTyping = true;
+            _layoutCSeamBubbleHoldTimer = 2.4f;
+        }
+        else if (_layoutCSeamBubbleHoldTimer > 0f && !_commsQueue.IsTypingActiveLine)
+        {
+            _layoutCSeamBubbleHoldTimer = Math.Max(0f, _layoutCSeamBubbleHoldTimer - deltaTime);
+            if (_layoutCSeamBubbleHoldTimer <= 0f)
+            {
+                _layoutCSeamBubbleSawTyping = false;
+            }
+        }
+
         // SPS Sway, Lens & Hold-to-Lock (Day 2+)
         _currentSpsSwayOffset = ComputeSpsSwayOffset(_elapsedVisualTime);
         UpdateSpsLensRect(mouse);
@@ -1704,11 +1782,20 @@ public sealed partial class DeskScreen : IScreen
         UpdateSlateDockMicroAnimations(animDt);
         UpdateWaferWriterAndWafers(deltaTime, animDt);
 
-        // Mousewheel scroll on the CRT Comms Dialogue Log
-        HandleTranscriptScrollInput(mouse);
+        // Mousewheel scroll on the CRT Comms Dialogue Log (active when Transcript is shown)
+        if (!IsLayoutBBubbleViewActive)
+        {
+            HandleTranscriptScrollInput(mouse);
+        }
 
-        // Transcript scrollbar buttons always responsive
-        if (mouse.LeftPressed && TryHandleTranscriptScrollButtonClicks(mouse))
+        // Layout B [TRANSCRIPT] / [BUBBLES] toggle button
+        if (mouse.LeftPressed && TryHandleLayoutBTranscriptToggleClick(mouse))
+        {
+            return;
+        }
+
+        // Transcript scrollbar buttons always responsive when Transcript is shown
+        if (!IsLayoutBBubbleViewActive && mouse.LeftPressed && TryHandleTranscriptScrollButtonClicks(mouse))
         {
             return;
         }
@@ -1771,6 +1858,12 @@ public sealed partial class DeskScreen : IScreen
                 _activeCitationStrip = null;
                 return;
             }
+        }
+
+        // Addendum A: Any active SPS LOG row acts as a direct 1-click Interrogate prompt (both inside & outside Protocol Review)
+        if (TryHandleSpsMiniScreenDirectInterrogate(mouse))
+        {
+            return;
         }
 
         // Day 1+ Protocol Review Mode Pairing runs first when Review mode is actively selecting fields
@@ -2763,11 +2856,10 @@ public sealed partial class DeskScreen : IScreen
             _citationDisplayTimer = 8.5f;
             _gameState.SaveToDisk();
 
-            // Eject mission slate back onto desk cleanly within active FreeDragBounds
+            // Eject mission slate cleanly without overlapping active Cert-Wafers (Addendum C)
             _contrabandSlateInSlateBus = false;
             DraggableDeskItem cItem = _deskItems[DeskItemId.ContrabandSlate];
-            cItem.X = Math.Clamp(480, _layout.FreeDragBounds.X, _layout.FreeDragBounds.Right - cItem.Width);
-            cItem.Y = Math.Clamp(420, _layout.FreeDeskRestMinY, _layout.FreeDragBounds.Bottom - cItem.Height);
+            PlaceRejectedContrabandSlateCleanly(cItem);
             return;
         }
 
@@ -2780,8 +2872,79 @@ public sealed partial class DeskScreen : IScreen
         AddSystemLogLine("[SLATE BUS] WRONG RECIPIENT -- COVERT MISSION SLATE EJECTED TO DESK.", CommsTextTone.AmberDimmed);
         _contrabandSlateInSlateBus = false;
         DraggableDeskItem ejectItem = _deskItems[DeskItemId.ContrabandSlate];
-        ejectItem.X = Math.Clamp(480, _layout.FreeDragBounds.X, _layout.FreeDragBounds.Right - ejectItem.Width);
-        ejectItem.Y = Math.Clamp(420, _layout.FreeDeskRestMinY, _layout.FreeDragBounds.Bottom - ejectItem.Height);
+        PlaceRejectedContrabandSlateCleanly(ejectItem);
+    }
+
+    private void PlaceRejectedContrabandSlateCleanly(DraggableDeskItem item)
+    {
+        DeskRect bounds = _layout.FreeDragBounds;
+        List<(int X, int Y)> candidates = [];
+
+        if (!_contrabandPulledDirectlyFromPocket && _contrabandPreDragX >= 0 && _contrabandPreDragY >= 0)
+        {
+            candidates.Add((_contrabandPreDragX, _contrabandPreDragY));
+        }
+
+        // Prefer right buffer beside Slate Bus in Layout C, or left-beside Slate Bus / pocket lip in A/B/D
+        int besideRightX = _layout.SlateBusDockedSlate.Right + 4;
+        if (besideRightX + item.Width <= bounds.Right)
+        {
+            candidates.Add((besideRightX, _layout.SlateBusDockedY));
+        }
+
+        int besideLeftX = _layout.SlateBusDockedSlate.X - item.Width - 10;
+        if (besideLeftX >= bounds.X)
+        {
+            candidates.Add((besideLeftX, _layout.SlateBusDockedY));
+        }
+
+        candidates.Add((LapPocketX + 36, LapPocketY - item.Height - 8));
+        candidates.Add((304, _layout.FreeDeskRestMinY));
+        candidates.Add((bounds.X + 8, _layout.FreeDeskRestMinY));
+
+        foreach (var (rawX, rawY) in candidates)
+        {
+            int cx = Math.Clamp(rawX, bounds.X, bounds.Right - item.Width);
+            int cy = Math.Clamp(rawY, _layout.FreeDeskRestMinY, bounds.Bottom - item.Height);
+            DeskRect cand = new(cx, cy, item.Width, item.Height);
+
+            if (cand.Intersects(_layout.SlateBusDockedSlate) || cand.Intersects(_layout.WaferWriter))
+                continue;
+
+            bool hitsWafer = false;
+            for (int i = 0; i < _deskWafers.Count; i++)
+            {
+                CertWaferCard w = _deskWafers[i];
+                if (cand.Intersects(new DeskRect(w.X, w.Y, WaferCardW, WaferCardH)))
+                {
+                    hitsWafer = true;
+                    break;
+                }
+            }
+            if (hitsWafer)
+                continue;
+
+            item.X = cx;
+            item.Y = cy;
+            return;
+        }
+
+        // Fallback: pick whichever candidate has zero overlap with active Cert-Wafers even if touching left pocket area
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            int cx = Math.Clamp(candidates[i].X, bounds.X, bounds.Right - item.Width);
+            int cy = Math.Clamp(candidates[i].Y, _layout.FreeDeskRestMinY, bounds.Bottom - item.Height);
+            DeskRect cand = new(cx, cy, item.Width, item.Height);
+            if (!_deskWafers.Any(w => cand.Intersects(new DeskRect(w.X, w.Y, WaferCardW, WaferCardH))))
+            {
+                item.X = cx;
+                item.Y = cy;
+                return;
+            }
+        }
+
+        item.X = Math.Clamp(LapPocketX + 36, bounds.X, bounds.Right - item.Width);
+        item.Y = Math.Clamp(LapPocketY - item.Height - 8, _layout.FreeDeskRestMinY, bounds.Bottom - item.Height);
     }
 
     private void BeginClearanceUploadInDock()
@@ -3531,6 +3694,22 @@ public sealed partial class DeskScreen : IScreen
             DrawExtrudingOrAnchoredWarpStrip(mouse);
         }
 
+        // Layout C Non-Blocking Seam Speech Bubbles (visually above upper seam; ZERO click capture)
+        if (_layout.Mode == DeskLayoutMode.LayoutC_VerticalSpine && !IsUnlockDayBookletModalActive)
+        {
+            DrawLayoutCSeamSpeechBubbles();
+        }
+
+        // Addendum B: Modal Unlock-Day "884-D — MY NOTES" briefing gate renders above dimmed desk until dismissed
+        if (IsUnlockDayBookletModalActive && _deskItems.TryGetValue(DeskItemId.FieldBooklet, out DraggableDeskItem? modalBooklet))
+        {
+            Raylib.DrawRectangle(0, TopBarH, Constants.VirtualWidth, Constants.VirtualHeight - TopBarH, new Color(6, 9, 14, 172));
+            _fieldBooklet.Draw(mouse, modalBooklet.X, modalBooklet.Y, _gameState, _config, isTopmost: true);
+            const string dismissHint = "NEW BRIEFING NOTE // CLICK [-] OR [ESC] TO BEGIN WATCH";
+            int dhw = UiText.MeasureWidth(dismissHint, 10, denseRow: true);
+            UiText.Draw(dismissHint, (Constants.VirtualWidth - dhw) / 2, modalBooklet.Y + modalBooklet.Height + 10, 10, Palette.CrtAmberPrimary, denseRow: true);
+        }
+
         // Protocol Review right-angle circuit trace links:
         // - Confirmed fault (PROTOCOL VIOLATED): steady crimson-red trace line with square endpoint nodes
         // - Matching pair (PROTOCOLS MATCH // NO FAULT): crisp 0.6s teal trace line
@@ -3566,6 +3745,30 @@ public sealed partial class DeskScreen : IScreen
         {
             _ledgerOverlay.DrawVirtual(mouse);
         }
+    }
+
+    public bool TryConsumeEscape()
+    {
+        if (!IsUnlockDayBookletModalActive)
+            return false;
+
+        DismissUnlockDayBookletModal();
+        AudioHooks.Play("terminal_key_click");
+        return true;
+    }
+
+    private void DismissUnlockDayBookletModal()
+    {
+        _isUnlockDayBookletModalActive = false;
+        _fieldBooklet.IsOpen = false;
+        if (_deskItems.TryGetValue(DeskItemId.FieldBooklet, out DraggableDeskItem? booklet))
+        {
+            booklet.Width = _fieldBooklet.CurrentWidth;
+            booklet.Height = _fieldBooklet.CurrentHeight;
+            booklet.X = Math.Clamp(8, _layout.FreeDragBounds.X, _layout.FreeDragBounds.Right - booklet.Width);
+            booklet.Y = Math.Clamp(604, _layout.FreeDeskRestMinY, _layout.FreeDragBounds.Bottom - booklet.Height);
+        }
+        _draggingItemId = null;
     }
 
     private static Color BlendRgb(Color a, Color b, float t)

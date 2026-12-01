@@ -5,8 +5,8 @@
   "enableDebugMenu": true,
   "enableDenyTurnBack": false,
 
-  // Booth 04 Layout Mode (OptionA_Classic | OptionB1_CommsSwap | OptionB2_CommsSwapFlush)
-  "deskUpperLayoutMode": "OptionB2_CommsSwapFlush",
+  // Booth 04 Layout Mode (LayoutA_B1Baseline | LayoutB_B1Bubbles | LayoutC_VerticalSpine | LayoutD_B1SplitComms)
+  "deskLayoutMode": "LayoutA_B1Baseline",
 
   // Procedural Ship Art Renderer (V1_Classic | V2_HiBit)
   "shipArtVersion": "V2_HiBit",

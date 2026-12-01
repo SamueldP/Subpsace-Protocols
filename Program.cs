@@ -118,6 +118,7 @@ public static class Program
             devDebug,
             pauseMenu.Toggle,
             day => tutorialOverlay.TriggerDayStartHook(day));
+        deskScreen.SuppressModalBriefingForSmokeTest = isSmokeTest || !string.IsNullOrWhiteSpace(dumpFramesDir);
         screenManager.RegisterScreen(ScreenId.Desk, deskScreen);
         QuartersScreen quartersScreen = new(
             screenManager,
@@ -160,15 +161,19 @@ public static class Program
 
             // Priority ESC routing:
             // 1. Tutorial Card dismisses cleanly if open
-            // 2. If Quarters 5-Tab Terminal / Modal / Chute / Vent popup is open (and Pause Menu is NOT open), ESC closes that first!
+            // 2. If Quarters 5-Tab Terminal / Modal / Chute / Vent popup OR Desk Unlock-Day Modal Note is open, ESC closes it first!
             // 3. Otherwise ESC toggles the in-game Pause Menu on Desk, Ledger, Corridor, Evening/Morning Quarters (never closing app)
             bool tutorialConsumed = !pauseMenu.IsOpen && tutorialOverlay.HandleInput(mouse);
             bool quartersEscapeConsumed = !tutorialConsumed && !pauseMenu.IsOpen &&
                                           screenManager.CurrentScreenId == ScreenId.Quarters &&
                                           Raylib.IsKeyPressed(KeyboardKey.Escape) &&
                                           quartersScreen.TryConsumeEscape();
-            bool paused = !tutorialConsumed && !quartersEscapeConsumed && pauseMenu.HandleInput(mouse);
-            bool debugConsumed = !paused && !tutorialConsumed && !quartersEscapeConsumed && debugOverlay.HandleInput(mouse);
+            bool deskEscapeConsumed = !tutorialConsumed && !quartersEscapeConsumed && !pauseMenu.IsOpen &&
+                                      screenManager.CurrentScreenId == ScreenId.Desk &&
+                                      Raylib.IsKeyPressed(KeyboardKey.Escape) &&
+                                      deskScreen.TryConsumeEscape();
+            bool paused = !tutorialConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && pauseMenu.HandleInput(mouse);
+            bool debugConsumed = !paused && !tutorialConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && debugOverlay.HandleInput(mouse);
 
             VirtualMouseState screenMouse = (paused || tutorialConsumed || debugConsumed)
                 ? mouse with { IsInsideViewport = false, LeftPressed = false, LeftDown = false, LeftReleased = false, RightPressed = false, WheelMove = 0f }
@@ -365,6 +370,16 @@ public static class Program
                         screenManager,
                         deskScreen,
                         quartersScreen,
+                        tutorialOverlay,
+                        pauseMenu,
+                        debugOverlay,
+                        gameState,
+                        config,
+                        devDebug);
+                    RunBuild545VerificationSuite(
+                        virtualCanvas,
+                        screenManager,
+                        deskScreen,
                         tutorialOverlay,
                         pauseMenu,
                         debugOverlay,
@@ -1608,9 +1623,9 @@ public static class Program
         Core.ConfigFlags config,
         DevDebugState devDebug)
     {
-        // 1. Verify data/config.json defaults: OptionB2_CommsSwapFlush & 65 chars/sec & 3x B portrait default
-        if (config.DeskUpperLayoutMode != DeskUpperLayoutMode.OptionB2_CommsSwapFlush)
-            throw new InvalidOperationException($"Expected default DeskUpperLayoutMode == OptionB2_CommsSwapFlush, got {config.DeskUpperLayoutMode}.");
+        // 1. Verify data/config.json defaults: LayoutA_B1Baseline & 65 chars/sec & 3x portrait default
+        if (config.DeskLayoutMode != DeskLayoutMode.LayoutA_B1Baseline)
+            throw new InvalidOperationException($"Expected default DeskLayoutMode == LayoutA_B1Baseline, got {config.DeskLayoutMode}.");
         if (MathF.Abs(config.DialogueTypewriterCharsPerSec - 65.0f) > 0.01f)
             throw new InvalidOperationException($"Expected default DialogueTypewriterCharsPerSec == 65, got {config.DialogueTypewriterCharsPerSec}.");
         if (!devDebug.Use3xPortraitInLayoutB)
@@ -1680,7 +1695,7 @@ public static class Program
         deskScreen.SmokeVerifyBuild432LayoutAndTypewriter(RenderLiveFrame);
 
         // 4. Pause Menu Continuity: ESC / Pause cleanly freezes active typewriter & [RECEIVING...] timers without dropping lines
-        DeskUpperLayoutMode savedMode = config.DeskUpperLayoutMode;
+        DeskLayoutMode savedMode = config.DeskLayoutMode;
         bool saved3x = devDebug.Use3xPortraitInLayoutB;
         try
         {
@@ -1732,34 +1747,38 @@ public static class Program
                 throw new InvalidOperationException("Pause Menu failed to freeze active typewriter character counter.");
             pauseMenu.Close();
 
-            // 5. F1 DebugOverlay Live Switcher Clicks (Row 14: A / B1 / B2 & PORTRAIT (B) 3x/2x)
+            // 5. F1 DebugOverlay Live Switcher Clicks (Row 14: DESK A/B/C/D & PORT 3x/2x)
             debugOverlay.IsVisible = true;
             debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 20, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
-            if (config.DeskUpperLayoutMode != DeskUpperLayoutMode.OptionA_Classic)
-                throw new InvalidOperationException("F1 DebugOverlay [DESK: A] button did not switch to OptionA_Classic.");
+            if (config.DeskLayoutMode != DeskLayoutMode.LayoutA_B1Baseline)
+                throw new InvalidOperationException("F1 DebugOverlay [DESK: A] button did not switch to LayoutA_B1Baseline.");
 
-            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 100, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
-            if (config.DeskUpperLayoutMode != DeskUpperLayoutMode.OptionB1_CommsSwap)
-                throw new InvalidOperationException("F1 DebugOverlay [DESK: B1] button did not switch to OptionB1_CommsSwap.");
+            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 90, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (config.DeskLayoutMode != DeskLayoutMode.LayoutB_B1Bubbles)
+                throw new InvalidOperationException("F1 DebugOverlay [DESK: B] button did not switch to LayoutB_B1Bubbles.");
 
-            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 180, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
-            if (config.DeskUpperLayoutMode != DeskUpperLayoutMode.OptionB2_CommsSwapFlush)
-                throw new InvalidOperationException("F1 DebugOverlay [DESK: B2] button did not switch to OptionB2_CommsSwapFlush.");
+            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 160, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (config.DeskLayoutMode != DeskLayoutMode.LayoutC_VerticalSpine)
+                throw new InvalidOperationException("F1 DebugOverlay [DESK: C] button did not switch to LayoutC_VerticalSpine.");
 
-            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 280, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 225, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (config.DeskLayoutMode != DeskLayoutMode.LayoutD_B1SplitComms)
+                throw new InvalidOperationException("F1 DebugOverlay [DESK: D] button did not switch to LayoutD_B1SplitComms.");
+
+            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 295, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
             if (devDebug.Use3xPortraitInLayoutB)
-                throw new InvalidOperationException("F1 DebugOverlay [PORTRAIT (B)] toggle did not switch from 3x to 2x.");
+                throw new InvalidOperationException("F1 DebugOverlay [PORT: 3x/2x] toggle did not switch from 3x to 2x.");
 
-            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 280, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 295, Y = 40 + 422, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
             if (!devDebug.Use3xPortraitInLayoutB)
-                throw new InvalidOperationException("F1 DebugOverlay [PORTRAIT (B)] toggle did not switch back from 2x to 3x.");
+                throw new InvalidOperationException("F1 DebugOverlay [PORT: 3x/2x] toggle did not switch back from 2x to 3x.");
             debugOverlay.IsVisible = false;
         }
         finally
         {
             pauseMenu.Close();
             debugOverlay.IsVisible = false;
-            config.DeskUpperLayoutMode = savedMode;
+            config.DeskLayoutMode = savedMode;
             devDebug.Use3xPortraitInLayoutB = saved3x;
             deskScreen.SyncLayoutFromConfig();
             _ = gameState;
@@ -3142,9 +3161,9 @@ public static class Program
         quartersScreen.SmokeCloseSubOverlays();
 
         // =====================================================================
-        // Build 4.3.2 Visual Verification Captures: A / B1 / B2 + 3x/2x Portrait + Typewriter [RECEIVING...]
+        // Build 5.4.5 Visual Verification Captures: A / B / C / D + 3x/2x Portrait + Typewriter [RECEIVING...]
         // =====================================================================
-        DeskUpperLayoutMode prevMode = config.DeskUpperLayoutMode;
+        DeskLayoutMode prevMode = config.DeskLayoutMode;
         bool prev3x = devDebug.Use3xPortraitInLayoutB;
         gameState.ResetForNewSave(1);
         gameState.AdvanceToDay(3);
@@ -3152,40 +3171,43 @@ public static class Program
         screenManager.SwitchTo(ScreenId.Desk);
         tutorialOverlay.ForceCloseSilent();
 
-        // 27. Option A (Classic) with docked slate + crimson fault trace
-        config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionA_Classic;
+        // 27. Layout A (B1 Baseline) with docked slate + crimson fault trace
+        config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
         deskScreen.SyncLayoutFromConfig();
         deskScreen.SmokeStageCrimsonFaultTrace();
-        RenderAndSave("27_desk_layout_A_classic.png");
+        RenderAndSave("27_desk_layout_A_baseline.png");
 
-        // 28. Option B1 (Comms Swap, Classic Lower-Right) with 3x (192px) portrait
-        config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB1_CommsSwap;
+        // 28. Layout B (B1 Speech-Bubble Stage) with 3x (192px) portrait
+        config.DeskLayoutMode = DeskLayoutMode.LayoutB_B1Bubbles;
         devDebug.Use3xPortraitInLayoutB = true;
         deskScreen.SyncLayoutFromConfig();
         deskScreen.SmokeStageDockedClearanceSlate(0.60f);
-        RenderAndSave("28_desk_layout_B1_3x.png");
+        RenderAndSave("28_desk_layout_B_bubbles_3x.png");
 
-        // 29a. Option B2 (Comms Swap + Widened Flush Lower-Right, Default) with 3x (192px) portrait & clamped Clearance Dock
-        config.DeskUpperLayoutMode = DeskUpperLayoutMode.OptionB2_CommsSwapFlush;
+        // 29a. Layout C (Vertical Spine) with 3x (192px) portrait & clamped Clearance Dock
+        config.DeskLayoutMode = DeskLayoutMode.LayoutC_VerticalSpine;
         devDebug.Use3xPortraitInLayoutB = true;
         deskScreen.SyncLayoutFromConfig();
         deskScreen.SmokeStageDockedClearanceSlate(0.65f);
-        RenderAndSave("29a_desk_layout_B2_flush_3x.png");
+        RenderAndSave("29a_desk_layout_C_spine_3x.png");
 
-        // 29b. Option B2 with 2x (128px) framed viewscreen bezel + LIVE FEED status bar
+        // 29b. Layout C with 2x (128px) framed viewscreen bezel + LIVE FEED status bar
         devDebug.Use3xPortraitInLayoutB = false;
         deskScreen.SyncLayoutFromConfig();
-        RenderAndSave("29b_desk_layout_B2_flush_2x.png");
+        RenderAndSave("29b_desk_layout_C_spine_2x.png");
 
-        // 30a. Option B2 with crimson PROTOCOL VIOLATED trace anchored to (1052, 264, 220, 88)
+        // 30a. Layout D (B1 Split Comms) with crimson PROTOCOL VIOLATED trace
+        config.DeskLayoutMode = DeskLayoutMode.LayoutD_B1SplitComms;
         devDebug.Use3xPortraitInLayoutB = true;
         deskScreen.SyncLayoutFromConfig();
         deskScreen.SmokeStageCrimsonFaultTrace();
-        RenderAndSave("30a_desk_layout_B2_crimson_trace.png");
+        RenderAndSave("30a_desk_layout_D_split_crimson_trace.png");
 
-        // 30b. Option B2 with active [RECEIVING...] typewriter beat
+        // 30b. Layout A with active [RECEIVING...] typewriter beat
+        config.DeskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
+        deskScreen.SyncLayoutFromConfig();
         deskScreen.SmokeStageTypewriterReceivingBeat();
-        RenderAndSave("30b_desk_layout_B2_receiving_typewriter.png");
+        RenderAndSave("30b_desk_layout_A_receiving_typewriter.png");
 
         // 31. F1 Dev Debug Overlay showing live DESK: A / B1 / B2 & PORTRAIT (B): 3x (192px) controls
         debugOverlay.IsVisible = true;
@@ -3258,7 +3280,7 @@ public static class Program
         artTestScreen.SmokeSetFourSeedCompare(false);
         config.ShipArtVersion = prevArt;
 
-        config.DeskUpperLayoutMode = prevMode;
+        config.DeskLayoutMode = prevMode;
         devDebug.Use3xPortraitInLayoutB = prev3x;
         deskScreen.SyncLayoutFromConfig();
     }
@@ -3611,8 +3633,8 @@ public static class Program
 
         try
         {
-            // 1. DeskLayout across OptionA, OptionB1, OptionB2: no LowerShields/PwrDownWpn, NextHail spans CommsStrip (364px)
-            foreach (DeskUpperLayoutMode mode in Enum.GetValues<DeskUpperLayoutMode>())
+            // 1. DeskLayout across A, B, C, D: NextHail spans CommsStrip (364px)
+            foreach (DeskLayoutMode mode in Enum.GetValues<DeskLayoutMode>())
             {
                 DeskLayoutRects lr = DeskLayoutRects.Compute(mode, use3xPortraitInLayoutB: true);
                 lr.ValidateGeometry();
@@ -5469,6 +5491,50 @@ public static class Program
             // 5. Full UI & Procedural Desktop Smoke Suite
             deskScreen.SmokeVerifyBuild54Features(screenManager, debugOverlay, quartersScreen, pauseMenu, config, devDebug);
             Console.WriteLine("[SMOKE 5.4] PASS: Day 21 Bio-Quarantine, V2 Violet+Green >=3px SPS clearance, Day 22 Hostility Refusal & 2-step Destroy Override, Day 24 Zero-Exemption 3-Wafer Fan & [RE-TRANSMIT], Days 26-28 Climax, Notebook D21-26 pages, F1 Stage D Column 3 & Day 28 Ending Hook verified.");
+        }
+        finally
+        {
+            debugOverlay.IsVisible = false;
+            pauseMenu.Close();
+            tutorialOverlay.ForceCloseSilent();
+            GameState.SaveDirectoryOverride = savedSaveDirOverride;
+            screenManager.UnloadAllScreens();
+            AudioHooks.Initialize(headlessMode: true);
+            AudioHooks.ClearEventHistory();
+            gameState.SuppressDiskPersistence = prevSuppress;
+            if (Directory.Exists(tempSaveDir))
+            {
+                try { Directory.Delete(tempSaveDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static void RunBuild545VerificationSuite(
+        VirtualCanvas canvas,
+        ScreenManager screenManager,
+        DeskScreen deskScreen,
+        TutorialOverlay tutorialOverlay,
+        PauseMenuOverlay pauseMenu,
+        DebugOverlay debugOverlay,
+        GameState gameState,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = gameState.SuppressDiskPersistence;
+        string? savedSaveDirOverride = GameState.SaveDirectoryOverride;
+        string tempSaveDir = Path.Combine(Path.GetTempPath(), $"SubspaceProtocols_Smoke545Host_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempSaveDir);
+        GameState.SaveDirectoryOverride = tempSaveDir;
+        gameState.SuppressDiskPersistence = true;
+
+        try
+        {
+            tutorialOverlay.ForceCloseSilent();
+            pauseMenu.Close();
+            debugOverlay.IsVisible = false;
+
+            deskScreen.SmokeVerifyBuild545Features(canvas, screenManager, debugOverlay, pauseMenu, config, devDebug);
+            Console.WriteLine("[SMOKE 5.4.5] PASS: Layouts A/B/C/D, legacy config migration, Layout B bubbles/[TRANSCRIPT]/Review/Bribe, Layout C 52px Transponder/72px Destroy/seam bubbles, Layout D split-speaker log, Addendum A 1-click SPS LOG + zero SPS-vs-SPS, Addendum B modal unlock-day Notes gate, Addendum C covert slate rejection, Addendum D wafer fan/unstack, Addendum E 2x PatrickHand, Addendum F zero clipping verified.");
         }
         finally
         {

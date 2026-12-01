@@ -265,7 +265,7 @@ public sealed partial class DeskScreen
                     _spsLoggedAnomalies.Add(new SpsAnomalyEntry
                     {
                         Kind = SpsAnomalyKind.SpoofedComms,
-                        Label = "COMMS POWERED",
+                        Label = "COMMS LIVE",
                         AccentColor = Palette.SpsCommsActive
                     });
                 }
@@ -275,7 +275,7 @@ public sealed partial class DeskScreen
                     _spsLoggedAnomalies.Add(new SpsAnomalyEntry
                     {
                         Kind = SpsAnomalyKind.BioContamination,
-                        Label = "BIO DETECTED",
+                        Label = "BIO SCAN",
                         AccentColor = Palette.FromHex("#22c55e")
                     });
                 }
@@ -1305,10 +1305,16 @@ public sealed partial class DeskScreen
 
                 if (entry.IsCooled)
                 {
+                    string cooledSub = entry.Kind switch
+                    {
+                        SpsAnomalyKind.VioletCargoPower => "CARGO CLEAR",
+                        SpsAnomalyKind.BioContamination => "BIO PERMIT",
+                        _ => "WPN OFFLINE"
+                    };
                     Raylib.DrawRectangle(rx, ry, rw, rh, Palette.OutlineVoid);
                     Raylib.DrawRectangleLines(rx, ry, rw, rh, Palette.WeatheredGunmetalEdge);
-                    UiText.Draw("[OK] COOLED", rx + 6, ry + (compactRow ? 3 : 4), 10, Palette.ClearanceTeal, denseRow: true);
-                    UiText.Draw("WPN OFFLINE", rx + 6, ry + (compactRow ? 13 : 16), 10, Palette.WeatheredGunmetalEdge, denseRow: true);
+                    UiText.Draw("[OK] CLEAR", rx + 3, ry + (compactRow ? 2 : 4), 10, Palette.ClearanceTeal, denseRow: true);
+                    UiText.Draw(UiText.TruncateToWidth(cooledSub, 10, rw - 6, denseRow: true), rx + 3, ry + (compactRow ? 13 : 16), 10, Palette.WeatheredGunmetalEdge, denseRow: true);
                     continue;
                 }
 
@@ -1321,13 +1327,16 @@ public sealed partial class DeskScreen
                 };
                 bool rowFault = IsTargetFaultHighlighted(rowTarget);
                 bool rowSelected = inReviewMode && _reviewFirstSelection == rowTarget;
+                bool rowHovered = IsShipInspectableForReview && !_hostileRefusalActive && mouse.IsHit(rx, ry, rw, rh);
 
                 Color rowBg = rowFault
                     ? Palette.BrownDwarfGlowDeep
-                    : (rowSelected ? Palette.OxidizedBronzeShadow : Palette.OutlineVoid);
+                    : ((rowSelected || rowHovered) ? Palette.OxidizedBronzeShadow : Palette.OutlineVoid);
                 Color rowBorder = rowFault
                     ? GetFaultPulseColor()
-                    : (entry.WasVerified ? Palette.ClearanceTeal : (rowSelected ? Palette.ClearanceTeal : entry.AccentColor));
+                    : (entry.WasVerified
+                        ? Palette.ClearanceTeal
+                        : ((rowSelected || rowHovered) ? Palette.CrtAmberPrimary : entry.AccentColor));
                 Color topFg = rowFault
                     ? GetFaultPulseColor()
                     : (entry.WasVerified ? Palette.ClearanceTeal : entry.AccentColor);
@@ -1336,10 +1345,10 @@ public sealed partial class DeskScreen
                     ? "[VERIFIED]"
                     : entry.Kind switch
                     {
-                        SpsAnomalyKind.HotWeaponMount => "[!] HOT WEAPONS",
-                        SpsAnomalyKind.SpoofedComms => "[!] SPOOFED COMMS",
-                        SpsAnomalyKind.BioContamination => "[!] BIO-CONTAMINATION",
-                        _ => "[!] POWERED CARGO"
+                        SpsAnomalyKind.HotWeaponMount => "[!] HOT WPN",
+                        SpsAnomalyKind.SpoofedComms => "[!] CAM SPF",
+                        SpsAnomalyKind.BioContamination => "[!] BIO HIT",
+                        _ => "[!] CRG PWR"
                     };
 
                 Raylib.DrawRectangle(rx, ry, rw, rh, rowBg);
@@ -1639,28 +1648,6 @@ public sealed partial class DeskScreen
             DrawReviewHotspotOutline(mouse, fb.X, fb.Y, fb.W, fb.H, idSelected);
         }
 
-        if (_layout.IsTransponderSeparatePanel)
-        {
-            // Dedicated B1/B2 SIGNAL / TRANSPONDER ID Readout Panel: (1052, 264, 220, 88)
-            Raylib.DrawRectangle(fb.X + 1, fb.Y + 1, fb.W - 2, 20, Palette.OutlineVoid);
-            Raylib.DrawRectangle(fb.X + 8, fb.Y + 8, 6, 6, feedDotCol);
-            UiText.Draw(TruncateByPixelWidth(feedLine, 10, fb.W - 24), fb.X + 18, fb.Y + 6, 10,
-                IsPreShiftTalkingHeadHailActive ? preShiftAccentCol : Palette.CrtAmberDimmed);
-            Raylib.DrawLine(fb.X + 2, fb.Y + 22, fb.Right - 2, fb.Y + 22, Palette.WeatheredGunmetalEdge);
-
-            UiText.Draw("SIGNAL / TRANSPONDER ID", fb.X + 8, fb.Y + 28, 10, Palette.WeatheredGunmetalEdge);
-        }
-        else
-        {
-            // Classic A embedded FeedBox: (688, 184, 204, 64)
-            Raylib.DrawRectangle(fb.X + 8, fb.Y + 8, 6, 6, feedDotCol);
-            UiText.Draw(TruncateByPixelWidth(feedLine, 10, fb.W - 24), fb.X + 18, fb.Y + 6, 10,
-                IsPreShiftTalkingHeadHailActive ? preShiftAccentCol : Palette.CrtAmberDimmed);
-            Raylib.DrawLine(fb.X + 4, fb.Y + 21, fb.Right - 4, fb.Y + 21, Palette.WeatheredGunmetalEdge);
-
-            UiText.Draw("TRANSPONDER ID", fb.X + 8, fb.Y + 25, 10, Palette.WeatheredGunmetalEdge);
-        }
-
         string rawIdText = _preShiftStage switch
         {
             PreShiftStage.Day1VorstLiveHail or PreShiftStage.Day3KordaniLiveHail => Day2And3ScriptedDialogue.Day1VorstTransponder,
@@ -1685,15 +1672,89 @@ public sealed partial class DeskScreen
                 ? Palette.CrtAmberDimmed
                 : (idSelected ? Palette.ClearanceTeal : Palette.CrtAmberPrimary));
 
-        int idFontSize = UiText.MeasureWidth(rawIdText, 20) <= fb.W - 16 ? 20 : 10;
-        int idDrawY = _layout.IsTransponderSeparatePanel
-            ? (idFontSize == 20 ? fb.Y + 46 : fb.Y + 51)
-            : (idFontSize == 20 ? fb.Y + 39 : fb.Y + 44);
-        UiText.Draw(rawIdText, fb.X + 8, idDrawY, idFontSize, idCol);
-
-        // Subtle signal carrier bar along bottom edge of B1/B2 88px Signal/Transponder panel
-        if (_layout.IsTransponderSeparatePanel)
+        if (_layout.IsCompactTransponderPanel)
         {
+            // Layout C Compact 52px Transponder ID: Row 1 = LIVE FEED // ORG or Breach Countdown; Row 2 = ID + inline signal bars
+            Raylib.DrawRectangle(fb.X + 1, fb.Y + 1, fb.W - 2, 18,
+                _hostileRefusalActive ? Palette.BrownDwarfGlowDeep : Palette.OutlineVoid);
+            Raylib.DrawRectangle(fb.X + 7, fb.Y + 7, 5, 5, feedDotCol);
+
+            string compactRow1;
+            Color row1Col;
+            if (_hostileRefusalActive && _activeShip != null)
+            {
+                bool hBlink = ((_animTick / 6) % 2) == 0;
+                compactRow1 = $"HOSTILE // BREACH {_hostileCountdownRemaining:0.0}S";
+                row1Col = hBlink ? Palette.AlertCrimson : Palette.CrtAmberPrimary;
+            }
+            else if (IsPreShiftTalkingHeadHailActive)
+            {
+                compactRow1 = IsPreShiftBrengopHailActive ? "LIVE FEED // BMC" : "LIVE FEED // KDF";
+                row1Col = preShiftAccentCol;
+            }
+            else if (_activeShip != null && _phase != EncounterPhase.ShipGlidingIn)
+            {
+                string orgTag = _activeShip.Slate.DeclaredPrefix.TrimEnd('-');
+                compactRow1 = _activeShip.GroundTruth.UsesStaticViewscreen
+                    ? $"AUDIO ONLY // {orgTag}"
+                    : $"LIVE FEED // {orgTag}";
+                row1Col = Palette.ClearanceTeal;
+            }
+            else
+            {
+                compactRow1 = "TRANSPONDER // STANDBY";
+                row1Col = Palette.WeatheredGunmetalEdge;
+            }
+
+            UiText.Draw(UiText.TruncateToWidth(compactRow1, 10, fb.W - 22, denseRow: true), fb.X + 16, fb.Y + 5, 10, row1Col, denseRow: true);
+            Raylib.DrawLine(fb.X + 2, fb.Y + 20, fb.Right - 2, fb.Y + 20, Palette.WeatheredGunmetalEdge);
+
+            UiText.Draw(UiText.TruncateToWidth(rawIdText, 10, fb.W - 56, denseRow: true), fb.X + 8, fb.Y + 28, 10, idCol, denseRow: true);
+
+            // 4 inline signal strength bars on Row 2 right
+            bool carrierLocked = IsPreShiftTalkingHeadHailActive ||
+                                 (_activeShip != null && _phase != EncounterPhase.ShipGlidingIn);
+            int barBaseY = fb.Bottom - 6;
+            int barStartX = fb.Right - 38;
+            for (int b = 0; b < 4; b++)
+            {
+                int bh = 5 + b * 4;
+                int bx = barStartX + b * 8;
+                Color segCol;
+                if (!carrierLocked)
+                {
+                    segCol = new Color(24, 29, 36, 255);
+                }
+                else if (idFault || _hostileRefusalActive)
+                {
+                    segCol = b < 3 ? Palette.AlertCrimson : Palette.BrownDwarfGlowDeep;
+                }
+                else if (_activeShip != null && _activeShip.GroundTruth.UsesStaticViewscreen)
+                {
+                    segCol = b < 2 ? Palette.CrtAmberDimmed : new Color(24, 29, 36, 255);
+                }
+                else
+                {
+                    segCol = b < 3 ? Palette.ClearanceTeal : Palette.CrtAmberPrimary;
+                }
+                Raylib.DrawRectangle(bx, barBaseY - bh, 5, bh, segCol);
+            }
+        }
+        else
+        {
+            // Dedicated B1 88px SIGNAL / TRANSPONDER ID Readout Panel: (1052, 264, 220, 88)
+            Raylib.DrawRectangle(fb.X + 1, fb.Y + 1, fb.W - 2, 20, Palette.OutlineVoid);
+            Raylib.DrawRectangle(fb.X + 8, fb.Y + 8, 6, 6, feedDotCol);
+            UiText.Draw(TruncateByPixelWidth(feedLine, 10, fb.W - 24), fb.X + 18, fb.Y + 6, 10,
+                IsPreShiftTalkingHeadHailActive ? preShiftAccentCol : Palette.CrtAmberDimmed);
+            Raylib.DrawLine(fb.X + 2, fb.Y + 22, fb.Right - 2, fb.Y + 22, Palette.WeatheredGunmetalEdge);
+
+            UiText.Draw("SIGNAL / TRANSPONDER ID", fb.X + 8, fb.Y + 28, 10, Palette.WeatheredGunmetalEdge);
+
+            int idFontSize = UiText.MeasureWidth(rawIdText, 20) <= fb.W - 16 ? 20 : 10;
+            int idDrawY = idFontSize == 20 ? fb.Y + 46 : fb.Y + 51;
+            UiText.Draw(rawIdText, fb.X + 8, idDrawY, idFontSize, idCol);
+
             bool carrierLocked = IsPreShiftTalkingHeadHailActive ||
                                  (_activeShip != null && _phase != EncounterPhase.ShipGlidingIn);
             int barY = fb.Bottom - 11;
@@ -1862,6 +1923,28 @@ public sealed partial class DeskScreen
             {
                 Raylib.DrawRectangle(startX - 4, cy, 8, 4, clampCol);
                 Raylib.DrawRectangleLines(startX - 4, cy, 8, 4, Palette.OutlineVoid);
+            }
+
+            // Layout C armored vertical channel bridging SlateBusDockedSlate.Bottom (584) -> WaferWriter.Y (624)
+            if (_layout.Mode == DeskLayoutMode.LayoutC_VerticalSpine)
+            {
+                int throatX = _layout.WaferWriter.X + _layout.WaferWriter.W / 2;
+                int throatTop = _layout.SlateBusDockedSlate.Bottom;
+                int throatH = Math.Max(4, _layout.WaferWriter.Y - throatTop);
+                Raylib.DrawRectangle(throatX - 8, throatTop, 16, throatH, Palette.OutlineVoid);
+                Raylib.DrawRectangle(throatX - 5, throatTop, 10, throatH, sheathCol);
+                Raylib.DrawRectangle(throatX - 2, throatTop, 4, throatH, fiberCore);
+                if (pulseRxActive)
+                {
+                    int segOff = (_animTick * 3) % 16;
+                    for (int y = throatTop + segOff; y < _layout.WaferWriter.Y; y += 16)
+                    {
+                        int h = Math.Min(8, _layout.WaferWriter.Y - y);
+                        Raylib.DrawRectangle(throatX - 2, y, 4, h, Palette.CrtAmberPrimary);
+                    }
+                }
+                Raylib.DrawRectangle(throatX - 10, throatTop, 20, 4, clampCol);
+                Raylib.DrawRectangle(throatX - 10, _layout.WaferWriter.Y - 4, 20, 4, clampCol);
             }
             return;
         }

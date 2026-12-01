@@ -142,10 +142,18 @@ public sealed class DevDebugState
         Use3xPortraitInLayoutB = !Use3xPortraitInLayoutB;
     }
 
-    public static void SetDeskUpperLayoutMode(DeskUpperLayoutMode mode, ConfigFlags config)
+    public static void SetDeskLayoutMode(DeskLayoutMode mode, ConfigFlags config)
     {
-        config.DeskUpperLayoutMode = mode;
+        config.DeskLayoutMode = mode;
     }
+
+    public static string GetDeskLayoutShortLabel(DeskLayoutMode mode) => mode switch
+    {
+        DeskLayoutMode.LayoutB_B1Bubbles => "B: B1 BUBBLES",
+        DeskLayoutMode.LayoutC_VerticalSpine => "C: SPINE",
+        DeskLayoutMode.LayoutD_B1SplitComms => "D: B1 SPLIT",
+        _ => "A: B1 LOG"
+    };
 
     public void CycleSpawnValidityMode()
     {
