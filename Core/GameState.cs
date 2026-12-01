@@ -311,6 +311,9 @@ public sealed class GameState
     public bool Day8NixaHailCompleted { get; set; } = false;
     public bool Day12CargoIntroShown { get; set; } = false;
     public bool Day15ForemanHailCompleted { get; set; } = false;
+    public bool Day21BioIntroShown { get; set; } = false;
+    public bool Day22DestroyIntroShown { get; set; } = false;
+    public bool Day24TransitIntroShown { get; set; } = false;
     public List<string> AutoUnfoldedBookletTags { get; set; } = [];
 
     // 2. Currency (Pure Pact Scrip / SC Economy) & Living Fees
@@ -383,6 +386,15 @@ public sealed class GameState
     // 9. Covert Double-Agent & Quest / Ending Flags
     public int DoubleAgentTrust { get; set; } = 0;
     public int CovertTasksCompleted { get; set; } = 0;
+    public int JustifiedDestructionsCount { get; set; } = 0;
+    public int GateBreachCount { get; set; } = 0;
+    public int UnlawfulDestructionCount { get; set; } = 0;
+    public int JustifiedDestructionsShift { get; set; } = 0;
+    public int GateBreachesShift { get; set; } = 0;
+    public int UnlawfulDestructionsShift { get; set; } = 0;
+    public bool CampaignCompleted { get; set; } = false;
+    public string ResolvedCampaignEndingId { get; set; } = string.Empty;
+    public string ResolvedCampaignEndingTitle { get; set; } = string.Empty;
     public Dictionary<string, bool> QuestFlags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, bool> EndingFlags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -720,6 +732,9 @@ public sealed class GameState
         Day8NixaHailCompleted = false;
         Day12CargoIntroShown = false;
         Day15ForemanHailCompleted = false;
+        Day21BioIntroShown = false;
+        Day22DestroyIntroShown = false;
+        Day24TransitIntroShown = false;
         AutoUnfoldedBookletTags.Clear();
 
         PactScrip = 45;
@@ -776,6 +791,15 @@ public sealed class GameState
 
         DoubleAgentTrust = 0;
         CovertTasksCompleted = 0;
+        JustifiedDestructionsCount = 0;
+        GateBreachCount = 0;
+        UnlawfulDestructionCount = 0;
+        JustifiedDestructionsShift = 0;
+        GateBreachesShift = 0;
+        UnlawfulDestructionsShift = 0;
+        CampaignCompleted = false;
+        ResolvedCampaignEndingId = string.Empty;
+        ResolvedCampaignEndingTitle = string.Empty;
         BrengopKordaniTensionMeter = 0;
         HasKordaniMilitaryInsigniaOnDesk = false;
         TutorialFlags = new TutorialFlags();
@@ -832,6 +856,9 @@ public sealed class GameState
         Day8NixaHailCompleted = Day >= 9 || src.Day8NixaHailCompleted;
         Day12CargoIntroShown = Day > Constants.DefaultDayUnlockWaferCargo || src.Day12CargoIntroShown;
         Day15ForemanHailCompleted = Day > Constants.DefaultDayUnlockStoker || src.Day15ForemanHailCompleted;
+        Day21BioIntroShown = Day > Constants.DefaultDayUnlockCargoBioScan || src.Day21BioIntroShown;
+        Day22DestroyIntroShown = Day > Constants.DefaultDayUnlockHostilityDestroy || src.Day22DestroyIntroShown;
+        Day24TransitIntroShown = Day > Constants.DefaultDayUnlockTransitPass || src.Day24TransitIntroShown;
         AutoUnfoldedBookletTags = src.AutoUnfoldedBookletTags != null ? [.. src.AutoUnfoldedBookletTags] : [];
 
         PactScrip = src.PactScrip;
@@ -896,6 +923,15 @@ public sealed class GameState
 
         DoubleAgentTrust = src.DoubleAgentTrust;
         CovertTasksCompleted = src.CovertTasksCompleted;
+        JustifiedDestructionsCount = src.JustifiedDestructionsCount;
+        GateBreachCount = src.GateBreachCount;
+        UnlawfulDestructionCount = src.UnlawfulDestructionCount;
+        JustifiedDestructionsShift = src.JustifiedDestructionsShift;
+        GateBreachesShift = src.GateBreachesShift;
+        UnlawfulDestructionsShift = src.UnlawfulDestructionsShift;
+        CampaignCompleted = src.CampaignCompleted;
+        ResolvedCampaignEndingId = src.ResolvedCampaignEndingId ?? string.Empty;
+        ResolvedCampaignEndingTitle = src.ResolvedCampaignEndingTitle ?? string.Empty;
         BrengopKordaniTensionMeter = src.BrengopKordaniTensionMeter;
         HasKordaniMilitaryInsigniaOnDesk = src.HasKordaniMilitaryInsigniaOnDesk;
         TutorialFlags = (src.TutorialFlags ?? new TutorialFlags()).Clone();
@@ -936,6 +972,15 @@ public sealed class GameState
         ShiftBribesAcceptedScrip = 0;
         StingCaughtThisShift = false;
         PendingStingConfiscationScrip = 0;
+        JustifiedDestructionsShift = 0;
+        GateBreachesShift = 0;
+        UnlawfulDestructionsShift = 0;
+        if (Day <= Constants.MaxCampaignDay)
+        {
+            CampaignCompleted = false;
+            ResolvedCampaignEndingId = string.Empty;
+            ResolvedCampaignEndingTitle = string.Empty;
+        }
         TonightRationOrder = NightlyRationOrder.None;
 
         SecurityStrikesActive = Day >= Constants.DefaultDayUnlockWarpScanner;
@@ -1000,6 +1045,18 @@ public sealed class GameState
         {
             Day12CargoIntroShown = false;
         }
+        if (Day <= Constants.DefaultDayUnlockCargoBioScan)
+        {
+            Day21BioIntroShown = false;
+        }
+        if (Day <= Constants.DefaultDayUnlockHostilityDestroy)
+        {
+            Day22DestroyIntroShown = false;
+        }
+        if (Day <= Constants.DefaultDayUnlockTransitPass)
+        {
+            Day24TransitIntroShown = false;
+        }
         AutoUnfoldedBookletTags.RemoveAll(t =>
             (Day == 1 && t == "day1_shift") ||
             (Day == 2 && t == "day2_sps") ||
@@ -1008,7 +1065,15 @@ public sealed class GameState
             (Day == Constants.DefaultDayUnlockManualHulls && t == "day10_hulls") ||
             (Day == Constants.DefaultDayUnlockWaferCargo && t == "day12_cargo") ||
             (Day == Constants.DefaultDayUnlockStoker && t == "day15_stoker") ||
-            (Day == Constants.DefaultDayUnlockFaceBribes && t == "day18_face_bribes"));
+            (Day == Constants.DefaultDayUnlockFaceBribes && t == "day18_face_bribes") ||
+            (Day < Constants.DefaultDayUnlockCargoBioScan && t == "day21_bio_quarantine") ||
+            (Day == Constants.DefaultDayUnlockCargoBioScan && t == "day21_bio_quarantine") ||
+            (Day < Constants.DefaultDayUnlockHostilityDestroy && t == "day22_hostility_destroy") ||
+            (Day == Constants.DefaultDayUnlockHostilityDestroy && t == "day22_hostility_destroy") ||
+            (Day < Constants.DefaultDayUnlockTransitPass && t == "day24_transit_pass") ||
+            (Day == Constants.DefaultDayUnlockTransitPass && t == "day24_transit_pass") ||
+            (Day < Constants.DefaultDayPactClimax && t == "day26_climax") ||
+            (Day == Constants.DefaultDayPactClimax && t == "day26_climax"));
 
         if (Day >= 7)
         {

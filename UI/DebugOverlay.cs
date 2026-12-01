@@ -19,8 +19,11 @@ public sealed class DebugOverlay
 {
     private const int PanelX = 16;
     private const int PanelY = 40;
-    private const int PanelW = 656;
+    private const int PanelW = 868;
     private const int PanelH = 674;
+    private const int TelemetryColW = 180;
+    private const int StageDColX = PanelX + 660;
+    private const int StageDColW = 198;
 
     private int MaxJumpDay => Math.Max(Constants.MaxCampaignDay, _config.CampaignFinalDay);
 
@@ -716,7 +719,7 @@ public sealed class DebugOverlay
 
             // Right-Hand Sidebar Stage C & Notes Controls (sideX = PanelX + 468, sideW = 180)
             int sideX = PanelX + 468;
-            int sideW = PanelW - 476;
+            const int sideW = TelemetryColW;
             if (mouse.IsHit(sideX, PanelY + 348, 24, 20))
             {
                 FontManager.CycleNotesPreset(-1);
@@ -766,10 +769,156 @@ public sealed class DebugOverlay
                 return true;
             }
 
+            if (TryHandleStageDClicks(mouse))
+                return true;
+
             return true;
         }
 
         return false;
+    }
+
+    private bool TryHandleStageDClicks(VirtualMouseState mouse)
+    {
+        const int colX = StageDColX;
+        const int colW = StageDColW;
+
+        // Stage D Priority Ship Spawns
+        if (mouse.IsHit(colX, PanelY + 110, colW, 20))
+        {
+            SpawnStageDShipFromDebug(DebugStageDSpawnKind.BioContamination);
+            return true;
+        }
+        if (mouse.IsHit(colX, PanelY + 134, colW, 20))
+        {
+            SpawnStageDShipFromDebug(DebugStageDSpawnKind.BioForgery);
+            return true;
+        }
+        if (mouse.IsHit(colX, PanelY + 158, colW, 20))
+        {
+            SpawnStageDShipFromDebug(DebugStageDSpawnKind.HostileRefusal);
+            return true;
+        }
+        if (mouse.IsHit(colX, PanelY + 182, colW, 20))
+        {
+            SpawnStageDShipFromDebug(DebugStageDSpawnKind.TransitPassFault);
+            return true;
+        }
+
+        // Quick Stage D Day Jumps: D21 / D22 / D24 / D26 / D28
+        int[] stageDDays =
+        [
+            Math.Clamp(_config.DayUnlockBioQuarantine, 1, MaxJumpDay),
+            Math.Clamp(_config.DayUnlockHostilityDestroy, 1, MaxJumpDay),
+            Math.Clamp(_config.DayUnlockTransitPass, 1, MaxJumpDay),
+            Math.Clamp(_config.DayUnlockClimax, 1, MaxJumpDay),
+            Math.Clamp(_config.CampaignFinalDay, 1, MaxJumpDay)
+        ];
+        const int jumpBtnW = 36;
+        const int jumpBtnGap = 4;
+        for (int i = 0; i < stageDDays.Length; i++)
+        {
+            int bx = colX + i * (jumpBtnW + jumpBtnGap);
+            if (mouse.IsHit(bx, PanelY + 216, jumpBtnW, 20))
+            {
+                _selectedJumpDay = stageDDays[i];
+                JumpToDay(stageDDays[i]);
+                return true;
+            }
+        }
+
+        // Force Unlock Destroy Override Toggle
+        if (mouse.IsHit(colX, PanelY + 244, colW, 20))
+        {
+            _devDebug.ForceUnlockDestroyOverride = !_devDebug.ForceUnlockDestroyOverride;
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        // Bio Quarantine Spawn Rate Stepper
+        if (mouse.IsHit(colX, PanelY + 278, 24, 20))
+        {
+            _config.BioQuarantineShipRate = Math.Clamp(_config.BioQuarantineShipRate - 0.05f, 0.05f, 1.0f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+        if (mouse.IsHit(colX + colW - 24, PanelY + 278, 24, 20))
+        {
+            _config.BioQuarantineShipRate = Math.Clamp(_config.BioQuarantineShipRate + 0.05f, 0.05f, 1.0f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        // Hostile Refusal Chance Stepper
+        if (mouse.IsHit(colX, PanelY + 306, 24, 20))
+        {
+            _config.HostilityRefusalChance = Math.Clamp(_config.HostilityRefusalChance - 0.05f, 0.0f, 1.0f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+        if (mouse.IsHit(colX + colW - 24, PanelY + 306, 24, 20))
+        {
+            _config.HostilityRefusalChance = Math.Clamp(_config.HostilityRefusalChance + 0.05f, 0.0f, 1.0f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        // Breach Countdown Seconds Stepper
+        if (mouse.IsHit(colX, PanelY + 334, 24, 20))
+        {
+            _config.HostilityBreachCountdownSeconds = Math.Clamp(_config.HostilityBreachCountdownSeconds - 1.0f, 4.0f, 30.0f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+        if (mouse.IsHit(colX + colW - 24, PanelY + 334, 24, 20))
+        {
+            _config.HostilityBreachCountdownSeconds = Math.Clamp(_config.HostilityBreachCountdownSeconds + 1.0f, 4.0f, 30.0f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        // Climax Pressure Multiplier Stepper
+        if (mouse.IsHit(colX, PanelY + 362, 24, 20))
+        {
+            _config.ClimaxPressureMultiplier = Math.Clamp(_config.ClimaxPressureMultiplier - 0.10f, 1.0f, 2.5f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+        if (mouse.IsHit(colX + colW - 24, PanelY + 362, 24, 20))
+        {
+            _config.ClimaxPressureMultiplier = Math.Clamp(_config.ClimaxPressureMultiplier + 0.10f, 1.0f, 2.5f);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        return false;
+    }
+
+    private void SpawnStageDShipFromDebug(DebugStageDSpawnKind kind)
+    {
+        int targetDay = kind switch
+        {
+            DebugStageDSpawnKind.BioContamination or DebugStageDSpawnKind.BioForgery =>
+                Math.Clamp(_config.DayUnlockBioQuarantine, 1, MaxJumpDay),
+            DebugStageDSpawnKind.HostileRefusal =>
+                Math.Clamp(_config.DayUnlockHostilityDestroy, 1, MaxJumpDay),
+            DebugStageDSpawnKind.TransitPassFault =>
+                Math.Clamp(_config.DayUnlockTransitPass, 1, MaxJumpDay),
+            _ => Math.Clamp(_config.DayUnlockBioQuarantine, 1, MaxJumpDay)
+        };
+
+        if (_screenManager.CurrentScreenId == ScreenId.MainMenu || _gameState.Day < targetDay)
+        {
+            _selectedJumpDay = targetDay;
+            JumpToDay(targetDay);
+        }
+        else if (_screenManager.CurrentScreenId != ScreenId.Desk)
+        {
+            _screenManager.SwitchTo(ScreenId.Desk);
+        }
+
+        _devDebug.PendingStageDSpawns.Enqueue(kind);
+        AudioHooks.Play("terminal_key_confirm");
     }
 
     private void SpawnStageCShipFromDebug(DebugStageCSpawnKind kind)
@@ -885,6 +1034,18 @@ public sealed class DebugOverlay
         if (targetDay <= _config.DayUnlockStoker)
         {
             _gameState.Day15ForemanHailCompleted = false;
+        }
+        if (targetDay == _config.DayUnlockBioQuarantine)
+        {
+            _gameState.Day21BioIntroShown = false;
+        }
+        if (targetDay == _config.DayUnlockHostilityDestroy)
+        {
+            _gameState.Day22DestroyIntroShown = false;
+        }
+        if (targetDay == _config.DayUnlockTransitPass)
+        {
+            _gameState.Day24TransitIntroShown = false;
         }
         if (targetDay == 6)
         {
@@ -1234,9 +1395,9 @@ public sealed class DebugOverlay
         DrawStepperReadout(PanelX + 266, PanelY + 644, 164, 20, $"POCKET CAP: {_gameState.PocketCapacity}/3", Palette.ClearanceTeal);
         DrawDebugButton(mouse, PanelX + 432, PanelY + 644, 28, 20, " >", Palette.CrtAmberPrimary);
 
-        // Right-Hand Telemetry Sidebar (x = PanelX + 468 .. PanelX + PanelW - 8)
+        // Right-Hand Telemetry Sidebar (x = PanelX + 468 .. PanelX + 648)
         int sideX = PanelX + 468;
-        int sideW = PanelW - 476;
+        const int sideW = TelemetryColW;
         Raylib.DrawLine(PanelX + 464, PanelY + 88, PanelX + 464, PanelY + PanelH - 8, Palette.WeatheredGunmetalEdge);
 
         UiText.Draw("LIVE TELEMETRY", sideX, PanelY + 92, 10, Palette.ClearanceTeal, denseRow: true);
@@ -1286,6 +1447,72 @@ public sealed class DebugOverlay
 
         UiText.Draw(UiText.TruncateToWidth($"CPS: {_config.DialogueTypewriterCharsPerSec:0}/{_config.TalkingHeadCharsPerSec:0}", 10, sideW, denseRow: true), sideX, PanelY + 628, 10, Palette.CrtAmberDimmed, denseRow: true);
         UiText.Draw(UiText.TruncateToWidth("[F1/`] CLOSE DEBUG", 10, sideW, denseRow: true), sideX, PanelY + 646, 10, Palette.WeatheredGunmetalEdge, denseRow: true);
+
+        DrawStageDDebugColumn(mouse);
+    }
+
+    private void DrawStageDDebugColumn(VirtualMouseState mouse)
+    {
+        const int colX = StageDColX;
+        const int colW = StageDColW;
+
+        Raylib.DrawLine(PanelX + 652, PanelY + 88, PanelX + 652, PanelY + PanelH - 8, Palette.WeatheredGunmetalEdge);
+        UiText.Draw("STAGE D / 5.4 (D21-28):", colX, PanelY + 92, 10, Palette.ClearanceTeal, denseRow: true);
+
+        DrawDebugButton(mouse, colX, PanelY + 110, colW, 20, "SPAWN BIO CONTAM", Palette.FromHex("#22c55e"));
+        DrawDebugButton(mouse, colX, PanelY + 134, colW, 20, "SPAWN BIO FORGERY", Palette.CrtAmberPrimary);
+        DrawDebugButton(mouse, colX, PanelY + 158, colW, 20, "SPAWN HOSTILE", Palette.AlertCrimson);
+        DrawDebugButton(mouse, colX, PanelY + 182, colW, 20, "SPAWN TRANSIT FAULT", Palette.FromHex("#d97706"));
+
+        string[] jumpLabels = ["D21", "D22", "D24", "D26", "D28"];
+        int[] stageDDays =
+        [
+            Math.Clamp(_config.DayUnlockBioQuarantine, 1, MaxJumpDay),
+            Math.Clamp(_config.DayUnlockHostilityDestroy, 1, MaxJumpDay),
+            Math.Clamp(_config.DayUnlockTransitPass, 1, MaxJumpDay),
+            Math.Clamp(_config.DayUnlockClimax, 1, MaxJumpDay),
+            Math.Clamp(_config.CampaignFinalDay, 1, MaxJumpDay)
+        ];
+        const int jumpBtnW = 36;
+        const int jumpBtnGap = 4;
+        for (int i = 0; i < jumpLabels.Length; i++)
+        {
+            int bx = colX + i * (jumpBtnW + jumpBtnGap);
+            bool active = _gameState.Day == stageDDays[i];
+            DrawDebugToggleButton(mouse, bx, PanelY + 216, jumpBtnW, 20, jumpLabels[i], active, Palette.ClearanceTeal);
+        }
+
+        DrawDebugToggleButton(
+            mouse,
+            colX,
+            PanelY + 244,
+            colW,
+            20,
+            _devDebug.ForceUnlockDestroyOverride ? "DESTROY OVR: FORCE" : "DESTROY OVR: AUTO",
+            _devDebug.ForceUnlockDestroyOverride,
+            Palette.AlertCrimson);
+
+        DrawDebugButton(mouse, colX, PanelY + 278, 24, 20, " <", Palette.CrtAmberPrimary);
+        DrawStepperReadout(colX + 26, PanelY + 278, colW - 52, 20, $"BIO RATE: {(_config.BioQuarantineShipRate * 100f):0}%", Palette.FromHex("#22c55e"));
+        DrawDebugButton(mouse, colX + colW - 24, PanelY + 278, 24, 20, " >", Palette.CrtAmberPrimary);
+
+        DrawDebugButton(mouse, colX, PanelY + 306, 24, 20, " <", Palette.CrtAmberPrimary);
+        DrawStepperReadout(colX + 26, PanelY + 306, colW - 52, 20, $"HOSTILE %: {(_config.HostilityRefusalChance * 100f):0}%", Palette.AlertCrimson);
+        DrawDebugButton(mouse, colX + colW - 24, PanelY + 306, 24, 20, " >", Palette.CrtAmberPrimary);
+
+        DrawDebugButton(mouse, colX, PanelY + 334, 24, 20, " <", Palette.CrtAmberPrimary);
+        DrawStepperReadout(colX + 26, PanelY + 334, colW - 52, 20, $"BREACH: {_config.HostilityBreachCountdownSeconds:0}s", Palette.CrtAmberPrimary);
+        DrawDebugButton(mouse, colX + colW - 24, PanelY + 334, 24, 20, " >", Palette.CrtAmberPrimary);
+
+        DrawDebugButton(mouse, colX, PanelY + 362, 24, 20, " <", Palette.CrtAmberPrimary);
+        DrawStepperReadout(colX + 26, PanelY + 362, colW - 52, 20, $"CLIMAX: {_config.ClimaxPressureMultiplier:0.0}x", Palette.FromHex("#d97706"));
+        DrawDebugButton(mouse, colX + colW - 24, PanelY + 362, 24, 20, " >", Palette.CrtAmberPrimary);
+
+        UiText.Draw("CAMPAIGN TELEMETRY:", colX, PanelY + 402, 10, Palette.CrtAmberDimmed, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth($"KILLS: {_gameState.JustifiedDestructionsCount} | BRCH: {_gameState.GateBreachCount}", 10, colW, denseRow: true),
+            colX, PanelY + 420, 10, Palette.ClearanceTeal, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth($"UNLAW: {_gameState.UnlawfulDestructionCount} | DONE: {(_gameState.CampaignCompleted ? "YES" : "NO")}", 10, colW, denseRow: true),
+            colX, PanelY + 436, 10, _gameState.UnlawfulDestructionCount > 0 ? Palette.AlertCrimson : Palette.CrtAmberDimmed, denseRow: true);
     }
 
     private static void DrawDebugToggleButton(VirtualMouseState mouse, int x, int y, int w, int h, string label, bool active, Color activeCol)

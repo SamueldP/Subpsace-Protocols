@@ -44,6 +44,11 @@ public sealed class ShiftLedgerSummary
     public int BribesAcceptedScrip { get; set; } = 0;
     public bool InternalAffairsStingCaught { get; set; } = false;
     public int StingConfiscatedScrip { get; set; } = 0;
+    public int JustifiedDestructionsShift { get; set; } = 0;
+    public int GateBreachesShift { get; set; } = 0;
+    public int UnlawfulDestructionsShift { get; set; } = 0;
+    public bool IsCampaignFinalShift { get; set; } = false;
+    public string PreviewEndingTitle { get; set; } = string.Empty;
 
     public ShiftLedgerSummary Clone() => new()
     {
@@ -67,7 +72,12 @@ public sealed class ShiftLedgerSummary
         PendingStokerSabotageAudit = PendingStokerSabotageAudit,
         BribesAcceptedScrip = BribesAcceptedScrip,
         InternalAffairsStingCaught = InternalAffairsStingCaught,
-        StingConfiscatedScrip = StingConfiscatedScrip
+        StingConfiscatedScrip = StingConfiscatedScrip,
+        JustifiedDestructionsShift = JustifiedDestructionsShift,
+        GateBreachesShift = GateBreachesShift,
+        UnlawfulDestructionsShift = UnlawfulDestructionsShift,
+        IsCampaignFinalShift = IsCampaignFinalShift,
+        PreviewEndingTitle = PreviewEndingTitle
     };
 }
 

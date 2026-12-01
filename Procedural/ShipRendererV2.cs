@@ -78,6 +78,44 @@ public struct ShipHardpointLayoutV2
     public readonly (int X, int Y) CargoLockCenter560 => (CargoBay.CenterX * 2 + 1, CargoBay.CenterY * 2 + 1);
     public readonly ClampGrabZone ForeClampViewport560 => ForeClampGrab.Scale2x();
     public readonly ClampGrabZone AftClampViewport560 => AftClampGrab.Scale2x();
+
+    /// <summary>
+    /// Returns the non-overlapping hull-bound Cargo Power bay rectangle.
+    /// When both violet cargo power and green bio-contamination are simultaneously active, splits CargoBay cleanly
+    /// with a 3px clearance gap so violet cargo signatures and green bio signatures never overlap.
+    /// </summary>
+    public readonly HardpointRect GetEffectiveCargoPowerBay(bool bothCargoAndBio)
+    {
+        if (!bothCargoAndBio || CargoBay.IsEmpty || CargoBay.W < 11)
+            return CargoBay;
+
+        int gap = ShipRendererV2.MinSpsSubsystemClearancePx;
+        int leftW = Math.Max(4, (CargoBay.W - gap) / 2);
+        return new HardpointRect(CargoBay.X, CargoBay.Y, leftW, CargoBay.H);
+    }
+
+    /// <summary>
+    /// Returns the non-overlapping hull-bound Bio-Contamination compartment rectangle.
+    /// When both violet cargo power and green bio-contamination are simultaneously active, places Bio-Contamination
+    /// in the right half of CargoBay separated by >= 3px clearance from the violet cargo compartment.
+    /// </summary>
+    public readonly HardpointRect GetEffectiveBioBay(bool bothCargoAndBio)
+    {
+        if (!bothCargoAndBio || CargoBay.IsEmpty || CargoBay.W < 11)
+            return CargoBay;
+
+        int gap = ShipRendererV2.MinSpsSubsystemClearancePx;
+        int leftW = Math.Max(4, (CargoBay.W - gap) / 2);
+        int rightX = CargoBay.X + leftW + gap;
+        int rightW = Math.Max(4, CargoBay.Right - rightX);
+        return new HardpointRect(rightX, CargoBay.Y, rightW, CargoBay.H);
+    }
+
+    public readonly HardpointRect GetEffectiveCargoPowerBayViewport560(bool bothCargoAndBio) =>
+        GetEffectiveCargoPowerBay(bothCargoAndBio).Scale2x();
+
+    public readonly HardpointRect GetEffectiveBioBayViewport560(bool bothCargoAndBio) =>
+        GetEffectiveBioBay(bothCargoAndBio).Scale2x();
 }
 
 /// <summary>
@@ -3374,6 +3412,10 @@ public static class ShipRendererV2
             return;
         }
 
+        bool bothCargoAndBio = options.CargoHighDraw && options.CargoBioSignature;
+        HardpointRect cargoPowerBay = hp.GetEffectiveCargoPowerBay(bothCargoAndBio);
+        HardpointRect bioBay = hp.GetEffectiveBioBay(bothCargoAndBio);
+
         bool pulseBright = (animBucket % 2) == 0;
         Span<HardpointRect> allModules =
         [
@@ -3381,7 +3423,8 @@ public static class ShipRendererV2
             hp.WeaponsBay,
             hp.SecondaryWeaponsBay,
             hp.BridgeComms,
-            hp.CargoBay,
+            cargoPowerBay,
+            bothCargoAndBio ? bioBay : default,
             hp.UpperWarpPylon,
             hp.LowerWarpPylon
         ];
@@ -3408,11 +3451,19 @@ public static class ShipRendererV2
             : "#283848";
         DrawSpsTraceLine1px(viewportBuf, hullMask, allModules, hp.ReactorBounds, hp.BridgeComms, commsTraceCol, commsActive, animBucket);
 
-        bool cargoActive = options.CargoHighDraw || options.CargoBioSignature;
-        string cargoTraceCol = options.CargoHighDraw
-            ? Palette.HexSpsCargoHighDraw
-            : (options.CargoBioSignature ? "#22c55e" : "#283848");
-        DrawSpsTraceLine1px(viewportBuf, hullMask, allModules, hp.ReactorBounds, hp.CargoBay, cargoTraceCol, cargoActive, animBucket);
+        if (bothCargoAndBio)
+        {
+            DrawSpsTraceLine1px(viewportBuf, hullMask, allModules, hp.ReactorBounds, cargoPowerBay, Palette.HexSpsCargoHighDraw, true, animBucket);
+            DrawSpsTraceLine1px(viewportBuf, hullMask, allModules, hp.ReactorBounds, bioBay, "#22c55e", true, animBucket);
+        }
+        else
+        {
+            bool cargoActive = options.CargoHighDraw || options.CargoBioSignature;
+            string cargoTraceCol = options.CargoHighDraw
+                ? Palette.HexSpsCargoHighDraw
+                : (options.CargoBioSignature ? "#22c55e" : "#283848");
+            DrawSpsTraceLine1px(viewportBuf, hullMask, allModules, hp.ReactorBounds, hp.CargoBay, cargoTraceCol, cargoActive, animBucket);
+        }
 
         // Step 3: Compact, translucent/dithered glowing subsystem schematics with crisp 1px outlines & micro hardware details
         // 3a. Weapons (Crimson/Red-Orange when hot; fades to cool slate on compliance)
@@ -3450,8 +3501,16 @@ public static class ShipRendererV2
         // 3c. Bridge / Comms Transceiver (Cool Cyan; dead slate when broken; future MilitaryCommsEncryption hook)
         DrawSpsBridgeCommsSchematic(viewportBuf, hullMask, hp.BridgeComms, !options.CommsBroken, options.MilitaryCommsEncryption, pulseBright);
 
-        // 3d. Cargo Bay Grid Cells (Violet #a855f7 powered contraband; reserved Day 21 Bio-Green #22c55e hook; cool slate when inert)
-        DrawSpsCargoGridSchematic(viewportBuf, hullMask, hp.CargoBay, options.CargoHighDraw, options.CargoBioSignature, pulseBright);
+        // 3d. Cargo Bay Grid Cells & Day 21+ Bio-Contamination Compartment (zero overlap even when both active!)
+        if (bothCargoAndBio)
+        {
+            DrawSpsCargoGridSchematic(viewportBuf, hullMask, cargoPowerBay, violetPoweredCargo: true, bioGreenSignature: false, pulseBright);
+            DrawSpsCargoGridSchematic(viewportBuf, hullMask, bioBay, violetPoweredCargo: false, bioGreenSignature: true, pulseBright);
+        }
+        else
+        {
+            DrawSpsCargoGridSchematic(viewportBuf, hullMask, hp.CargoBay, options.CargoHighDraw, options.CargoBioSignature, pulseBright);
+        }
 
         // 3e. Concentric Reactor Core Ring (Warm Amber/Gold)
         DrawSpsReactorCoreSchematic(viewportBuf, hullMask, hp.ReactorBounds, pulseBright);

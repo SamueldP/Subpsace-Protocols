@@ -118,6 +118,9 @@ public sealed class ShiftController
         state.ShiftBribesAcceptedScrip = 0;
         state.StingCaughtThisShift = false;
         state.PendingStingConfiscationScrip = 0;
+        state.JustifiedDestructionsShift = 0;
+        state.GateBreachesShift = 0;
+        state.UnlawfulDestructionsShift = 0;
     }
 
     /// <summary>

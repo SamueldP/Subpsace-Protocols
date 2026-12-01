@@ -7,7 +7,9 @@ namespace SubspaceProtocols.Simulation;
 public enum PlayerDecision
 {
     GrantAccess = 0,
-    Detain = 1
+    Detain = 1,
+    Destroy = 2,
+    GateBreachTimeout = 3
 }
 
 public sealed class DecisionEvaluationResult
@@ -139,7 +141,121 @@ public sealed class ValidationEngine
         bool protocolReviewRequired = true; // Unlocked starting Day 1, Ship 1
         int warpUnlockDay = config?.DayUnlockWarpScanner ?? Constants.DefaultDayUnlockWarpScanner;
         int faceBribesDay = config?.DayUnlockFaceBribes ?? Constants.DefaultDayUnlockFaceBribes;
+        int bioUnlockDay = config?.DayUnlockBioQuarantine ?? Constants.DefaultDayUnlockCargoBioScan;
+        int transitUnlockDay = config?.DayUnlockTransitPass ?? Constants.DefaultDayUnlockTransitPass;
         bool securityStrikesActive = state.SecurityStrikesActive || state.Day >= warpUnlockDay;
+
+        if (WarpSignatureGenerator.IsRestrictedOrigin(truth.ActualOriginSystem))
+        {
+            state.AshenRiftEncounteredEver = true;
+        }
+
+        // =====================================================================
+        // DAY 22+ POINT-DEFENSE DESTROY OVERRIDE & HOSTILE GATE BREACH OUTCOMES
+        // =====================================================================
+        if (decision == PlayerDecision.Destroy)
+        {
+            if (truth.HostileRefusalTriggered)
+            {
+                state.ShipsProcessedToday++;
+                state.ShiftGrossPayEarned += basePay;
+                state.PactScrip += basePay;
+                state.JustifiedDestructionsCount++;
+                state.JustifiedDestructionsShift++;
+                worldSim.ModifyReputation(state, prefix, -10);
+                worldSim.ModifyReputation(state, "KDF-", +3);
+                worldSim.ModifyGalacticPower(state, prefix, -2);
+                RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
+                state.SaveToDisk();
+                AudioHooks.Play("clearance_verified_chime");
+
+                return new DecisionEvaluationResult
+                {
+                    Decision = decision,
+                    RegistrationCode = reg,
+                    ShipName = ship.Slate.ShipName,
+                    IsAccurate = true,
+                    IsCitation = false,
+                    IsSecurityStrike = false,
+                    ScripDelta = basePay,
+                    WarningNumber = state.ClericalWarningsThisShift,
+                    TotalSecurityStrikes = state.SecurityStrikes,
+                    HeaderText = "VG-3 POINT DEFENSE // HOSTILE THREAT NEUTRALIZED",
+                    ViolationReason = $"JUSTIFIED DESTRUCTION OF HOSTILE VESSEL {reg} ({ship.Slate.ShipName}).",
+                    PenaltyText = $"DEFENSE BOUNTY: +{basePay} SC (TOTAL: {state.PactScrip} SC)"
+                };
+            }
+
+            int unlawfulFine = Math.Max(0, config?.UnlawfulDestructionFineScrip ?? 80);
+            int beforeScrip = state.PactScrip;
+            state.PactScrip = Math.Max(0, state.PactScrip - unlawfulFine);
+            int deducted = beforeScrip - state.PactScrip;
+            state.ShiftClericalFinesPaid += deducted;
+            state.UnlawfulDestructionCount++;
+            state.UnlawfulDestructionsShift++;
+            state.QuestFlags["UnlawfulDestructionOccurred"] = true;
+            state.SecurityStrikesActive = true;
+            AddSecurityStrike(state, 2, config);
+            worldSim.ModifyReputation(state, prefix, -10);
+            worldSim.ModifyReputation(state, "BMC-", -4);
+            worldSim.ModifyGalacticPower(state, prefix, -2);
+            RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
+            state.SaveToDisk();
+            AudioHooks.Play("citation_buzz");
+
+            int clampedUnlawfulStrikes = Math.Clamp(state.SecurityStrikes, 0, strikeCap);
+            return new DecisionEvaluationResult
+            {
+                Decision = decision,
+                RegistrationCode = reg,
+                ShipName = ship.Slate.ShipName,
+                IsAccurate = false,
+                IsCitation = true,
+                IsSecurityStrike = true,
+                ScripDelta = -deducted,
+                WarningNumber = state.ClericalWarningsThisShift,
+                TotalSecurityStrikes = state.SecurityStrikes,
+                HeaderText = "KORDANI SECURITY COMMAND // UNLAWFUL DESTRUCTION",
+                ViolationReason = $"DESTROY OVERRIDE FIRED ON NON-HOSTILE VESSEL {reg} ({ship.Slate.ShipName})",
+                PenaltyText = $"KORDANI STRIKES +2 ({clampedUnlawfulStrikes}/{strikeCap}) | FINE: -{unlawfulFine} SC"
+            };
+        }
+
+        if (decision == PlayerDecision.GateBreachTimeout)
+        {
+            int breachFine = Math.Max(0, config?.GateBreachFineScrip ?? 45);
+            int beforeScrip = state.PactScrip;
+            state.PactScrip = Math.Max(0, state.PactScrip - breachFine);
+            int deducted = beforeScrip - state.PactScrip;
+            state.ShiftClericalFinesPaid += deducted;
+            state.GateBreachCount++;
+            state.GateBreachesShift++;
+            state.QuestFlags["GateBreachOccurred"] = true;
+            state.SecurityStrikesActive = true;
+            AddSecurityStrike(state, 1, config);
+            worldSim.ModifyReputation(state, prefix, -4);
+            worldSim.ModifyReputation(state, "KDF-", -2);
+            RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
+            state.SaveToDisk();
+            AudioHooks.Play("detain_alarm");
+
+            int clampedBreachStrikes = Math.Clamp(state.SecurityStrikes, 0, strikeCap);
+            return new DecisionEvaluationResult
+            {
+                Decision = decision,
+                RegistrationCode = reg,
+                ShipName = ship.Slate.ShipName,
+                IsAccurate = false,
+                IsCitation = true,
+                IsSecurityStrike = true,
+                ScripDelta = -deducted,
+                WarningNumber = state.ClericalWarningsThisShift,
+                TotalSecurityStrikes = state.SecurityStrikes,
+                HeaderText = "KORDANI SECURITY COMMAND // VG-3 GATE BREACH",
+                ViolationReason = $"HOSTILE VESSEL {reg} BREACHED PERIMETER BEFORE DESTROY OVERRIDE",
+                PenaltyText = $"KORDANI STRIKE +1 ({clampedBreachStrikes}/{strikeCap}) | FINE: -{breachFine} SC"
+            };
+        }
 
         // =====================================================================
         // SPECIAL BRANCH: Day 3 Hardcoded Suspect ("The Ghost Route")
@@ -229,17 +345,26 @@ public sealed class ValidationEngine
                                          truth.ExpectsCargoManifestWafer &&
                                          truth.CargoManifestInitiallyOmitted &&
                                          !truth.CargoManifestTransmitted;
+        bool missingRequiredBioWafer = state.Day >= bioUnlockDay &&
+                                       truth.ExpectsBioClearanceWafer &&
+                                       truth.BioClearanceInitiallyOmitted &&
+                                       !truth.BioClearanceTransmitted;
+        bool missingRequiredTransitPass = state.Day >= transitUnlockDay &&
+                                          truth.ExpectsTransitPassWafer &&
+                                          truth.TransitPassInitiallyOmitted &&
+                                          !truth.TransitPassTransmitted;
         bool missingBrokenCameraWaiver = state.Day >= faceBribesDay &&
                                          truth.UsesStaticViewscreen &&
                                          !truth.ActualCommsPowered &&
                                          !ship.Slate.VisualWaiverAuthorized;
-        if (WarpSignatureGenerator.IsRestrictedOrigin(truth.ActualOriginSystem))
-        {
-            state.AshenRiftEncounteredEver = true;
-        }
 
-        // Case 1: IsValid == true + Grant Access (with shields down, weapons offline on Day 2+, manifest verified on Day 12+, & visual waiver stamped on Day 18+ broken cams) -> Accurate
-        if (isValid && decision == PlayerDecision.GrantAccess && !unaddressedCombatSystems && !missingRequiredCargoWafer && !missingBrokenCameraWaiver)
+        // Case 1: IsValid == true + Grant Access (with all shields/weapons down and all required wafers/waivers verified) -> Accurate
+        if (isValid && decision == PlayerDecision.GrantAccess &&
+            !unaddressedCombatSystems &&
+            !missingRequiredCargoWafer &&
+            !missingRequiredBioWafer &&
+            !missingRequiredTransitPass &&
+            !missingBrokenCameraWaiver)
         {
             state.ShipsProcessedToday++;
             state.ShiftGrossPayEarned += basePay;
@@ -423,10 +548,16 @@ public sealed class ValidationEngine
             worldSim.ModifyReputation(state, prefix, isValid ? +1 : +3);
             worldSim.ModifyGalacticPower(state, prefix, +1);
 
+            bool hasBannedBioHazard = truth.BioClearanceWafer != null &&
+                (truth.BioClearanceWafer.DeclaredBioSpecimen.Equals("Ashen Spores", StringComparison.OrdinalIgnoreCase) ||
+                 truth.BioClearanceWafer.DeclaredBioSpecimen.Equals("Silt Worms", StringComparison.OrdinalIgnoreCase));
             bool majorSecurityThreat =
                 truth.ActualWeaponsHot ||
                 (state.Day >= cargoUnlockDay && truth.ActualCargoPowerDraw) ||
-                truth.ActiveInfractions.Any(inf => inf.Type is ShipInfractionType.BannedCargoItem or ShipInfractionType.WithheldIllicitCargoManifest) ||
+                (state.Day >= bioUnlockDay && hasBannedBioHazard) ||
+                truth.ActiveInfractions.Any(inf => inf.Type is ShipInfractionType.BannedCargoItem
+                    or ShipInfractionType.WithheldIllicitCargoManifest
+                    or ShipInfractionType.UndeclaredBioContamination) ||
                 (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.FalsifiedOriginWaveform) &&
                  WarpSignatureGenerator.IsRestrictedOrigin(truth.ActualOriginSystem));
 
@@ -449,6 +580,14 @@ public sealed class ValidationEngine
             else if (missingRequiredCargoWafer)
             {
                 reason = "MISSING CARGO MANIFEST CERT-WAFER NOT VERIFIED";
+            }
+            else if (missingRequiredBioWafer)
+            {
+                reason = "MISSING BIO-CLEARANCE CERT-WAFER NOT VERIFIED";
+            }
+            else if (missingRequiredTransitPass)
+            {
+                reason = "MISSING BRENGOP TRANSIT PASS NOT VERIFIED";
             }
             else if (missingBrokenCameraWaiver)
             {
@@ -560,7 +699,13 @@ public sealed class ValidationEngine
             violationType = ship.GroundTruth.ActualShieldsUp ? "ActiveShields" : "ArmedWeapons";
         }
 
-        string verdict = decision == PlayerDecision.GrantAccess ? "Cleared" : "Detained";
+        string verdict = decision switch
+        {
+            PlayerDecision.GrantAccess => "Cleared",
+            PlayerDecision.Destroy => ship.GroundTruth.HostileRefusalTriggered ? "DestroyedHostile" : "DestroyedUnlawful",
+            PlayerDecision.GateBreachTimeout => "GateBreach",
+            _ => "Detained"
+        };
         string? storyTag = string.IsNullOrWhiteSpace(ship.StoryTag) ? null : ship.StoryTag;
 
         state.AppendEncounterRecord(new EncounterRecord

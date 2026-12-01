@@ -361,6 +361,16 @@ public static class Program
                         gameState,
                         config,
                         devDebug);
+                    RunBuild54VerificationSuite(
+                        screenManager,
+                        deskScreen,
+                        quartersScreen,
+                        tutorialOverlay,
+                        pauseMenu,
+                        debugOverlay,
+                        gameState,
+                        config,
+                        devDebug);
 
                     if (!string.IsNullOrWhiteSpace(dumpFramesDir))
                     {
@@ -762,7 +772,12 @@ public static class Program
                         or ShipInfractionType.StokerMassMismatch
                         or ShipInfractionType.PortraitFaceMismatch
                         or ShipInfractionType.CrudeCrayonForgedHolo
-                        or ShipInfractionType.SpoofedBrokenCamera)
+                        or ShipInfractionType.SpoofedBrokenCamera
+                        or ShipInfractionType.UndeclaredBioContamination
+                        or ShipInfractionType.MissingBioClearanceWafer
+                        or ShipInfractionType.ForgedBioClearanceWafer
+                        or ShipInfractionType.MissingTransitPass
+                        or ShipInfractionType.ForgedTransitPass)
                     {
                         throw new InvalidOperationException($"Day {day} generated disallowed infraction: {t}");
                     }
@@ -794,7 +809,12 @@ public static class Program
                         or ShipInfractionType.StokerMassMismatch
                         or ShipInfractionType.PortraitFaceMismatch
                         or ShipInfractionType.CrudeCrayonForgedHolo
-                        or ShipInfractionType.SpoofedBrokenCamera)
+                        or ShipInfractionType.SpoofedBrokenCamera
+                        or ShipInfractionType.UndeclaredBioContamination
+                        or ShipInfractionType.MissingBioClearanceWafer
+                        or ShipInfractionType.ForgedBioClearanceWafer
+                        or ShipInfractionType.MissingTransitPass
+                        or ShipInfractionType.ForgedTransitPass)
                     {
                         throw new InvalidOperationException($"Day {day} generated disallowed Day 12+ cargo infraction: {t}.");
                     }
@@ -816,7 +836,12 @@ public static class Program
                     if (t is ShipInfractionType.StokerMassMismatch
                         or ShipInfractionType.PortraitFaceMismatch
                         or ShipInfractionType.CrudeCrayonForgedHolo
-                        or ShipInfractionType.SpoofedBrokenCamera)
+                        or ShipInfractionType.SpoofedBrokenCamera
+                        or ShipInfractionType.UndeclaredBioContamination
+                        or ShipInfractionType.MissingBioClearanceWafer
+                        or ShipInfractionType.ForgedBioClearanceWafer
+                        or ShipInfractionType.MissingTransitPass
+                        or ShipInfractionType.ForgedTransitPass)
                         throw new InvalidOperationException($"Day {day} generated disallowed Day 15+/18+ infraction: {t}.");
                     seenD12.Add(t);
                 }
@@ -842,7 +867,12 @@ public static class Program
                     {
                         if (inf.Type is ShipInfractionType.PortraitFaceMismatch
                             or ShipInfractionType.CrudeCrayonForgedHolo
-                            or ShipInfractionType.SpoofedBrokenCamera)
+                            or ShipInfractionType.SpoofedBrokenCamera
+                            or ShipInfractionType.UndeclaredBioContamination
+                            or ShipInfractionType.MissingBioClearanceWafer
+                            or ShipInfractionType.ForgedBioClearanceWafer
+                            or ShipInfractionType.MissingTransitPass
+                            or ShipInfractionType.ForgedTransitPass)
                         {
                             throw new InvalidOperationException($"Day {day} generated disallowed Day 18+ infraction: {inf.Type}.");
                         }
@@ -866,7 +896,7 @@ public static class Program
                 }
             }
 
-            // Day 18+ Stage C verification: Face Match, CrudeCrayon Fake, Broken Cam (Genuine vs Spoofed), Bribes & IA Stings
+            // Day 18+ Stage C verification: Face Match, CrudeCrayon Fake, Broken Cam (Genuine vs Spoofed), Bribes & IA Stings (no Stage D infractions before Day 21!)
             GameState d18PoolState = new() { Day = Constants.DefaultDayUnlockFaceBribes, PactScrip = 120, SuppressDiskPersistence = true };
             HashSet<ShipInfractionType> seenD18 = [];
             bool sawGenuineStaticCam = false;
@@ -877,7 +907,17 @@ public static class Program
             {
                 ShipSpec s = generator.GenerateShipForSlot(d18PoolState, i, reseedNonce: 31u, DebugSpawnValidityMode.ForceInvalid);
                 foreach (ShipInfraction inf in s.GroundTruth.ActiveInfractions)
+                {
+                    if (inf.Type is ShipInfractionType.UndeclaredBioContamination
+                        or ShipInfractionType.MissingBioClearanceWafer
+                        or ShipInfractionType.ForgedBioClearanceWafer
+                        or ShipInfractionType.MissingTransitPass
+                        or ShipInfractionType.ForgedTransitPass)
+                    {
+                        throw new InvalidOperationException($"Day 18 generated disallowed Stage D infraction: {inf.Type}.");
+                    }
                     seenD18.Add(inf.Type);
+                }
                 if (s.GroundTruth.UsesStaticViewscreen)
                 {
                     if (s.GroundTruth.ActualCommsPowered) sawSpoofedStaticCam = true;
@@ -5284,6 +5324,151 @@ public static class Program
             tutorialOverlay.ForceCloseSilent();
             deskScreen.SmokeVerifyBuild53Features(screenManager, debugOverlay, quartersScreen, pauseMenu, config, devDebug);
             Console.WriteLine("[SMOKE 5.3] PASS: Build 5.2 polish, Day 18 Face Match (2x/3x/CrudeCrayon), Broken Cam SPS Waiver vs Spoofed Comms, Bribes/IA Stings & Clock-Out confiscation, Notebook TO-DO tab & handwriting font verified.");
+        }
+        finally
+        {
+            debugOverlay.IsVisible = false;
+            pauseMenu.Close();
+            tutorialOverlay.ForceCloseSilent();
+            GameState.SaveDirectoryOverride = savedSaveDirOverride;
+            screenManager.UnloadAllScreens();
+            AudioHooks.Initialize(headlessMode: true);
+            AudioHooks.ClearEventHistory();
+            gameState.SuppressDiskPersistence = prevSuppress;
+            if (Directory.Exists(tempSaveDir))
+            {
+                try { Directory.Delete(tempSaveDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static void RunBuild54VerificationSuite(
+        ScreenManager screenManager,
+        DeskScreen deskScreen,
+        QuartersScreen quartersScreen,
+        TutorialOverlay tutorialOverlay,
+        PauseMenuOverlay pauseMenu,
+        DebugOverlay debugOverlay,
+        GameState gameState,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = gameState.SuppressDiskPersistence;
+        string? savedSaveDirOverride = GameState.SaveDirectoryOverride;
+        string tempSaveDir = Path.Combine(Path.GetTempPath(), $"subspace_b54_verify_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempSaveDir);
+        GameState.SaveDirectoryOverride = tempSaveDir;
+        gameState.SuppressDiskPersistence = true;
+
+        try
+        {
+            tutorialOverlay.ForceCloseSilent();
+            ShipGenerator gen = new(config);
+            ValidationEngine validator = new();
+            WorldSim worldSim = new();
+            EconomyEngine econ = new();
+
+            // 1. Days 21-23 Bio-Quarantine gating + Hard Contraband Rule (zero Day 24 Transit Pass before Day 24)
+            GameState d21State = new() { Day = config.DayUnlockBioQuarantine, PactScrip = 150, SuppressDiskPersistence = true };
+            HashSet<ShipInfractionType> seenD21 = [];
+            bool sawAshenOrWormForged = false;
+            for (int i = 0; i < 360; i++)
+            {
+                ShipSpec spec = gen.GenerateShipForSlot(d21State, i, reseedNonce: 59u, DebugSpawnValidityMode.ForceInvalid);
+                foreach (ShipInfraction inf in spec.GroundTruth.ActiveInfractions)
+                {
+                    if (inf.Type is ShipInfractionType.MissingTransitPass or ShipInfractionType.ForgedTransitPass)
+                        throw new InvalidOperationException($"Day 21 generated premature Day 24 infraction: {inf.Type}");
+                    seenD21.Add(inf.Type);
+                }
+                if (spec.GroundTruth.BioClearanceWafer != null &&
+                    (spec.GroundTruth.BioClearanceWafer.DeclaredBioSpecimen.Contains("Ashen Spores", StringComparison.OrdinalIgnoreCase) ||
+                     spec.GroundTruth.BioClearanceWafer.DeclaredBioSpecimen.Contains("Silt Worms", StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (!spec.GroundTruth.BioClearanceWafer.IsForgedSeal ||
+                        !spec.GroundTruth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.ForgedBioClearanceWafer))
+                    {
+                        throw new InvalidOperationException("Hard Contraband Rule violated: Ashen Spores / Silt Worms bio-wafer not marked forged.");
+                    }
+                    sawAshenOrWormForged = true;
+                }
+            }
+            if (!seenD21.Contains(ShipInfractionType.UndeclaredBioContamination) ||
+                !seenD21.Contains(ShipInfractionType.MissingBioClearanceWafer) ||
+                !seenD21.Contains(ShipInfractionType.ForgedBioClearanceWafer) ||
+                !sawAshenOrWormForged)
+            {
+                throw new InvalidOperationException("Day 21 Bio-Quarantine coverage incomplete.");
+            }
+
+            // 2. Day 22 Hostility Refusal + 3 ValidationEngine Outcomes (Justified Destroy, Unlawful Destroy +2 Strikes clamped /3, Gate Breach +1 Strike clamped /3)
+            GameState d22State = new() { Day = config.DayUnlockHostilityDestroy, SecurityStrikesActive = true, PactScrip = 200, SecurityStrikes = 2, SuppressDiskPersistence = true };
+            ShipSpec hostileSpec = gen.GenerateDebugStageDShip(d22State, DebugStageDSpawnKind.HostileRefusal, 0, 71u, config);
+            hostileSpec.GroundTruth.HostileRefusalTriggered = true;
+            var justRes = validator.EvaluateDecision(d22State, hostileSpec, PlayerDecision.Destroy, worldSim, config);
+            if (!justRes.IsAccurate || justRes.IsSecurityStrike || d22State.JustifiedDestructionsCount != 1)
+                throw new InvalidOperationException("Justified Destroy outcome failed.");
+
+            ShipSpec civilianSpec = gen.GenerateShipForSlot(d22State, 1, forceValidity: DebugSpawnValidityMode.ForceValid);
+            var unlawRes = validator.EvaluateDecision(d22State, civilianSpec, PlayerDecision.Destroy, worldSim, config);
+            if (unlawRes.IsAccurate || !unlawRes.IsSecurityStrike || d22State.SecurityStrikes != config.MaxStrikesBeforeAudit || d22State.UnlawfulDestructionCount != 1)
+                throw new InvalidOperationException("Unlawful Destroy (+2 Strikes clamped to /3) outcome failed.");
+
+            d22State.SecurityStrikes = 1;
+            var breachRes = validator.EvaluateDecision(d22State, hostileSpec, PlayerDecision.GateBreachTimeout, worldSim, config);
+            if (breachRes.IsAccurate || !breachRes.IsSecurityStrike || d22State.SecurityStrikes != 2 || d22State.GateBreachCount != 1)
+                throw new InvalidOperationException("Gate Breach Timeout (+1 Strike) outcome failed.");
+
+            // 3. Day 24 Brengop Transit Pass zero-exemption check across KDF-, BMC-, DIP & all other ships
+            GameState d24State = new() { Day = config.DayUnlockTransitPass, PactScrip = 200, SuppressDiskPersistence = true };
+            HashSet<ShipInfractionType> seenD24 = [];
+            bool sawKdfPass = false, sawBmcPass = false, sawDipPass = false;
+            for (int i = 0; i < 400; i++)
+            {
+                ShipSpec s = gen.GenerateShipForSlot(d24State, i, reseedNonce: 83u, DebugSpawnValidityMode.Auto);
+                if (!s.GroundTruth.ExpectsTransitPassWafer)
+                    throw new InvalidOperationException($"Day 24 exempted {s.Slate.RegistrationCode} ({s.Slate.DeclaredShipClass}) from Transit Pass.");
+                if (s.Slate.DeclaredPrefix.Equals("KDF-", StringComparison.OrdinalIgnoreCase)) sawKdfPass = true;
+                if (s.Slate.DeclaredPrefix.Equals("BMC-", StringComparison.OrdinalIgnoreCase)) sawBmcPass = true;
+                if (s.Slate.DeclaredShipClass == ShipClass.Diplomatic) sawDipPass = true;
+                foreach (ShipInfraction inf in s.GroundTruth.ActiveInfractions) seenD24.Add(inf.Type);
+            }
+            if (!sawKdfPass || !sawBmcPass || !sawDipPass ||
+                !seenD24.Contains(ShipInfractionType.MissingTransitPass) ||
+                !seenD24.Contains(ShipInfractionType.ForgedTransitPass))
+            {
+                throw new InvalidOperationException("Day 24 zero-exemption Transit Pass coverage incomplete.");
+            }
+
+            // 4. Day 26-28 Climax multi-fault stacking & Day 28 Campaign Conclusion Hook (never advances to Day 29)
+            GameState d28State = new() { Day = config.CampaignFinalDay, PactScrip = 400, SecurityStrikes = 0, SuppressDiskPersistence = true };
+            bool sawMultiFault = false;
+            for (int i = 0; i < 160; i++)
+            {
+                ShipSpec cSpec = gen.GenerateShipForSlot(d28State, i, reseedNonce: 97u, DebugSpawnValidityMode.ForceInvalid);
+                if (cSpec.GroundTruth.ActiveInfractions.Count >= 2)
+                {
+                    sawMultiFault = true;
+                    break;
+                }
+            }
+            if (!sawMultiFault)
+                throw new InvalidOperationException("Days 26-28 Climax failed to stack multi-system faults.");
+
+            d28State.RepScore["GUV-"] = Constants.RepHighThreshold;
+            d28State.CovertTasksCompleted = 3;
+            d28State.QuartersPhase = QuartersPhase.Evening;
+            ShiftLedgerSummary d28Ledger = econ.SettleShiftClockOut(d28State, config);
+            if (!d28Ledger.IsCampaignFinalShift || string.IsNullOrWhiteSpace(d28Ledger.PreviewEndingTitle))
+                throw new InvalidOperationException("Day 28 ledger failed to flag final shift preview.");
+
+            econ.CompleteSleepToMorning(d28State, config, gen);
+            if (d28State.Day != config.CampaignFinalDay || !d28State.CampaignCompleted || string.IsNullOrWhiteSpace(d28State.ResolvedCampaignEndingId))
+                throw new InvalidOperationException($"Day 28 completion failed or overflowed into Day {d28State.Day}.");
+
+            // 5. Full UI & Procedural Desktop Smoke Suite
+            deskScreen.SmokeVerifyBuild54Features(screenManager, debugOverlay, quartersScreen, pauseMenu, config, devDebug);
+            Console.WriteLine("[SMOKE 5.4] PASS: Day 21 Bio-Quarantine, V2 Violet+Green >=3px SPS clearance, Day 22 Hostility Refusal & 2-step Destroy Override, Day 24 Zero-Exemption 3-Wafer Fan & [RE-TRANSMIT], Days 26-28 Climax, Notebook D21-26 pages, F1 Stage D Column 3 & Day 28 Ending Hook verified.");
         }
         finally
         {

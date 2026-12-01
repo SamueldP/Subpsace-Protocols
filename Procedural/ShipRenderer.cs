@@ -2233,6 +2233,15 @@ public static class ShipRenderer
 
         string cargoConduitCol = options.CargoHighDraw ? Palette.HexSpsCargoHighDraw : Palette.HexSpsHardpointOffline;
         DrawSpsConduitWithPips(viewportBuf, hp.ReactorCore, hp.CargoBay, cargoConduitCol, options.CargoHighDraw, animBucket);
+        if (options.CargoBioSignature)
+        {
+            (int X, int Y) bioTarget = options.CargoHighDraw
+                ? (Math.Min(Constants.ShipWidth - 4, hp.CargoBay.X + 4), hp.CargoBay.Y)
+                : hp.CargoBay;
+            DrawSpsConduitWithPips(viewportBuf, hp.ReactorCore, bioTarget, "#22c55e", isActiveHighPower: true, animBucket);
+            viewportBuf.FillRect(bioTarget.X - 1, bioTarget.Y - 1, 3, 3, "#22c55e");
+            viewportBuf.Set(bioTarget.X, bioTarget.Y, (animBucket % 2 == 0) ? "#dcfce7" : "#4ade80");
+        }
 
         // Step 3: Draw pulsing Reactor Core ellipse at hull's dynamic central anchor
         int coreRx = (animBucket % 2 == 0) ? 4 : 3;

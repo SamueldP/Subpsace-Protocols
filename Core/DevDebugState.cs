@@ -17,6 +17,14 @@ public enum DebugStageCSpawnKind
     InternalAffairsSting = 4
 }
 
+public enum DebugStageDSpawnKind
+{
+    BioContamination = 0,
+    BioForgery = 1,
+    HostileRefusal = 2,
+    TransitPassFault = 3
+}
+
 /// <summary>
 /// Runtime dev-only playtesting flags and live tuners toggled from the F1 / Backtick Debug Overlay.
 /// Kept strictly separate from persisted GameState.
@@ -81,6 +89,8 @@ public sealed class DevDebugState
     public bool PendingForceStokerOverload { get; set; } = false;
     public bool PendingInjectMissionShipNext { get; set; } = false;
     public Queue<DebugStageCSpawnKind> PendingStageCSpawns { get; } = new();
+    public Queue<DebugStageDSpawnKind> PendingStageDSpawns { get; } = new();
+    public bool ForceUnlockDestroyOverride { get; set; } = false;
 
     // Live Day 15 Stellar Stoker & Brownout debug telemetry / overrides
     public DebugBrownoutForceMode BrownoutForceMode { get; set; } = DebugBrownoutForceMode.Auto;

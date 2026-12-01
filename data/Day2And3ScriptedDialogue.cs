@@ -172,6 +172,10 @@ public static class Day2And3ScriptedDialogue
         int waferCargoDay = config?.DayUnlockWaferCargo ?? Constants.DefaultDayUnlockWaferCargo;
         int stokerDay = config?.DayUnlockStoker ?? Constants.DefaultDayUnlockStoker;
         int faceBribesDay = config?.DayUnlockFaceBribes ?? Constants.DefaultDayUnlockFaceBribes;
+        int bioUnlockDay = config?.DayUnlockBioQuarantine ?? Constants.DefaultDayUnlockCargoBioScan;
+        int destroyUnlockDay = config?.DayUnlockHostilityDestroy ?? Constants.DefaultDayUnlockHostilityDestroy;
+        int transitUnlockDay = config?.DayUnlockTransitPass ?? Constants.DefaultDayUnlockTransitPass;
+        int climaxDay = config?.DayUnlockClimax ?? Constants.DefaultDayPactClimax;
 
         if (day == 1)
         {
@@ -308,18 +312,81 @@ public static class Day2And3ScriptedDialogue
             ];
         }
 
-        // DayUnlockFaceBribes (Day 18+) Stage C Shift Directive
+        // DayUnlockFaceBribes (Day 18+) Stage C Shift Directive (strictly gated below bioUnlockDay)
+        if (day >= faceBribesDay && day < bioUnlockDay)
+        {
+            return // TODO: USER DIALOGUE PASS
+            [
+                $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
+                "CLASSIFICATION: BULWARK PACT INTERNAL",
+                "----------------------------------------------------------",
+                day == faceBribesDay
+                    ? "NEW MANDATE: VISUAL FACE MATCHING & BROKEN CAMERA SPS AUDIT"
+                    : "ACTIVE PROTOCOL CHECKS:",
+                "1. Cross-check Live Viewscreen face against Data Slate Holo-Photo; detain impostors & forged Crayon holos.",
+                "2. Static cameras: sweep Bridge/Comms on SPS. Dead conduit = stamp [VISUAL WAIVER]; steady cyan = flag [!] SPOOFED COMMS.",
+                "3. Continue all Stoker mass, Cert-Wafer cargo, Manual, Warp, and Transponder checks. Report any bribe stings."
+            ];
+        }
+
+        if (day >= bioUnlockDay && day < destroyUnlockDay)
+        {
+            return // TODO: USER DIALOGUE PASS
+            [
+                $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
+                "CLASSIFICATION: BULWARK PACT INTERNAL",
+                "----------------------------------------------------------",
+                day == bioUnlockDay
+                    ? "NEW MANDATE: BIO-QUARANTINE PROTOCOL & BIO-CLEARANCE CERTS"
+                    : "ACTIVE PROTOCOL CHECKS:",
+                "1. Sweep cargo compartments on SPS for green [!] BIO-CONTAMINATION signatures.",
+                "2. Cross-check green-trimmed Bio-Clearance Wafer (KDF-MED-7 seal, CYC expiry, RegCode, matching lot).",
+                "3. Hard Rule: permits listing Ashen Spores or Silt Worms are ALWAYS forged -- detain immediately."
+            ];
+        }
+
+        if (day >= destroyUnlockDay && day < transitUnlockDay)
+        {
+            return // TODO: USER DIALOGUE PASS
+            [
+                $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
+                "CLASSIFICATION: BULWARK PACT INTERNAL",
+                "----------------------------------------------------------",
+                day == destroyUnlockDay
+                    ? "NEW HARDWARE ONLINE: VG-3 POINT-DEFENSE DESTROY OVERRIDE"
+                    : "ACTIVE PROTOCOL CHECKS:",
+                "1. Hostile vessels refusing Detain power weapons and trigger a breach countdown.",
+                "2. Defend VG-3: [LIFT GUARD] then press [DESTROY]. Unlawful fire against peaceful hulls adds +2 Strikes.",
+                "3. Continue Bio-Quarantine, Face Match, Stoker Mass, Cert-Wafer Cargo, Manual, and Warp checks."
+            ];
+        }
+
+        if (day >= transitUnlockDay && day < climaxDay)
+        {
+            return // TODO: USER DIALOGUE PASS
+            [
+                $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
+                "CLASSIFICATION: BULWARK PACT INTERNAL",
+                "----------------------------------------------------------",
+                day == transitUnlockDay
+                    ? "NEW MANDATE: BRENGOP TRANSIT PASS REQUIRED ON ALL VESSELS (0 EXEMPTIONS)"
+                    : "ACTIVE PROTOCOL CHECKS:",
+                "1. Every vessel (KDF-, BMC-, DIP included) must demux an amber Brengop Transit Pass (BMC-TRN-9 / VG3-CORE).",
+                "2. Verify RegCode, non-expired CYC, corridor VG3-CORE, and wipe spent wafers in the 3-blank hopper.",
+                "3. Maintain Destroy Override readiness alongside Bio-Quarantine, Face Match, and Stoker checks."
+            ];
+        }
+
+        // DayUnlockClimax (Days 26-28+) Stage D Climax Shift Directive
         return // TODO: USER DIALOGUE PASS
         [
             $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
             "CLASSIFICATION: BULWARK PACT INTERNAL",
             "----------------------------------------------------------",
-            day == faceBribesDay
-                ? "NEW MANDATE: VISUAL FACE MATCHING & BROKEN CAMERA SPS AUDIT"
-                : "ACTIVE PROTOCOL CHECKS:",
-            "1. Cross-check Live Viewscreen face against Data Slate Holo-Photo; detain impostors & forged Crayon holos.",
-            "2. Static cameras: sweep Bridge/Comms on SPS. Dead conduit = stamp [VISUAL WAIVER]; steady cyan = flag [!] SPOOFED COMMS.",
-            "3. Continue all Stoker mass, Cert-Wafer cargo, Manual, Warp, and Transponder checks. Report any bribe stings."
+            "SECTOR CLIMAX ALERT // ELEVATED MULTI-FAULT SMUGGLING & BREACH RISK",
+            "1. Expect stacked infractions across Bio-Clearance, Transit Pass, Stoker Mass, Face Match, and SPS.",
+            "2. Keep Wafer Hopper clear across all 3 Cert-Wafers and watch for armed hostile standoffs.",
+            "3. Complete contract obligations cleanly through Cycle Day 28."
         ];
     }
 }

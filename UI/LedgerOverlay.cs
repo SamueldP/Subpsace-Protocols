@@ -242,6 +242,33 @@ public sealed class LedgerOverlay
             curY += rowStep;
         }
 
+        // 5c. Day 22+ Hostile Refusals & Point-Defense Outcomes (only shown when non-zero)
+        if (_summary.JustifiedDestructionsShift > 0 || _summary.GateBreachesShift > 0 || _summary.UnlawfulDestructionsShift > 0)
+        {
+            string defenseVal = $"KILL {_summary.JustifiedDestructionsShift} | BREACH {_summary.GateBreachesShift} | UNLAW {_summary.UnlawfulDestructionsShift}";
+            Color defCol = (_summary.GateBreachesShift > 0 || _summary.UnlawfulDestructionsShift > 0)
+                ? Palette.AlertCrimson
+                : Palette.ClearanceTeal;
+            DrawLedgerRow(
+                rowX, valRightX, curY,
+                "VG-3 POINT DEFENSE / DESTROY OVERRIDE LOG",
+                defenseVal,
+                Palette.CrtAmberPrimary,
+                defCol);
+            curY += rowStep;
+        }
+
+        if (_summary.IsCampaignFinalShift)
+        {
+            string endBanner = string.IsNullOrWhiteSpace(_summary.PreviewEndingTitle)
+                ? "DAY 28 FINAL WATCH COMPLETE // SLEEP TO RESOLVE ENDING"
+                : $"DAY 28 COMPLETE // FORECAST: {_summary.PreviewEndingTitle}";
+            UiText.Draw(
+                UiText.TruncateToWidth(endBanner, 10, bodyW - 36, denseRow: true),
+                rowX, curY - 4, 10, Palette.ClearanceTeal, denseRow: true);
+            curY += 14;
+        }
+
         // Divider before Mandatory Auto-Deducted Berth Lease
         Raylib.DrawLine(rowX, curY + 2, valRightX, curY + 2, brengopBrass);
         curY += 12;

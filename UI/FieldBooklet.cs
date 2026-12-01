@@ -239,6 +239,46 @@ public sealed class FieldBookletWidget
                 "CRT REF // FACE MATCH & SPS COMMS"));
         }
 
+        if (state.Day >= config.DayUnlockBioQuarantine)
+        {
+            pages.Add(new(
+                "day21_bio_quarantine",
+                "DAY 21 // BIO-QUARANTINE",
+                "Outbreak ships print a green Bio-Clearance Wafer. Sweep hull compartments on SPS for green [!] BIO-CONTAMINATION (~0.5s hold). Flag undeclared bio, missing permits, mismatched Reg/Cycle, or forged MED seals. Ashen Spores & Silt Worms are ALWAYS forged.",
+                "booklet/day21_bio_quarantine.png",
+                "CRT REF // SPS GREEN & BIO WAFER"));
+        }
+
+        if (state.Day >= config.DayUnlockHostilityDestroy)
+        {
+            pages.Add(new(
+                "day22_hostility_destroy",
+                "DAY 22 // DESTROY OVERRIDE",
+                "Violent or desperate captains may refuse detention and arm weapons on a breach countdown. Click [LIFT GUARD] on the Destroy Override bay, then fire [DESTROY] before timeout. Unlawful fire carries +2 Strikes.",
+                "booklet/day22_hostility_destroy.png",
+                "CRT REF // GUARD LATCH -> DESTROY"));
+        }
+
+        if (state.Day >= config.DayUnlockTransitPass)
+        {
+            pages.Add(new(
+                "day24_transit_pass",
+                "DAY 24 // BRENGOP TRANSIT PASS",
+                "Every vessel (zero faction exemptions, including KDF-, BMC-, DIP) now prints a 3rd brass-trimmed Transit Pass Wafer. Check Reg, EXP Cycle, BMC-TRN-9 seal, and VG3-CORE corridor stamp. Wipe used wafers cleanly in the top slot.",
+                "booklet/day24_transit_pass.png",
+                "CRT REF // 3-WAFER FAN & SEAL"));
+        }
+
+        if (state.Day >= config.DayUnlockClimax)
+        {
+            pages.Add(new(
+                "day26_climax",
+                "DAY 26 // PACT CLIMAX WATCH",
+                "Late-campaign vessels stack faults across Warp, Cargo, Stoker Mass, Face, Bio, and Transit Pass with heightened refusal risk. Stay alert through Day 28 to seal your final sector outcome.",
+                "booklet/day26_climax.png",
+                "CRT REF // CLIMAX MULTI-SYSTEM"));
+        }
+
         return pages;
     }
 
@@ -252,6 +292,10 @@ public sealed class FieldBookletWidget
         if (day == config.DayUnlockWaferCargo) return "day12_cargo";
         if (day == config.DayUnlockStoker) return "day15_stoker";
         if (day == config.DayUnlockFaceBribes) return "day18_face_bribes";
+        if (day == config.DayUnlockBioQuarantine) return "day21_bio_quarantine";
+        if (day == config.DayUnlockHostilityDestroy) return "day22_hostility_destroy";
+        if (day == config.DayUnlockTransitPass) return "day24_transit_pass";
+        if (day == config.DayUnlockClimax) return "day26_climax";
         return null;
     }
 

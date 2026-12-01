@@ -67,7 +67,9 @@ public sealed partial class DeskScreen : IScreen
 
     public enum CertWaferType
     {
-        CargoManifest = 0
+        CargoManifest = 0,
+        BioClearance = 1,
+        TransitPass = 2
     }
 
     public enum BoothBrownoutState
@@ -98,7 +100,8 @@ public sealed partial class DeskScreen : IScreen
         None = 0,
         HotWeaponMount = 1,
         VioletCargoPower = 2,
-        SpoofedComms = 3
+        SpoofedComms = 3,
+        BioContamination = 4
     }
 
     private enum EncounterBribeState
@@ -156,7 +159,16 @@ public sealed partial class DeskScreen : IScreen
         StokerMeasuredMassLed = 24,
         ViewscreenPortrait = 25,
         DataSlateHoloPortrait = 26,
-        SpsMiniScreenCommsSpoof = 27
+        SpsMiniScreenCommsSpoof = 27,
+        SpsMiniScreenBioAnomaly = 28,
+        BioClearanceWafer = 29,
+        BioClearanceWaferReg = 30,
+        BioClearanceWaferExpiry = 31,
+        BioClearanceWaferSeal = 32,
+        TransitPassWafer = 33,
+        TransitPassWaferReg = 34,
+        TransitPassWaferExpiry = 35,
+        TransitPassWaferSeal = 36
     }
 
     internal sealed class CertWaferCard
@@ -164,8 +176,12 @@ public sealed partial class DeskScreen : IScreen
         public int InstanceId { get; init; }
         public CertWaferType WaferType { get; init; } = CertWaferType.CargoManifest;
         public string ShipRegistration { get; init; } = string.Empty;
+        public string HeaderTitle { get; init; } = "CARGO MANIFEST WAFER";
+        public string PrimaryLabel { get; init; } = "CARGO";
         public string PrimaryCargoItem { get; init; } = string.Empty;
         public string SecondaryNote { get; init; } = string.Empty;
+        public string ExpiryCycle { get; init; } = string.Empty;
+        public string SealOrEndorsement { get; init; } = string.Empty;
         public int X { get; set; }
         public int Y { get; set; }
         public int EjectStartX { get; set; }
@@ -604,10 +620,13 @@ public sealed partial class DeskScreen : IScreen
     private int _waferDragOffsetX;
     private int _waferDragOffsetY;
     private bool _waferScoopGestureActive;
-    private CertWaferCard? _heldPendingWafer;
+    private readonly Queue<CertWaferCard> _heldPendingWafers = new();
     private bool _emptyHopperReminderLoggedForHeldWafer;
     private bool _cargoWaferPrintedForActiveShip;
+    private bool _bioWaferPrintedForActiveShip;
+    private bool _transitWaferPrintedForActiveShip;
     private bool _isTransmittingMissingWafer;
+    private CertWaferType _transmittingMissingWaferType = CertWaferType.CargoManifest;
     private float _missingWaferTransmitElapsed;
     private readonly HashSet<CertWaferType> _demuxedWafersForActiveShip = [];
     private readonly HashSet<CertWaferType> _prematurelyWipedWafersForActiveShip = [];
@@ -617,6 +636,14 @@ public sealed partial class DeskScreen : IScreen
     private float _waferWipeFlashTimer;
     private int _pendingSequentialWipeFlashes;
     private float _sequentialWipeStepTimer;
+
+    // Day 22+ Hostility Refusals & Destroy Override Safety Latch Hardware
+    private bool _hostileRefusalActive;
+    private float _hostileCountdownRemaining;
+    private float _hostileCountdownTotal = 12.0f;
+    private bool _destroyGuardOpen;
+    private float _destroyBatteryFlashTimer;
+    private bool _shipDestroyedDebrisActive;
 
     // Day 15+ Stellar Stoker Dual-Readout Module & Shared Strain State
     private const int StokerLedX = StokerDialX + 4;
@@ -676,6 +703,12 @@ public sealed partial class DeskScreen : IScreen
     public bool IsCargoPowerUnlocked => _gameState.Day >= _config.DayUnlockWaferCargo;
     public bool IsStokerOperational => _gameState.Day >= _config.DayUnlockStoker && _config.EnableStokerDial;
     public bool IsFaceBribesUnlocked => _gameState.Day >= _config.DayUnlockFaceBribes;
+    public bool IsBioQuarantineUnlocked => _gameState.Day >= _config.DayUnlockBioQuarantine;
+    public bool IsDestroyOverrideUnlocked => _gameState.Day >= _config.DayUnlockHostilityDestroy || _devDebug.ForceUnlockDestroyOverride;
+    public bool IsTransitPassUnlocked => _gameState.Day >= _config.DayUnlockTransitPass;
+    public bool IsHostileRefusalActive => _hostileRefusalActive;
+    public float HostileCountdownRemaining => _hostileCountdownRemaining;
+    public bool IsDestroyGuardOpen => _destroyGuardOpen;
     private bool HasActiveEncryptedBribePromptBar =>
         _activeShip != null &&
         IsFaceBribesUnlocked &&
@@ -691,7 +724,8 @@ public sealed partial class DeskScreen : IScreen
     }
     public int WaferHopperCount => _waferHopperCount;
     public int ActiveDeskWaferCount => _deskWafers.Count;
-    public bool HasHeldPendingWafer => _heldPendingWafer != null;
+    public bool HasHeldPendingWafer => _heldPendingWafers.Count > 0;
+    public int HeldPendingWaferCount => _heldPendingWafers.Count;
     public int PrematurelyWipedWaferCount => _prematurelyWipedWafersForActiveShip.Count;
     public bool CanReTransmitPrematurelyWipedWafers =>
         IsWaferWriterOperational &&
@@ -1054,10 +1088,13 @@ public sealed partial class DeskScreen : IScreen
         _deskWafers.Clear();
         _draggedWaferIds.Clear();
         _waferScoopGestureActive = false;
-        _heldPendingWafer = null;
+        _heldPendingWafers.Clear();
         _emptyHopperReminderLoggedForHeldWafer = false;
         _cargoWaferPrintedForActiveShip = false;
+        _bioWaferPrintedForActiveShip = false;
+        _transitWaferPrintedForActiveShip = false;
         _isTransmittingMissingWafer = false;
+        _transmittingMissingWaferType = CertWaferType.CargoManifest;
         _missingWaferTransmitElapsed = 0f;
         _demuxedWafersForActiveShip.Clear();
         _prematurelyWipedWafersForActiveShip.Clear();
@@ -1068,6 +1105,13 @@ public sealed partial class DeskScreen : IScreen
         _pendingSequentialWipeFlashes = 0;
         _sequentialWipeStepTimer = 0f;
         _selectedManualBannedCargoIndex = 0;
+
+        _hostileRefusalActive = false;
+        _hostileCountdownRemaining = 0f;
+        _hostileCountdownTotal = Math.Max(4.0f, _config.HostilityBreachCountdownSeconds);
+        _destroyGuardOpen = false;
+        _destroyBatteryFlashTimer = 0f;
+        _shipDestroyedDebrisActive = false;
 
         _stokerSafeLoad = _config.StokerIdleBaseline;
         _stokerShock = 0f;
@@ -1509,6 +1553,28 @@ public sealed partial class DeskScreen : IScreen
                 AddSystemLogLine($"[DEV] QUEUED STAGE C ({spawnKind}) NEXT IN SHIFT QUEUE.", CommsTextTone.ClearanceTeal);
             }
         }
+        while (_devDebug.PendingStageDSpawns.Count > 0)
+        {
+            DebugStageDSpawnKind spawnKind = _devDebug.PendingStageDSpawns.Dequeue();
+            ShipSpec dbgShip = _shipGenerator.GenerateDebugStageDShip(
+                _gameState,
+                spawnKind,
+                _shiftController.NextQueueIndex,
+                nonce: (uint)Math.Max(1, _animTick + 1),
+                config: _config);
+            _shiftController.InjectPriorityShipNext(dbgShip);
+            if (_preShiftStage == PreShiftStage.None &&
+                _phase == EncounterPhase.BayEmpty &&
+                _shiftController.CanTriggerNextHail)
+            {
+                _shiftController.NotifyFirstHailTriggered();
+                StartNextShipEncounter(DebugSpawnValidityMode.Auto, reseedNonce: 0);
+            }
+            else
+            {
+                AddSystemLogLine($"[DEV] QUEUED STAGE D ({spawnKind}) NEXT IN SHIFT QUEUE.", CommsTextTone.ClearanceTeal);
+            }
+        }
 
         _shiftController.Tick(deltaTime);
 
@@ -1576,6 +1642,20 @@ public sealed partial class DeskScreen : IScreen
         if (_slateWipeFlashTimer > 0f)
         {
             _slateWipeFlashTimer = Math.Max(0f, _slateWipeFlashTimer - deltaTime);
+        }
+
+        if (_destroyBatteryFlashTimer > 0f)
+        {
+            _destroyBatteryFlashTimer = Math.Max(0f, _destroyBatteryFlashTimer - deltaTime);
+        }
+
+        if (_hostileRefusalActive && _activeShip != null && _phase != EncounterPhase.ResolvingDecision)
+        {
+            _hostileCountdownRemaining = Math.Max(0f, _hostileCountdownRemaining - animDt);
+            if (_hostileCountdownRemaining <= 0f)
+            {
+                ResolveHostileGateBreachTimeout();
+            }
         }
 
         // Non-blocking linear typewriter queue (65 chars/sec routine, 32 chars/sec talking-head hails,
@@ -2394,6 +2474,57 @@ public sealed partial class DeskScreen : IScreen
             }
         }
 
+        // Day 21+ Bio-Quarantine -> Bio-Clearance Cert-Wafer auto-print (or omitted packet notice)
+        if (IsBioQuarantineUnlocked && _activeShip.GroundTruth.ExpectsBioClearanceWafer)
+        {
+            if (!_gameState.Day21BioIntroShown)
+            {
+                _gameState.Day21BioIntroShown = true;
+                _gameState.SaveToDisk();
+                // TODO: USER DIALOGUE PASS — First-time Day 21 Bio-Quarantine unlock notice
+                AddSystemLogLine("[BIO-QUARANTINE] Outbreak hulls print green Bio-Clearance wafers. Probe SPS for green contamination.", CommsTextTone.ClearanceTeal);
+            }
+
+            if (_activeShip.GroundTruth.BioClearanceInitiallyOmitted && !_activeShip.GroundTruth.BioClearanceTransmitted)
+            {
+                AddSystemLogLine("[WAFER WRITER] NO BIO-CLEARANCE PACKET IN SUBSPACE BUNDLE.", CommsTextTone.AmberPrimary);
+            }
+            else if (!_bioWaferPrintedForActiveShip)
+            {
+                QueueOrEjectBioClearanceWafer(_activeShip);
+            }
+        }
+
+        // Day 22+ Destroy Override live notice
+        if (IsDestroyOverrideUnlocked && !_gameState.Day22DestroyIntroShown)
+        {
+            _gameState.Day22DestroyIntroShown = true;
+            _gameState.SaveToDisk();
+            // TODO: USER DIALOGUE PASS — First-time Day 22 Destroy Override arming notice
+            AddSystemLogLine("[VG-3 POINT DEFENSE] Destroy Override unlatched. Lift safety guard to fire on hostile refusals.", CommsTextTone.AmberPrimary);
+        }
+
+        // Day 24+ Brengop Transit Pass -> 3rd Cert-Wafer auto-print (zero faction exemptions)
+        if (IsTransitPassUnlocked && _activeShip.GroundTruth.ExpectsTransitPassWafer)
+        {
+            if (!_gameState.Day24TransitIntroShown)
+            {
+                _gameState.Day24TransitIntroShown = true;
+                _gameState.SaveToDisk();
+                // TODO: USER DIALOGUE PASS — First-time Day 24 Brengop Transit Pass unlock notice
+                AddSystemLogLine("[TRANSIT PASS] Every vessel (KDF/BMC/DIP included) prints a brass Transit Pass wafer.", CommsTextTone.ClearanceTeal);
+            }
+
+            if (_activeShip.GroundTruth.TransitPassInitiallyOmitted && !_activeShip.GroundTruth.TransitPassTransmitted)
+            {
+                AddSystemLogLine("[WAFER WRITER] NO BRENGOP TRANSIT PASS IN SUBSPACE BUNDLE.", CommsTextTone.AmberPrimary);
+            }
+            else if (!_transitWaferPrintedForActiveShip)
+            {
+                QueueOrEjectTransitPassWafer(_activeShip);
+            }
+        }
+
         // Fire standard Auto-Interrogation line starting on Day 1 (Days 1+) right after Data Slate finishes downloading
         if (_gameState.Day >= 1)
         {
@@ -2744,6 +2875,14 @@ public sealed partial class DeskScreen : IScreen
         if (_activeShip == null)
             return;
 
+        if (!_hostileRefusalActive &&
+            IsDestroyOverrideUnlocked &&
+            _activeShip.GroundTruth.WillTriggerHostileRefusal)
+        {
+            TriggerHostileRefusalStandoff(fromDetainAttempt: true);
+            return;
+        }
+
         ResetFaultSequenceState();
         _commsQueue.SnapActiveAndDropPendingQueue();
         AudioHooks.StopActiveCommsVoices();
@@ -2794,15 +2933,25 @@ public sealed partial class DeskScreen : IScreen
         _ghostRoutePushbackUsed = false;
         _ghostRouteTransponderFlickerTimer = 0f;
         _silentBlankSlateCaptureMode = false;
-        _heldPendingWafer = null;
+        _heldPendingWafers.Clear();
         _emptyHopperReminderLoggedForHeldWafer = false;
         _cargoWaferPrintedForActiveShip = false;
+        _bioWaferPrintedForActiveShip = false;
+        _transitWaferPrintedForActiveShip = false;
         _isTransmittingMissingWafer = false;
+        _transmittingMissingWaferType = CertWaferType.CargoManifest;
         _missingWaferTransmitElapsed = 0f;
         _demuxedWafersForActiveShip.Clear();
         _prematurelyWipedWafersForActiveShip.Clear();
         _isReTransmittingWipedWafers = false;
         _reTransmitWipedWaferElapsed = 0f;
+
+        _hostileRefusalActive = false;
+        _hostileCountdownRemaining = 0f;
+        _hostileCountdownTotal = Math.Max(4.0f, _config.HostilityBreachCountdownSeconds);
+        _destroyGuardOpen = false;
+        _destroyBatteryFlashTimer = 0f;
+        _shipDestroyedDebrisActive = false;
         _stokerPreviewShock = 0f;
         _stokerMassAnchoredForShip = false;
         _stokerMeasuredMass = 0;
@@ -2887,10 +3036,13 @@ public sealed partial class DeskScreen : IScreen
         }
         else
         {
-            string quietLog = _pendingDecision == PlayerDecision.GrantAccess
-                ? $"[DOCKED] Vessel {result.RegistrationCode} cleared (+{result.ScripDelta} SC)."
-                : $"[DETAINED] Vessel {result.RegistrationCode} detained (+{result.ScripDelta} SC).";
-            AddSystemLogLine(quietLog, CommsTextTone.AmberDimmed);
+            string quietLog = _pendingDecision switch
+            {
+                PlayerDecision.GrantAccess => $"[DOCKED] Vessel {result.RegistrationCode} cleared (+{result.ScripDelta} SC).",
+                PlayerDecision.Destroy => $"[NEUTRALIZED] Hostile {result.RegistrationCode} destroyed (+{result.ScripDelta} SC).",
+                _ => $"[DETAINED] Vessel {result.RegistrationCode} detained (+{result.ScripDelta} SC)."
+            };
+            AddSystemLogLine(quietLog, _pendingDecision == PlayerDecision.Destroy ? CommsTextTone.ClearanceTeal : CommsTextTone.AmberDimmed);
         }
 
         if (IsStokerOperational && _pendingDecision == PlayerDecision.GrantAccess)
@@ -2930,15 +3082,25 @@ public sealed partial class DeskScreen : IScreen
         _ghostRoutePushbackUsed = false;
         _ghostRouteTransponderFlickerTimer = 0f;
         _silentBlankSlateCaptureMode = false;
-        _heldPendingWafer = null;
+        _heldPendingWafers.Clear();
         _emptyHopperReminderLoggedForHeldWafer = false;
         _cargoWaferPrintedForActiveShip = false;
+        _bioWaferPrintedForActiveShip = false;
+        _transitWaferPrintedForActiveShip = false;
         _isTransmittingMissingWafer = false;
+        _transmittingMissingWaferType = CertWaferType.CargoManifest;
         _missingWaferTransmitElapsed = 0f;
         _demuxedWafersForActiveShip.Clear();
         _prematurelyWipedWafersForActiveShip.Clear();
         _isReTransmittingWipedWafers = false;
         _reTransmitWipedWaferElapsed = 0f;
+
+        _hostileRefusalActive = false;
+        _hostileCountdownRemaining = 0f;
+        _hostileCountdownTotal = Math.Max(4.0f, _config.HostilityBreachCountdownSeconds);
+        _destroyGuardOpen = false;
+        _destroyBatteryFlashTimer = 0f;
+        _shipDestroyedDebrisActive = false;
         _slateTelemetry = DataSlateTelemetryState.Empty;
         _detainLeverPulled = false;
         _detainClampElapsed = 0f;
@@ -3056,9 +3218,12 @@ public sealed partial class DeskScreen : IScreen
     internal bool TryGetActiveCargoSpsTarget(out HardpointRect viewport560Rect, out Vector2 screenCenter)
     {
         int slidePx = GetShipSlidePixels();
+        bool bothCargoAndBio = _activeShip != null &&
+                               _activeShip.GroundTruth.ActualCargoPowerDraw &&
+                               _activeShip.GroundTruth.ActualCargoBioSignature;
         if (IsUsingShipArtV2 && _activeShipHardpointsV2.HasValue)
         {
-            viewport560Rect = _activeShipHardpointsV2.Value.CargoBayViewport560;
+            viewport560Rect = _activeShipHardpointsV2.Value.GetEffectiveCargoPowerBayViewport560(bothCargoAndBio);
             screenCenter = new Vector2(
                 ShipV2AnchorX + slidePx + viewport560Rect.X + viewport560Rect.W * 0.5f,
                 ShipV2AnchorY + viewport560Rect.Y + viewport560Rect.H * 0.5f);
@@ -3071,6 +3236,35 @@ public sealed partial class DeskScreen : IScreen
             int cy = _activeShipHardpoints.CargoBay.Y * 2;
             viewport560Rect = new HardpointRect(cx - 4, cy - 4, 10, 10);
             screenCenter = new Vector2(ShipAnchorX + slidePx + cx + 1.0f, ShipAnchorY + cy + 1.0f);
+            return true;
+        }
+
+        viewport560Rect = default;
+        screenCenter = Vector2.Zero;
+        return false;
+    }
+
+    internal bool TryGetActiveBioSpsTarget(out HardpointRect viewport560Rect, out Vector2 screenCenter)
+    {
+        int slidePx = GetShipSlidePixels();
+        bool bothCargoAndBio = _activeShip != null &&
+                               _activeShip.GroundTruth.ActualCargoPowerDraw &&
+                               _activeShip.GroundTruth.ActualCargoBioSignature;
+        if (IsUsingShipArtV2 && _activeShipHardpointsV2.HasValue)
+        {
+            viewport560Rect = _activeShipHardpointsV2.Value.GetEffectiveBioBayViewport560(bothCargoAndBio);
+            screenCenter = new Vector2(
+                ShipV2AnchorX + slidePx + viewport560Rect.X + viewport560Rect.W * 0.5f,
+                ShipV2AnchorY + viewport560Rect.Y + viewport560Rect.H * 0.5f);
+            return true;
+        }
+
+        if (_activeShipHardpoints != null)
+        {
+            int bx = _activeShipHardpoints.CargoBay.X * 2 + (bothCargoAndBio ? 8 : 0);
+            int by = _activeShipHardpoints.CargoBay.Y * 2 + (bothCargoAndBio ? -6 : 0);
+            viewport560Rect = new HardpointRect(bx - 4, by - 4, 10, 10);
+            screenCenter = new Vector2(ShipAnchorX + slidePx + bx + 1.0f, ShipAnchorY + by + 1.0f);
             return true;
         }
 
@@ -3243,8 +3437,7 @@ public sealed partial class DeskScreen : IScreen
         // 6. Lower Desk Hardware (Wafer Writer with top Feed Slot, Clearance Dock, Destroy Override)
         DrawWaferWriterModule(mouse);
         DrawClearanceUploadDock(mouse);
-        DeskRect destroyRect = _layout.DestroyOverride;
-        DrawInactiveHardwareBay(destroyRect.X, destroyRect.Y, destroyRect.W, destroyRect.H, "DESTROY OVERRIDE", null);
+        DrawDestroyOverrideModule(mouse);
 
         // 6a. 3-State Next-Day Power Brownout Lighting Pass on passive booth metal & desk surfaces:
         //     Attenuates passive bulkheads/housings/desk/analog Stoker dial and casts reddish Brown Dwarf + yellowish CRT/WarpChecker glow,

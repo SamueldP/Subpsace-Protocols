@@ -25,7 +25,12 @@ public enum ShipInfractionType
     WithheldIllicitCargoManifest = 21,
     PortraitFaceMismatch = 22,
     CrudeCrayonForgedHolo = 23,
-    SpoofedBrokenCamera = 24
+    SpoofedBrokenCamera = 24,
+    UndeclaredBioContamination = 25,
+    MissingBioClearanceWafer = 26,
+    ForgedBioClearanceWafer = 27,
+    MissingTransitPass = 28,
+    ForgedTransitPass = 29
 }
 
 public sealed class ShipInfraction
@@ -90,6 +95,25 @@ public sealed class ShipGroundTruth
     public string WaferCargoManifestItem { get; set; } = string.Empty;
     public string WaferCargoSecondaryNote { get; set; } = string.Empty;
     public int CargoManifestAccountedExtraMass { get; set; } = 0;
+
+    // Day 21+ Bio-Quarantine & 2nd Cert-Wafer (Bio-Clearance) ground truth
+    public bool ActualCargoBioSignature { get; set; } = false;
+    public bool ExpectsBioClearanceWafer { get; set; } = false;
+    public bool BioClearanceInitiallyOmitted { get; set; } = false;
+    public bool BioClearanceOmittedIsDishonest { get; set; } = false;
+    public bool BioClearanceTransmitted { get; set; } = false;
+    public BioClearanceWaferData? BioClearanceWafer { get; set; } = null;
+
+    // Day 22+ Hostility Refusal ground truth
+    public bool WillTriggerHostileRefusal { get; set; } = false;
+    public bool HostileRefusalTriggered { get; set; } = false;
+
+    // Day 24+ Brengop Transit Pass (3rd Cert-Wafer, zero exemptions) ground truth
+    public bool ExpectsTransitPassWafer { get; set; } = false;
+    public bool TransitPassInitiallyOmitted { get; set; } = false;
+    public bool TransitPassOmittedIsDishonest { get; set; } = false;
+    public bool TransitPassTransmitted { get; set; } = false;
+    public TransitPassWaferData? TransitPassWafer { get; set; } = null;
 
     /// <summary>
     /// Exact list of active infractions on this vessel.
@@ -173,6 +197,14 @@ public sealed class ShipSpec
     public string EncryptedBribeAcceptedLine { get; set; } = string.Empty;
     public string EncryptedBribeRejectedLine { get; set; } = string.Empty;
     public string HonestOmittedManifestReplyLine { get; set; } = string.Empty;
+    public string HonestOmittedBioWaferReplyLine { get; set; } = string.Empty;
+    public string HonestOmittedTransitPassReplyLine { get; set; } = string.Empty;
+    public string ConfrontationExcuseBioContam { get; set; } = string.Empty;
+    public string ConfrontationExcuseBioForgery { get; set; } = string.Empty;
+    public string ConfrontationExcuseMissingBio { get; set; } = string.Empty;
+    public string ConfrontationExcuseTransitFault { get; set; } = string.Empty;
+    public string ConfrontationExcuseMissingTransit { get; set; } = string.Empty;
+    public string HostileThreatLine { get; set; } = string.Empty;
     public string ConfrontationInnocentProtest { get; set; } = string.Empty;
 
     public ShipRenderOptions BuildLiveShipRenderOptions(bool spsEnabled, int animTick) =>
@@ -193,6 +225,7 @@ public sealed class ShipSpec
             CommsBroken = !GroundTruth.ActualCommsPowered,
             MilitaryCommsEncryption = GroundTruth.HasMilitaryCommsEncryption,
             CargoHighDraw = GroundTruth.ActualCargoPowerDraw,
+            CargoBioSignature = GroundTruth.ActualCargoBioSignature,
             HasDownstreamHullScorch = GroundTruth.HasDownstreamHullScorch,
             AnimTick = animTick
         };

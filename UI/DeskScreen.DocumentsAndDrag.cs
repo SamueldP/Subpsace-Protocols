@@ -1669,6 +1669,13 @@ public sealed partial class DeskScreen
             string expiryHint = "REG. EXPIRY: MUST MATCH/EXCEED CYC";
             UiText.Draw(TruncateByPixelWidth(expiryHint, 10, cardW - 16), cardX + 8, cardY + 92, 10, Palette.CrtAmberPrimary);
             UiText.Draw("SOURCE: CONSORTIUM REGISTRY TABLET", cardX + 8, cardY + 110, 10, Palette.CrtAmberDimmed);
+            if (IsBioQuarantineUnlocked || IsTransitPassUnlocked)
+            {
+                string waferRules = IsTransitPassUnlocked
+                    ? "MED: KDF-MED-7 | TRN: BMC-TRN-9 (VG3-CORE)"
+                    : "MED SEAL: KDF-MED-7 (QUARANTINE WAFER)";
+                UiText.Draw(TruncateByPixelWidth(waferRules, 10, cardW - 16, denseRow: true), cardX + 8, cardY + 128, 10, Palette.ClearanceTeal, denseRow: true);
+            }
 
             if (IsTargetFaultHighlighted(ReviewTarget.ReferenceManualSpeciesEntry))
             {
@@ -1806,6 +1813,16 @@ public sealed partial class DeskScreen
                 10,
                 Palette.CrtAmberDimmed,
                 denseRow: true);
+            if (IsBioQuarantineUnlocked)
+            {
+                UiText.Draw(
+                    UiText.TruncateToWidth("ASHEN SPORES / SILT WORMS BIO = FORGED", 10, w - 14, denseRow: true),
+                    x + 7,
+                    y + 186,
+                    10,
+                    Palette.AlertCrimson,
+                    denseRow: true);
+            }
         }
     }
 
@@ -1862,11 +1879,30 @@ public sealed partial class DeskScreen
         if (!IsWaferWriterOperational)
             return;
 
-        CertWaferCard card = BuildCargoManifestWaferCard(ship);
+        EnqueueOrEjectCertWafer(BuildCargoManifestWaferCard(ship));
+    }
 
+    internal void QueueOrEjectBioClearanceWafer(ShipSpec ship)
+    {
+        if (!IsBioQuarantineUnlocked)
+            return;
+
+        EnqueueOrEjectCertWafer(BuildBioClearanceWaferCard(ship));
+    }
+
+    internal void QueueOrEjectTransitPassWafer(ShipSpec ship)
+    {
+        if (!IsTransitPassUnlocked)
+            return;
+
+        EnqueueOrEjectCertWafer(BuildTransitPassWaferCard(ship));
+    }
+
+    private void EnqueueOrEjectCertWafer(CertWaferCard card)
+    {
         if (_waferHopperCount <= 0)
         {
-            _heldPendingWafer = card;
+            _heldPendingWafers.Enqueue(card);
             AudioHooks.Play("citation_buzz");
             if (!_emptyHopperReminderLoggedForHeldWafer)
             {
@@ -1895,8 +1931,70 @@ public sealed partial class DeskScreen
             InstanceId = _nextWaferInstanceId++,
             WaferType = CertWaferType.CargoManifest,
             ShipRegistration = ship.Slate.RegistrationCode,
+            HeaderTitle = "CARGO MANIFEST",
+            PrimaryLabel = "DECLARED HOLD:",
             PrimaryCargoItem = primaryCargo,
             SecondaryNote = secondaryNote
+        };
+    }
+
+    private CertWaferCard BuildBioClearanceWaferCard(ShipSpec ship)
+    {
+        BioClearanceWaferData? bio = ship.GroundTruth.BioClearanceWafer;
+        string reg = bio != null && !string.IsNullOrWhiteSpace(bio.VesselRegistration)
+            ? bio.VesselRegistration
+            : ship.Slate.RegistrationCode;
+        string specimen = bio != null && !string.IsNullOrWhiteSpace(bio.DeclaredBioSpecimen)
+            ? bio.DeclaredBioSpecimen
+            : "CLEAN / NO PATHOGEN";
+        string seal = bio != null && !string.IsNullOrWhiteSpace(bio.MedicalSealCode)
+            ? bio.MedicalSealCode
+            : BioClearanceWaferData.ValidMedicalSealCode;
+        string expDisplay = bio != null && !string.IsNullOrWhiteSpace(bio.ExpiryDisplay)
+            ? bio.ExpiryDisplay
+            : ship.Slate.RegistrationExpiryDisplay;
+
+        return new CertWaferCard
+        {
+            InstanceId = _nextWaferInstanceId++,
+            WaferType = CertWaferType.BioClearance,
+            ShipRegistration = reg,
+            HeaderTitle = "BIO-CLEARANCE WAFER",
+            PrimaryLabel = "BIO SPECIMEN:",
+            PrimaryCargoItem = specimen,
+            SecondaryNote = $"SEAL: {seal}",
+            ExpiryCycle = expDisplay,
+            SealOrEndorsement = seal
+        };
+    }
+
+    private CertWaferCard BuildTransitPassWaferCard(ShipSpec ship)
+    {
+        TransitPassWaferData? pass = ship.GroundTruth.TransitPassWafer;
+        string reg = pass != null && !string.IsNullOrWhiteSpace(pass.VesselRegistration)
+            ? pass.VesselRegistration
+            : ship.Slate.RegistrationCode;
+        string corridor = pass != null && !string.IsNullOrWhiteSpace(pass.CorridorEndorsement)
+            ? pass.CorridorEndorsement
+            : TransitPassWaferData.ValidCorridorEndorsement;
+        string seal = pass != null && !string.IsNullOrWhiteSpace(pass.ConsortiumSealCode)
+            ? pass.ConsortiumSealCode
+            : TransitPassWaferData.ValidConsortiumSealCode;
+        string expDisplay = pass != null && !string.IsNullOrWhiteSpace(pass.ExpiryDisplay)
+            ? pass.ExpiryDisplay
+            : ship.Slate.RegistrationExpiryDisplay;
+
+        return new CertWaferCard
+        {
+            InstanceId = _nextWaferInstanceId++,
+            WaferType = CertWaferType.TransitPass,
+            ShipRegistration = reg,
+            HeaderTitle = "BRENGOP TRANSIT PASS",
+            PrimaryLabel = "CORRIDOR / PASS:",
+            PrimaryCargoItem = $"{corridor} // TRANSIT OK",
+            SecondaryNote = $"SEAL: {seal}",
+            ExpiryCycle = expDisplay,
+            SealOrEndorsement = seal
         };
     }
 
@@ -1907,9 +2005,23 @@ public sealed partial class DeskScreen
         {
             _cargoWaferPrintedForActiveShip = true;
         }
+        else if (card.WaferType == CertWaferType.BioClearance)
+        {
+            _bioWaferPrintedForActiveShip = true;
+        }
+        else if (card.WaferType == CertWaferType.TransitPass)
+        {
+            _transitWaferPrintedForActiveShip = true;
+        }
         if (_activeShip != null &&
             string.Equals(card.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase))
         {
+            _demuxedWafersForActiveShip.Add(card.WaferType);
+            _prematurelyWipedWafersForActiveShip.Remove(card.WaferType);
+        }
+        else if (_activeShip != null)
+        {
+            // Even when wafer printed with a mismatched/forged RegCode, track its type as demuxed for this encounter
             _demuxedWafersForActiveShip.Add(card.WaferType);
             _prematurelyWipedWafersForActiveShip.Remove(card.WaferType);
         }
@@ -1964,9 +2076,10 @@ public sealed partial class DeskScreen
                 continue;
             }
 
-            bool alreadyOnDesk = _deskWafers.Any(w =>
-                w.WaferType == waferType &&
-                string.Equals(w.ShipRegistration, ship.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase));
+            bool alreadyOnDesk = _deskWafers.Any(w => w.WaferType == waferType &&
+                    (string.Equals(w.ShipRegistration, ship.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                     (waferType == CertWaferType.BioClearance && ship.GroundTruth.BioClearanceWafer != null && string.Equals(w.ShipRegistration, ship.GroundTruth.BioClearanceWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase)) ||
+                     (waferType == CertWaferType.TransitPass && ship.GroundTruth.TransitPassWafer != null && string.Equals(w.ShipRegistration, ship.GroundTruth.TransitPassWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase))));
             if (alreadyOnDesk)
             {
                 _prematurelyWipedWafersForActiveShip.Remove(waferType);
@@ -1982,6 +2095,12 @@ public sealed partial class DeskScreen
             {
                 case CertWaferType.CargoManifest:
                     EjectWaferFromHopper(BuildCargoManifestWaferCard(ship));
+                    break;
+                case CertWaferType.BioClearance:
+                    EjectWaferFromHopper(BuildBioClearanceWaferCard(ship));
+                    break;
+                case CertWaferType.TransitPass:
+                    EjectWaferFromHopper(BuildTransitPassWaferCard(ship));
                     break;
             }
         }
@@ -2043,11 +2162,24 @@ public sealed partial class DeskScreen
             {
                 _isTransmittingMissingWafer = false;
                 _missingWaferTransmitElapsed = 0f;
-                _activeShip.GroundTruth.CargoManifestTransmitted = true;
-                QueueOrEjectCargoManifestWafer(_activeShip);
-                if (_stokerMassAnchoredForShip && IsStokerOperational)
+                if (_transmittingMissingWaferType == CertWaferType.BioClearance)
                 {
-                    RefreshStokerAnchorPreviewForActiveShip();
+                    _activeShip.GroundTruth.BioClearanceTransmitted = true;
+                    QueueOrEjectBioClearanceWafer(_activeShip);
+                }
+                else if (_transmittingMissingWaferType == CertWaferType.TransitPass)
+                {
+                    _activeShip.GroundTruth.TransitPassTransmitted = true;
+                    QueueOrEjectTransitPassWafer(_activeShip);
+                }
+                else
+                {
+                    _activeShip.GroundTruth.CargoManifestTransmitted = true;
+                    QueueOrEjectCargoManifestWafer(_activeShip);
+                    if (_stokerMassAnchoredForShip && IsStokerOperational)
+                    {
+                        RefreshStokerAnchorPreviewForActiveShip();
+                    }
                 }
             }
         }
@@ -2338,14 +2470,23 @@ public sealed partial class DeskScreen
             for (int i = 0; i < wipedCards.Count; i++)
             {
                 CertWaferCard wipedCard = wipedCards[i];
-                if (!string.Equals(wipedCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase))
+                bool belongsToActiveShip =
+                    string.Equals(wipedCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                    (wipedCard.WaferType == CertWaferType.BioClearance &&
+                     _activeShip.GroundTruth.BioClearanceWafer != null &&
+                     string.Equals(wipedCard.ShipRegistration, _activeShip.GroundTruth.BioClearanceWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase)) ||
+                    (wipedCard.WaferType == CertWaferType.TransitPass &&
+                     _activeShip.GroundTruth.TransitPassWafer != null &&
+                     string.Equals(wipedCard.ShipRegistration, _activeShip.GroundTruth.TransitPassWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase));
+                if (!belongsToActiveShip)
                     continue;
                 if (!_demuxedWafersForActiveShip.Contains(wipedCard.WaferType))
                     continue;
 
-                bool anotherStillOnDesk = _deskWafers.Any(w =>
-                    w.WaferType == wipedCard.WaferType &&
-                    string.Equals(w.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase));
+                bool anotherStillOnDesk = _deskWafers.Any(w => w.WaferType == wipedCard.WaferType &&
+                    (string.Equals(w.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                     (wipedCard.WaferType == CertWaferType.BioClearance && _activeShip.GroundTruth.BioClearanceWafer != null && string.Equals(w.ShipRegistration, _activeShip.GroundTruth.BioClearanceWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase)) ||
+                     (wipedCard.WaferType == CertWaferType.TransitPass && _activeShip.GroundTruth.TransitPassWafer != null && string.Equals(w.ShipRegistration, _activeShip.GroundTruth.TransitPassWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase))));
                 if (!anotherStillOnDesk)
                 {
                     _prematurelyWipedWafersForActiveShip.Add(wipedCard.WaferType);
@@ -2369,12 +2510,14 @@ public sealed partial class DeskScreen
                 : $"[WAFER WRITER] WIPED {wiped} STACKED CERT-WAFERS ({_waferHopperCount}/{MaxWaferHopperCount} IN HOPPER).",
             CommsTextTone.ClearanceTeal);
 
-        // If a pending Cargo Manifest print was held due to an empty hopper, release and eject it immediately!
-        if (_heldPendingWafer != null && _waferHopperCount > 0)
+        // If pending Cert-Wafers were held due to an empty hopper, eject cleanly in FIFO order!
+        while (_heldPendingWafers.Count > 0 && _waferHopperCount > 0)
         {
-            CertWaferCard held = _heldPendingWafer;
-            _heldPendingWafer = null;
-            _emptyHopperReminderLoggedForHeldWafer = false;
+            CertWaferCard held = _heldPendingWafers.Dequeue();
+            if (_heldPendingWafers.Count == 0)
+            {
+                _emptyHopperReminderLoggedForHeldWafer = false;
+            }
             EjectWaferFromHopper(held);
         }
 
@@ -2398,31 +2541,61 @@ public sealed partial class DeskScreen
         const int w = WaferCardW;
         const int h = WaferCardH;
 
-        // Air-gapped matte ceramic-polymer Cargo Manifest Cert-Wafer (muted brown & charcoal dull-grey, zero glow/backlight!)
-        Color ceramicBody = new(56, 59, 64, 255);       // Dull charcoal-grey ceramic polymer
-        Color ceramicBevel = new(78, 82, 88, 255);
-        Color cargoHeaderBand = new(94, 71, 54, 255);   // Muted brown Cargo Manifest band
-        Color matteEInkPaper = new(198, 191, 176, 255); // Unlit ceramic e-ink plate
-        Color eInkRule = new(156, 148, 134, 255);
+        // Air-gapped matte ceramic-polymer Cert-Wafers (zero glow/backlight; distinct muted accent trim per wafer type):
+        // - Cargo Manifest: muted brown (#5e4736)
+        // - Bio-Clearance: matte quarantine olive-green (#36593b)
+        // - Brengop Transit Pass: matte Consortium amber-brass (#785923)
+        Color ceramicBody = new(56, 59, 64, 255);
+        Color ceramicBevel = card.WaferType switch
+        {
+            CertWaferType.BioClearance => new Color(68, 102, 74, 255),
+            CertWaferType.TransitPass => new Color(118, 92, 48, 255),
+            _ => new Color(78, 82, 88, 255)
+        };
+        Color headerBand = card.WaferType switch
+        {
+            CertWaferType.BioClearance => new Color(46, 86, 54, 255),
+            CertWaferType.TransitPass => new Color(112, 82, 32, 255),
+            _ => new Color(94, 71, 54, 255)
+        };
+        Color topmostEdgeCol = card.WaferType switch
+        {
+            CertWaferType.BioClearance => new Color(116, 178, 128, 255),
+            CertWaferType.TransitPass => new Color(196, 152, 74, 255),
+            _ => new Color(156, 134, 112, 255)
+        };
+        Color matteEInkPaper = card.WaferType switch
+        {
+            CertWaferType.BioClearance => new Color(188, 200, 184, 255),
+            CertWaferType.TransitPass => new Color(204, 194, 168, 255),
+            _ => new Color(198, 191, 176, 255)
+        };
+        Color eInkRule = new(150, 144, 132, 255);
         Color inkDark = new(28, 26, 24, 255);
-        Color inkSubtle = new(82, 66, 54, 255);
+        Color inkSubtle = card.WaferType switch
+        {
+            CertWaferType.BioClearance => new Color(42, 76, 48, 255),
+            CertWaferType.TransitPass => new Color(88, 62, 24, 255),
+            _ => new Color(82, 66, 54, 255)
+        };
 
         Raylib.DrawRectangle(x + 2, y + 2, w, h, new Color(6, 8, 12, 165));
         Raylib.DrawRectangle(x, y, w, h, ceramicBody);
-        Raylib.DrawRectangleLines(x, y, w, h, isTopmost ? new Color(156, 134, 112, 255) : Palette.OutlineVoid);
+        Raylib.DrawRectangleLines(x, y, w, h, isTopmost ? topmostEdgeCol : Palette.OutlineVoid);
         Raylib.DrawLine(x + 1, y + 1, x + w - 2, y + 1, ceramicBevel);
 
         // Top-right corner orientation notch (air-gapped zero-pins ceramic token)
         Raylib.DrawRectangle(x + w - 7, y, 7, 7, Palette.OutlineVoid);
 
-        // Muted brown Cargo Manifest header strip
-        Raylib.DrawRectangle(x + 4, y + 4, w - 12, 18, cargoHeaderBand);
+        // Distinct colored header strip per Cert-Wafer type
+        Raylib.DrawRectangle(x + 4, y + 4, w - 12, 18, headerBand);
+        string hdr = string.IsNullOrWhiteSpace(card.HeaderTitle) ? "CARGO MANIFEST" : card.HeaderTitle;
         UiText.Draw(
-            UiText.TruncateToWidth("CARGO MANIFEST", 10, w - 18, denseRow: true),
+            UiText.TruncateToWidth(hdr, 10, w - 18, denseRow: true),
             x + 8,
             y + 7,
             10,
-            new Color(232, 224, 210, 255),
+            new Color(232, 226, 212, 255),
             denseRow: true);
 
         // Unlit matte e-ink recess
@@ -2433,6 +2606,31 @@ public sealed partial class DeskScreen
         Raylib.DrawRectangle(ex, ey, ew, eh, matteEInkPaper);
         Raylib.DrawRectangleLines(ex, ey, ew, eh, new Color(40, 42, 46, 255));
 
+        ReviewTarget wholeTarget = card.WaferType switch
+        {
+            CertWaferType.BioClearance => ReviewTarget.BioClearanceWafer,
+            CertWaferType.TransitPass => ReviewTarget.TransitPassWafer,
+            _ => ReviewTarget.CargoManifestWafer
+        };
+        ReviewTarget regTarget = card.WaferType switch
+        {
+            CertWaferType.BioClearance => ReviewTarget.BioClearanceWaferReg,
+            CertWaferType.TransitPass => ReviewTarget.TransitPassWaferReg,
+            _ => ReviewTarget.CargoManifestWafer
+        };
+        ReviewTarget primaryOrExpiryTarget = card.WaferType switch
+        {
+            CertWaferType.BioClearance => ReviewTarget.BioClearanceWaferExpiry,
+            CertWaferType.TransitPass => ReviewTarget.TransitPassWaferExpiry,
+            _ => ReviewTarget.CargoManifestWafer
+        };
+        ReviewTarget sealTarget = card.WaferType switch
+        {
+            CertWaferType.BioClearance => ReviewTarget.BioClearanceWaferSeal,
+            CertWaferType.TransitPass => ReviewTarget.TransitPassWaferSeal,
+            _ => ReviewTarget.CargoManifestWafer
+        };
+
         UiText.Draw(
             UiText.TruncateToWidth($"VESSEL: {card.ShipRegistration}", 10, ew - 8, denseRow: true),
             ex + 4,
@@ -2442,7 +2640,8 @@ public sealed partial class DeskScreen
             denseRow: true);
         Raylib.DrawLine(ex + 4, ey + 19, ex + ew - 5, ey + 19, eInkRule);
 
-        UiText.Draw("DECLARED HOLD:", ex + 4, ey + 24, 10, inkSubtle, denseRow: true);
+        string primaryHdr = string.IsNullOrWhiteSpace(card.PrimaryLabel) ? "DECLARED HOLD:" : card.PrimaryLabel;
+        UiText.Draw(UiText.TruncateToWidth(primaryHdr, 10, ew - 8, denseRow: true), ex + 4, ey + 24, 10, inkSubtle, denseRow: true);
 
         List<string> itemLines = WrapTextByPixelWidth(card.PrimaryCargoItem.ToUpperInvariant(), 10, ew - 10, maxLines: 2, denseRow: true);
         for (int l = 0; l < itemLines.Count; l++)
@@ -2451,20 +2650,40 @@ public sealed partial class DeskScreen
         }
 
         Raylib.DrawLine(ex + 4, ey + 68, ex + ew - 5, ey + 68, eInkRule);
-        UiText.Draw(
-            UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 8, denseRow: true),
-            ex + 4,
-            ey + 74,
-            10,
-            inkSubtle,
-            denseRow: true);
-        UiText.Draw(
-            UiText.TruncateToWidth("STAGE-2 E-INK WAFER", 10, ew - 8, denseRow: true),
-            ex + 4,
-            ey + 90,
-            10,
-            inkSubtle,
-            denseRow: true);
+        if (card.WaferType is CertWaferType.BioClearance or CertWaferType.TransitPass)
+        {
+            UiText.Draw(
+                UiText.TruncateToWidth($"EXP CYC: {card.ExpiryCycle}", 10, ew - 8, denseRow: true),
+                ex + 4,
+                ey + 74,
+                10,
+                inkDark,
+                denseRow: true);
+            UiText.Draw(
+                UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 8, denseRow: true),
+                ex + 4,
+                ey + 90,
+                10,
+                inkSubtle,
+                denseRow: true);
+        }
+        else
+        {
+            UiText.Draw(
+                UiText.TruncateToWidth(card.SecondaryNote, 10, ew - 8, denseRow: true),
+                ex + 4,
+                ey + 74,
+                10,
+                inkSubtle,
+                denseRow: true);
+            UiText.Draw(
+                UiText.TruncateToWidth("STAGE-2 E-INK WAFER", 10, ew - 8, denseRow: true),
+                ex + 4,
+                ey + 90,
+                10,
+                inkSubtle,
+                denseRow: true);
+        }
 
         string foot = _draggedWaferIds.Count > 1 && _draggedWaferIds[0] == card.InstanceId
             ? $"STACK ({_draggedWaferIds.Count}) -> TOP WIPE"
@@ -2484,19 +2703,53 @@ public sealed partial class DeskScreen
         }
 
         bool isActiveShipWafer = _activeShip != null &&
-                                 string.Equals(card.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase);
-        if (isActiveShipWafer && IsTargetFaultHighlighted(ReviewTarget.CargoManifestWafer))
+                                 card.WaferType switch
+                                 {
+                                     CertWaferType.BioClearance => _bioWaferPrintedForActiveShip &&
+                                         (string.Equals(card.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                                          (_activeShip.GroundTruth.BioClearanceWafer != null &&
+                                           string.Equals(card.ShipRegistration, _activeShip.GroundTruth.BioClearanceWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase))),
+                                     CertWaferType.TransitPass => _transitWaferPrintedForActiveShip &&
+                                         (string.Equals(card.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                                          (_activeShip.GroundTruth.TransitPassWafer != null &&
+                                           string.Equals(card.ShipRegistration, _activeShip.GroundTruth.TransitPassWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase))),
+                                     _ => string.Equals(card.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase)
+                                 };
+        if (isActiveShipWafer)
+        {
+            if (IsTargetFaultHighlighted(wholeTarget))
+            {
+                Color col = GetFaultPulseColor();
+                Raylib.DrawRectangleLines(x, y, w, h, col);
+                Raylib.DrawRectangleLines(x - 1, y - 1, w + 2, h + 2, col);
+            }
+            else if (card.WaferType == CertWaferType.CargoManifest &&
+                     _protocolReviewModeActive &&
+                     IsShipInspectableForReview &&
+                     IsReviewTargetUnlocked(ReviewTarget.CargoManifestWafer))
+            {
+                DrawReviewHotspotOutline(mouse, x, y, w, h, _reviewFirstSelection == ReviewTarget.CargoManifestWafer);
+            }
+            else if (card.WaferType is CertWaferType.BioClearance or CertWaferType.TransitPass)
+            {
+                DrawWaferRowReviewBox(mouse, ex + 2, ey + 2, ew - 4, 17, regTarget);
+                DrawWaferRowReviewBox(mouse, ex + 2, ey + 22, ew - 4, 44, sealTarget);
+                DrawWaferRowReviewBox(mouse, ex + 2, ey + 69, ew - 4, 18, primaryOrExpiryTarget);
+                DrawWaferRowReviewBox(mouse, ex + 2, ey + 88, ew - 4, 16, sealTarget);
+            }
+        }
+    }
+
+    private void DrawWaferRowReviewBox(VirtualMouseState mouse, int rx, int ry, int rw, int rh, ReviewTarget target)
+    {
+        if (IsTargetFaultHighlighted(target))
         {
             Color col = GetFaultPulseColor();
-            Raylib.DrawRectangleLines(x, y, w, h, col);
-            Raylib.DrawRectangleLines(x - 1, y - 1, w + 2, h + 2, col);
+            Raylib.DrawRectangleLines(rx, ry, rw, rh, col);
         }
-        else if (isActiveShipWafer &&
-                 _protocolReviewModeActive &&
-                 IsShipInspectableForReview &&
-                 IsReviewTargetUnlocked(ReviewTarget.CargoManifestWafer))
+        else if (_protocolReviewModeActive && IsShipInspectableForReview && IsReviewTargetUnlocked(target))
         {
-            DrawReviewHotspotOutline(mouse, x, y, w, h, _reviewFirstSelection == ReviewTarget.CargoManifestWafer);
+            DrawReviewHotspotOutline(mouse, rx, ry, rw, rh, _reviewFirstSelection == target);
         }
     }
 

@@ -3080,6 +3080,19 @@ public sealed partial class DeskScreen
         _protocolReviewModeActive = false;
         _reviewFirstSelection = ReviewTarget.None;
         _faultStage = FaultSequenceStage.None;
+        _detainLeverPulled = false;
+        _hostileRefusalActive = false;
+        _hostileCountdownRemaining = 0f;
+        _destroyGuardOpen = false;
+        _shipDestroyedDebrisActive = false;
+        _heldPendingWafers.Clear();
+        _demuxedWafersForActiveShip.Clear();
+        _prematurelyWipedWafersForActiveShip.Clear();
+        _deskWafers.Clear();
+        _waferHopperCount = MaxWaferHopperCount;
+        _cargoWaferPrintedForActiveShip = false;
+        _bioWaferPrintedForActiveShip = false;
+        _transitWaferPrintedForActiveShip = false;
         RebuildActiveShipTextures();
         RebuildLivePortraitTexture();
     }
@@ -3107,5 +3120,203 @@ public sealed partial class DeskScreen
         });
         if (_bribeState != EncounterBribeState.Accepted)
             throw new InvalidOperationException("[5.3] Failed to transition Encrypted Bribe prompt to Accepted.");
+    }
+
+    internal void SmokeVerifyBuild54Features(
+        ScreenManager screenManager,
+        DebugOverlay debugOverlay,
+        QuartersScreen quartersScreen,
+        PauseMenuOverlay pauseMenu,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = _gameState.SuppressDiskPersistence;
+        DeskUpperLayoutMode savedLayout = config.DeskUpperLayoutMode;
+        string savedNotesPreset = FontManager.ActiveNotesPresetName;
+        int prevFontOff = FontManager.FontSizeOffset;
+        bool savedForceDestroy = devDebug.ForceUnlockDestroyOverride;
+        _gameState.SuppressDiskPersistence = true;
+
+        try
+        {
+            // 1. ShipRendererV2 Concurrent Violet Cargo + Green Bio Clearance (>= 3px clearance, 0 overlap, 100% hull containment across ALL 11 factions x classes)
+            foreach (ShipFaction faction in ShipRendererV2.AllFactions)
+            {
+                foreach (ShipClass sc in ShipRendererV2.GetAllowedClasses(faction))
+                {
+                    PixelBuffer spsBuf = ShipRendererV2.RenderBuffer(new ShipRenderOptions
+                    {
+                        SeedId = $"B54-{faction}-{sc}",
+                        Faction = faction,
+                        RequestedClass = sc,
+                        Mode = ShipRenderMode.Live,
+                        SpsEnabled = true,
+                        CargoHighDraw = true,
+                        CargoBioSignature = true,
+                        AnimTick = 12
+                    }, out ShipHardpointLayoutV2 hp);
+
+                    HardpointRect cBay = hp.GetEffectiveCargoPowerBay(bothCargoAndBio: true);
+                    HardpointRect bBay = hp.GetEffectiveBioBay(bothCargoAndBio: true);
+                    int gapX = bBay.X - cBay.Right;
+                    bool overlapping = cBay.X < bBay.Right && cBay.Right > bBay.X && cBay.Y < bBay.Bottom && cBay.Bottom > bBay.Y;
+                    if (overlapping || gapX < ShipRendererV2.MinSpsSubsystemClearancePx)
+                    {
+                        throw new InvalidOperationException($"[5.4] Concurrent Violet Cargo + Green Bio overlapped or violated 3px clearance on {faction}/{sc} (gapX={gapX}).");
+                    }
+                    bool cargoInHull = cBay.X >= hp.HullBounds.X && cBay.Y >= hp.HullBounds.Y && cBay.Right <= hp.HullBounds.Right && cBay.Bottom <= hp.HullBounds.Bottom;
+                    bool bioInHull = bBay.X >= hp.HullBounds.X && bBay.Y >= hp.HullBounds.Y && bBay.Right <= hp.HullBounds.Right && bBay.Bottom <= hp.HullBounds.Bottom;
+                    if (!cargoInHull || !bioInHull)
+                    {
+                        throw new InvalidOperationException($"[5.4] SPS subsystem outside HullBounds on {faction}/{sc}.");
+                    }
+                    _ = spsBuf.Width;
+                }
+            }
+
+            // 2. Day 21 SPS Bio-Contamination Hold Lock (~0.5s) + 4-Row Mini-Screen + Protocol Review trace
+            OnEnter();
+            _gameState.AdvanceToDay(config.DayUnlockBioQuarantine);
+            ShipGenerator gen54 = new(config);
+            ShipSpec bioSpec = gen54.GenerateDebugStageDShip(_gameState, DebugStageDSpawnKind.BioContamination, 0, nonce: 11u, config: config);
+            StageExactShipForSmokeTest(bioSpec);
+            _spsEnabled = true;
+            _spsProbeExtend = 1.0f;
+
+            // Pre-populate 3 anomalies so BioContamination becomes Row 4 and exercises 4-row mini-screen layout!
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.HotWeaponMount, Label = "MOUNT HOT", AccentColor = Palette.SpsWeaponsHotOrange });
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.VioletCargoPower, Label = "VIOLET DRAW", AccentColor = Palette.SpsCargoHighDraw });
+            _spsLoggedAnomalies.Add(new SpsAnomalyEntry { Kind = SpsAnomalyKind.SpoofedComms, Label = "COMMS POWERED", AccentColor = Palette.SpsCommsActive });
+
+            if (!TryGetActiveBioSpsTarget(out _, out Vector2 bioCenter))
+                throw new InvalidOperationException("[5.4] TryGetActiveBioSpsTarget failed for BioContamination ship.");
+
+            _currentSpsSwayOffset = Vector2.Zero;
+            VirtualMouseState aimBio = new() { X = (int)MathF.Round(bioCenter.X), Y = (int)MathF.Round(bioCenter.Y), IsInsideViewport = true, Scale = 1.0f };
+            UpdateSpsLensRect(aimBio);
+            UpdateSpsHoldToLock(SpsLockDurationSeconds + 0.05f, aimBio);
+            if (!_spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.BioContamination))
+                throw new InvalidOperationException("[5.4] SPS Probe hold did not lock [!] BIO-CONTAMINATION.");
+
+            Rectangle row4 = GetSpsMiniAnomalyRowRect(3, 4);
+            if (row4.Y + row4.Height >= SpsMiniY + SpsMiniH - 12)
+                throw new InvalidOperationException($"[5.4] 4th SPS mini-screen row clipped lock bar ({row4.Y + row4.Height} vs {SpsMiniY + SpsMiniH - 12}).");
+
+            _protocolReviewModeActive = true;
+            EvaluateProtocolReviewPair(ReviewTarget.SpsMiniScreenBioAnomaly, ReviewTarget.BioClearanceWaferSeal);
+            if (!bioSpec.ProtocolReviewVerified || !bioSpec.FlaggedInfractions.Contains(ShipInfractionType.UndeclaredBioContamination))
+                throw new InvalidOperationException("[5.4] Protocol Review failed to verify UndeclaredBioContamination.");
+
+            // 3. Day 24 Simultaneous 3 Cert-Wafers across OptionA / B1 / B2 + Empty Hopper Queue + Individual [RE-TRANSMIT]
+            _gameState.AdvanceToDay(config.DayUnlockTransitPass);
+            ShipSpec tripleShip = gen54.GenerateShipForSlot(_gameState, 0, forceValidity: DebugSpawnValidityMode.ForceValid);
+            tripleShip.GroundTruth.ExpectsCargoManifestWafer = true;
+            tripleShip.GroundTruth.ExpectsBioClearanceWafer = true;
+            tripleShip.GroundTruth.BioClearanceWafer = new BioClearanceWaferData { VesselRegistration = tripleShip.Slate.RegistrationCode, DeclaredBioSpecimen = "Hydro-Grain", ExpiryDisplay = tripleShip.Slate.RegistrationExpiryDisplay };
+            tripleShip.GroundTruth.ExpectsTransitPassWafer = true;
+            tripleShip.GroundTruth.TransitPassWafer = new TransitPassWaferData { VesselRegistration = tripleShip.Slate.RegistrationCode, ExpiryDisplay = tripleShip.Slate.RegistrationExpiryDisplay };
+
+            DeskUpperLayoutMode[] layoutsToTest = [DeskUpperLayoutMode.OptionA_Classic, DeskUpperLayoutMode.OptionB1_CommsSwap, DeskUpperLayoutMode.OptionB2_CommsSwapFlush];
+            foreach (DeskUpperLayoutMode layMode in layoutsToTest)
+            {
+                DevDebugState.SetDeskUpperLayoutMode(layMode, config);
+                SyncLayoutFromConfig();
+                StageExactShipForSmokeTest(tripleShip);
+                _deskWafers.Clear();
+                _waferHopperCount = MaxWaferHopperCount;
+                QueueOrEjectCargoManifestWafer(tripleShip);
+                QueueOrEjectBioClearanceWafer(tripleShip);
+                QueueOrEjectTransitPassWafer(tripleShip);
+
+                if (_deskWafers.Count != 3 || _waferHopperCount != 0)
+                    throw new InvalidOperationException($"[5.4] Failed simultaneous 3-wafer print in layout {layMode} (count={_deskWafers.Count}, hopper={_waferHopperCount}).");
+
+                for (int i = 0; i < _deskWafers.Count; i++)
+                {
+                    CertWaferCard wCard = _deskWafers[i];
+                    DeskRect r = new(wCard.EjectTargetX, wCard.EjectTargetY, WaferCardW, WaferCardH);
+                    if (r.X < 332 || r.Right > _layout.WaferWriter.X - 16)
+                        throw new InvalidOperationException($"[5.4] Wafer {i} fan out of safe desk bounds in {layMode}: X={r.X}..{r.Right}.");
+                }
+            }
+
+            // Premature wipe of ONLY BioClearance -> [RE-TRANSMIT] must recover BioClearance cleanly (total remains 3, no duplicates)
+            CertWaferCard bioCard = _deskWafers.First(w => w.WaferType == CertWaferType.BioClearance);
+            bioCard.X = _layout.WaferFeedSlot.X + 8;
+            bioCard.Y = _layout.WaferFeedSlot.Y + 2;
+            WipeWafersInFeedSlot([bioCard.InstanceId]);
+            if (_deskWafers.Count != 2 || _waferHopperCount != 1 || !_prematurelyWipedWafersForActiveShip.Contains(CertWaferType.BioClearance))
+                throw new InvalidOperationException("[5.4] Wiping individual BioClearance wafer failed to track recovery.");
+
+            ReDemuxPrematurelyWipedWafers(tripleShip);
+            if (_deskWafers.Count != 3 || _deskWafers.Count(w => w.WaferType == CertWaferType.BioClearance) != 1)
+                throw new InvalidOperationException("[5.4] Re-demuxing wiped BioClearance duplicated or failed to recover single wafer.");
+
+            // Test Empty Hopper Queue (>3 simultaneous wafer prints holds excess until manual wipe)
+            CertWaferCard extraCard = BuildTransitPassWaferCard(tripleShip);
+            EnqueueOrEjectCertWafer(extraCard);
+            if (_heldPendingWafers.Count != 1)
+                throw new InvalidOperationException("[5.4] Excess print on empty hopper did not queue into _heldPendingWafers.");
+            CertWaferCard cargoToWipe = _deskWafers.First(w => w.WaferType == CertWaferType.CargoManifest);
+            cargoToWipe.X = _layout.WaferFeedSlot.X + 8;
+            cargoToWipe.Y = _layout.WaferFeedSlot.Y + 2;
+            WipeWafersInFeedSlot([cargoToWipe.InstanceId]);
+            if (_heldPendingWafers.Count != 0 || _deskWafers.Count != 3)
+                throw new InvalidOperationException("[5.4] Wiping wafer on empty hopper failed to flush held queued wafer cleanly.");
+
+            // 4. Day 22 Hostile Refusal + 2-Step Destroy Override Latch + Unjustified/Justified/Timeout Outcomes
+            _gameState.AdvanceToDay(config.DayUnlockHostilityDestroy);
+            ShipSpec hostileSpec = gen54.GenerateDebugStageDShip(_gameState, DebugStageDSpawnKind.HostileRefusal, 0, nonce: 29u, config: config);
+            StageExactShipForSmokeTest(hostileSpec);
+            QueueOrEjectCargoManifestWafer(hostileSpec);
+
+            // Guard closed -> ExecuteDestroyOverrideFire must be blocked!
+            if (ExecuteDestroyOverrideFire())
+                throw new InvalidOperationException("[5.4] Destroy Override fired while safety guard was closed!");
+
+            // Pulling Detain lever on WillTriggerHostileRefusal ship arms refusal countdown instead of clamping
+            TriggerDetainLeverClampSequence();
+            if (!_hostileRefusalActive || _hostileCountdownRemaining <= 0f || _detainLeverPulled)
+                throw new InvalidOperationException("[5.4] Hostile ship failed to arm standoff countdown on Detain attempt.");
+
+            // Step 1 Lift Guard -> Step 2 Fire -> resets guard, wipes slate ONLY (leaves wafers intact!), neutralizes threat
+            TryToggleDestroyGuard();
+            if (!_destroyGuardOpen || !ExecuteDestroyOverrideFire())
+                throw new InvalidOperationException("[5.4] Two-step [LIFT GUARD] -> [DESTROY] fire failed.");
+            if (_destroyGuardOpen || _deskWafers.Count == 0 || _pendingDecision != PlayerDecision.Destroy)
+                throw new InvalidOperationException("[5.4] Destroy fire failed to auto-reset guard or preserve Cert-Wafers on desk.");
+
+            // 5. All 4 Stage D Notebook pages + F1 DebugOverlay Column 3 bounds & Stage C coordinate lock
+            _gameState.AdvanceToDay(config.DayUnlockClimax);
+            string[] stageDTags = ["day21_bio_quarantine", "day22_hostility_destroy", "day24_transit_pass", "day26_climax"];
+            foreach (string tag in stageDTags)
+            {
+                if (!_fieldBooklet.SelectPageByTag(tag, _gameState, config))
+                    throw new InvalidOperationException($"[5.4] Missing Stage D notebook page '{tag}'.");
+                FieldBookletPage pg = _fieldBooklet.CurrentPage(_gameState, config);
+                List<string> wrapped = UiText.WrapNotes(pg.BodyText, 11, FieldBookletWidget.OpenW - 36, maxLines: 9);
+                if (wrapped.Count == 0 || !string.Join(" ", wrapped).EndsWith(".", StringComparison.Ordinal))
+                    throw new InvalidOperationException($"[5.4] Notebook page '{tag}' clipped or wrapped badly in Notes font.");
+            }
+
+            // Exercise DebugOverlay Column 3 click without touching Stage C Column 2 coordinates
+            debugOverlay.IsVisible = true;
+            debugOverlay.DrawVirtual(new VirtualMouseState());
+            debugOverlay.HandleInput(new VirtualMouseState { X = 16 + 660 + 20, Y = 40 + 244 + 8, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f }); // ForceUnlockDestroyOverride
+            if (!devDebug.ForceUnlockDestroyOverride)
+                throw new InvalidOperationException("[5.4] DebugOverlay Column 3 ForceUnlockDestroyOverride click missed.");
+            debugOverlay.IsVisible = false;
+        }
+        finally
+        {
+            pauseMenu.Close();
+            devDebug.ForceUnlockDestroyOverride = savedForceDestroy;
+            DevDebugState.SetDeskUpperLayoutMode(savedLayout, config);
+            FontManager.SetActiveNotesPreset(savedNotesPreset);
+            FontManager.SetFontSizeOffset(prevFontOff);
+            SyncLayoutFromConfig();
+            OnExit();
+            _gameState.SuppressDiskPersistence = prevSuppress;
+        }
     }
 }

@@ -3,6 +3,20 @@ using SubspaceProtocols.Data;
 
 namespace SubspaceProtocols.Simulation;
 
+public sealed class CampaignEndingResolution
+{
+    public string EndingId { get; init; } = string.Empty;
+    public string PathCode { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string Subtitle { get; init; } = string.Empty;
+    public List<string> SummaryLines { get; init; } = [];
+    public int PactScripFinal { get; init; }
+    public int SecurityStrikesFinal { get; init; }
+    public int JustifiedDestructions { get; init; }
+    public int GateBreaches { get; init; }
+    public int UnlawfulDestructions { get; init; }
+}
+
 /// <summary>
 /// Full economy, requisition, Quarters sleep resolution, Morning Ship Roster delivery,
 /// Berth Audit resolution, and FORUM filtering engine.
@@ -114,6 +128,11 @@ public sealed class EconomyEngine
         int cleanAuditFineShown = state.LastCleanAuditFineApplied;
         state.LastCleanAuditFineApplied = 0;
 
+        bool isFinalShift = state.Day >= config.CampaignFinalDay && !foreclosure;
+        string previewEndingTitle = isFinalShift
+            ? EvaluateCampaignEnding(state, config).Title
+            : string.Empty;
+
         ShiftLedgerSummary summary = new()
         {
             ShiftDay = state.Day,
@@ -136,7 +155,12 @@ public sealed class EconomyEngine
             PendingStokerSabotageAudit = state.PendingStokerBerthSearch,
             BribesAcceptedScrip = bribesAccepted,
             InternalAffairsStingCaught = stingCaught,
-            StingConfiscatedScrip = stingConfiscated
+            StingConfiscatedScrip = stingConfiscated,
+            JustifiedDestructionsShift = state.JustifiedDestructionsShift,
+            GateBreachesShift = state.GateBreachesShift,
+            UnlawfulDestructionsShift = state.UnlawfulDestructionsShift,
+            IsCampaignFinalShift = isFinalShift,
+            PreviewEndingTitle = previewEndingTitle
         };
 
         state.LastShiftSummary = summary;
@@ -735,7 +759,19 @@ public sealed class EconomyEngine
             }
         }
 
-        // 4. Advance Day counter to next Morning Quarters WITHOUT charging Berth Lease a second time
+        // 4. Day 28+ Campaign Conclusion Hook: finalize ending cleanly instead of looping into an undefined Day 29
+        if (state.Day >= config.CampaignFinalDay)
+        {
+            CampaignEndingResolution ending = EvaluateCampaignEnding(state, config);
+            state.CampaignCompleted = true;
+            state.ResolvedCampaignEndingId = ending.EndingId;
+            state.ResolvedCampaignEndingTitle = ending.Title;
+            state.EndingFlags[ending.EndingId] = true;
+            state.SaveToDisk();
+            return;
+        }
+
+        // Advance Day counter to next Morning Quarters WITHOUT charging Berth Lease a second time
         state.AdvanceToDay(nextDay);
         state.QuartersPhase = QuartersPhase.Morning;
 
@@ -749,6 +785,132 @@ public sealed class EconomyEngine
         DeliverScheduledEmailsForPhase(state, state.Day, QuartersPhase.Morning, config);
 
         state.SaveToDisk();
+    }
+
+    /// <summary>
+    /// Evaluates the Day 28 campaign ending branch from faction reputations, covert progress,
+    /// spendable Pact Scrip buyout thresholds, and late-campaign tactical fallout stats.
+    /// </summary>
+    public CampaignEndingResolution EvaluateCampaignEnding(GameState state, Core.ConfigFlags config)
+    {
+        int guRep = state.GetRep("GUV-");
+        int kdfRep = state.GetRep("KDF-");
+        int bmcRep = state.GetRep("BMC-");
+        int ftvRep = state.GetRep("FTV-");
+        int ftcRep = state.GetRep("FTC-");
+        int hbrRep = state.GetRep("HBR-");
+        int covertTotal = state.CompletedInterceptMissionIds.Count + state.DeliveredCovertMissionIds.Count + state.CovertTasksCompleted;
+
+        bool pathAFlag = state.QuestFlags.TryGetValue("PathA_ExtractionUnlocked", out bool pa) && pa;
+        bool pathBFlag = state.QuestFlags.TryGetValue("PathB_IronCollarUnlocked", out bool pb) && pb;
+        bool pathDFlag = state.QuestFlags.TryGetValue("PathD_HollowGateUnlocked", out bool pd) && pd;
+
+        string endingId;
+        string pathCode;
+        string title;
+        string subtitle;
+        List<string> lines;
+
+        if (pathAFlag || (guRep >= Constants.RepHighThreshold && covertTotal >= 3))
+        {
+            endingId = "PathA_AcrossTheLine";
+            pathCode = "PATH A // DOUBLE AGENT";
+            title = "THE EXTRACTION";
+            subtitle = "GALACTIC UNION COVERT EVACUATION SECURED"; // TODO: USER DIALOGUE PASS
+            lines =
+            [
+                "Union handlers exfiltrated you through a diplomatic courier dock before dawn.", // TODO: USER DIALOGUE PASS
+                "Recovered telemetry exposed Pact rearmament across three sector lanes." // TODO: USER DIALOGUE PASS
+            ];
+        }
+        else if (pathDFlag || (hbrRep >= 4 && state.AshenRiftEncounteredEver && state.Deck4UsedEver && kdfRep <= -2))
+        {
+            endingId = "PathD_TheQuietReturn";
+            pathCode = "PATH D // SUBSPACE CONVERGENCE";
+            title = "THE HOLLOW GATE";
+            subtitle = "ASHEN RIFT SIGNAL HANDSHAKE EXECUTED"; // TODO: USER DIALOGUE PASS
+            lines =
+            [
+                "Gate 3 relays locked onto an unlogged Rift carrier during final watch turnover.", // TODO: USER DIALOGUE PASS
+                "Booth 04 powered down behind an empty logbook as the courier cleared orbit." // TODO: USER DIALOGUE PASS
+            ];
+        }
+        else if (pathBFlag || kdfRep >= Constants.RepKordaniDestroyUnlock)
+        {
+            endingId = "PathB_TheKordaniCoup";
+            pathCode = "PATH B // THE IRON COLLAR";
+            title = "THE KORDANI COUP";
+            subtitle = "APPOINTED PROVISIONAL CHIEF PORT OVERSEER"; // TODO: USER DIALOGUE PASS
+            lines =
+            [
+                "Commander Vorst dissolved Consortium Booth oversight and sealed upper-deck authority.", // TODO: USER DIALOGUE PASS
+                "Your garrison badge commands unlimited rations under permanent martial watch." // TODO: USER DIALOGUE PASS
+            ];
+        }
+        else if (bmcRep >= Constants.RepKordaniDestroyUnlock && state.PactScrip >= config.BrengopBuyoutScripTarget)
+        {
+            endingId = "PathC_TheBuyout";
+            pathCode = "PATH C // THE COMPANY MAN";
+            title = "THE BUYOUT";
+            subtitle = "BRENGOP CONSORTIUM EXECUTIVE DEPARTURE"; // TODO: USER DIALOGUE PASS
+            lines =
+            [
+                "Senior Factors cleared your ledger and stamped first-class passage aboard Zenith Interstellar.", // TODO: USER DIALOGUE PASS
+                "Booth 04 passed to another Deck 4 clerk while the gate shrank astern." // TODO: USER DIALOGUE PASS
+            ];
+        }
+        else if ((ftvRep >= Constants.RepHighThreshold || ftcRep >= Constants.RepHighThreshold) &&
+                 state.IsPathEScripRequirementMet(config))
+        {
+            endingId = "PathE_OutIntoTheDark";
+            pathCode = "PATH E // INDEPENDENT EXIT";
+            title = "OUT INTO THE DARK";
+            subtitle = "TRANSIT DEBT BUYOUT PAID IN FULL"; // TODO: USER DIALOGUE PASS
+            lines =
+            [
+                "You settled Contract #884-D in clean Scrip and slipped onto an outer-rim hauler.", // TODO: USER DIALOGUE PASS
+                "Neither Pact garrison nor Consortium auditors ever crossed your jump vector again." // TODO: USER DIALOGUE PASS
+            ];
+        }
+        else
+        {
+            endingId = "Ending_StandardContractRenewal";
+            pathCode = "STANDARD CONCLUSION // CONTRACT #884-D";
+            title = "SHIFT CYCLE EXTENDED";
+            subtitle = "BRENGOP PROVISIONAL TERM RENEWED"; // TODO: USER DIALOGUE PASS
+            lines =
+            [
+                "You survived all 28 watches under the Brown Dwarf with no major faction extraction.", // TODO: USER DIALOGUE PASS
+                "Consortium Logistics automatically rolled Contract #884-D into another 28-day term." // TODO: USER DIALOGUE PASS
+            ];
+        }
+
+        if (state.JustifiedDestructionsCount > 0)
+        {
+            lines.Add($"TACTICAL LOG: {state.JustifiedDestructionsCount} hostile breach attempt(s) neutralized at point-defense."); // TODO: USER DIALOGUE PASS
+        }
+        if (state.GateBreachCount > 0)
+        {
+            lines.Add($"SECURITY FALLOUT: {state.GateBreachCount} gate breach(es) remain flagged on permanent dossier."); // TODO: USER DIALOGUE PASS
+        }
+        if (state.UnlawfulDestructionCount > 0)
+        {
+            lines.Add($"TRIBUNAL NOTICE: {state.UnlawfulDestructionCount} unlawful destruction citation(s) docked from pension."); // TODO: USER DIALOGUE PASS
+        }
+
+        return new CampaignEndingResolution
+        {
+            EndingId = endingId,
+            PathCode = pathCode,
+            Title = title,
+            Subtitle = subtitle,
+            SummaryLines = lines,
+            PactScripFinal = state.PactScrip,
+            SecurityStrikesFinal = state.SecurityStrikes,
+            JustifiedDestructions = state.JustifiedDestructionsCount,
+            GateBreaches = state.GateBreachCount,
+            UnlawfulDestructions = state.UnlawfulDestructionCount
+        };
     }
 
     /// <summary>

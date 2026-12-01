@@ -195,6 +195,17 @@ public sealed partial class DeskScreen
             }
         }
 
+        // Day 21+ Bio-Quarantine — Green Bio-Contamination Compartment Sweep (~0.5s hold)
+        if (hoveredAnomaly == SpsAnomalyKind.None &&
+            IsBioQuarantineUnlocked &&
+            _activeShip.GroundTruth.ActualCargoBioSignature &&
+            !_spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.BioContamination && !e.IsCooled) &&
+            TryGetActiveBioSpsTarget(out HardpointRect bioRect560, out Vector2 bioCenter) &&
+            IsReticleNearSpsTarget(reticleCx, reticleCy, bioRect560, bioCenter))
+        {
+            hoveredAnomaly = SpsAnomalyKind.BioContamination;
+        }
+
         // Day 18+ Broken Camera Protocol — Active SPS Bridge/Comms Array Audit
         if (hoveredAnomaly == SpsAnomalyKind.None &&
             IsFaceBribesUnlocked &&
@@ -256,6 +267,16 @@ public sealed partial class DeskScreen
                         Kind = SpsAnomalyKind.SpoofedComms,
                         Label = "COMMS POWERED",
                         AccentColor = Palette.SpsCommsActive
+                    });
+                }
+                else if (hoveredAnomaly == SpsAnomalyKind.BioContamination)
+                {
+                    _spsLoggedAnomalies.RemoveAll(e => e.Kind == SpsAnomalyKind.BioContamination);
+                    _spsLoggedAnomalies.Add(new SpsAnomalyEntry
+                    {
+                        Kind = SpsAnomalyKind.BioContamination,
+                        Label = "BIO DETECTED",
+                        AccentColor = Palette.FromHex("#22c55e")
                     });
                 }
 
@@ -358,6 +379,12 @@ public sealed partial class DeskScreen
              mouse.IsHit(_layout.NextHailBtn.X, _layout.NextHailBtn.Y, _layout.NextHailBtn.W, _layout.NextHailBtn.H)))
         {
             TryTriggerReTransmit();
+            return true;
+        }
+
+        // 0b. Day 22+ Destroy Override Two-Step Safety Guard & Point-Defense Fire
+        if (IsDestroyOverrideUnlocked && TryHandleDestroyOverrideClick(mouse))
+        {
             return true;
         }
 
@@ -820,6 +847,18 @@ public sealed partial class DeskScreen
         {
             // Keep viewport cleanly empty during pre-shift internal Kordani hail
         }
+        else if (_activeShip != null && _shipDestroyedDebrisActive)
+        {
+            int centerX = ViewportInnerX + ViewportInnerW / 2 + shakeX;
+            int centerY = ViewportInnerY + ViewportInnerH / 2 + shakeY;
+            for (int d = 0; d < 18; d++)
+            {
+                int dx = centerX + ((d * 53 - 210) % 160) - 80;
+                int dy = centerY + ((d * 37 - 120) % 72) - 36;
+                Color fragCol = (d % 3 == 0) ? Palette.AlertCrimson : ((d % 2 == 0) ? Palette.CrtAmberPrimary : Palette.WeatheredGunmetalEdge);
+                Raylib.DrawRectangle(dx, dy, 4 + (d % 5), 2 + (d % 3), fragCol);
+            }
+        }
         else if (_activeShip != null && _cachedShipLiveTex.Id != 0)
         {
             GetActiveShipRenderRects(shakeX, shakeY, out Rectangle src, out Rectangle dst);
@@ -932,6 +971,26 @@ public sealed partial class DeskScreen
             int dw = UiText.MeasureWidth(droneLbl, 10, denseRow: true);
             UiText.Draw(droneLbl, dbX + (dbW - dw) / 2, dbY + 4, 10,
                 dbHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal, denseRow: true);
+        }
+
+        // Day 22+ Hostile Refusal Breach Countdown Banner & VG-3 Point-Defense Muzzle Flash
+        if (_hostileRefusalActive && _activeShip != null)
+        {
+            bool pulseAlert = ((_animTick / 6) % 2) == 0;
+            Color warnCol = pulseAlert ? Palette.AlertCrimson : Palette.CrtAmberPrimary;
+            Raylib.DrawRectangle(ViewportInnerX + 8, ViewportInnerY + 6, 260, 22, new Color(40, 10, 14, 224));
+            Raylib.DrawRectangleLines(ViewportInnerX + 8, ViewportInnerY + 6, 260, 22, warnCol);
+            string hostTxt = $"[!] HOSTILE ARMED // BREACH {_hostileCountdownRemaining:0.0}S";
+            UiText.Draw(UiText.TruncateToWidth(hostTxt, 10, 250, denseRow: true), ViewportInnerX + 14, ViewportInnerY + 11, 10, warnCol, denseRow: true);
+        }
+
+        if (_destroyBatteryFlashTimer > 0f)
+        {
+            float flashFrac = Math.Clamp(_destroyBatteryFlashTimer / 0.28f, 0f, 1f);
+            byte alpha = (byte)Math.Clamp((int)MathF.Round(flashFrac * 180f), 0, 200);
+            Raylib.DrawRectangle(ViewportInnerX, ViewportInnerY, ViewportInnerW, ViewportInnerH, new Color((byte)255, (byte)184, (byte)96, alpha));
+            Raylib.DrawLine(ViewportInnerX, ViewportInnerY + ViewportInnerH - 6, ViewportInnerX + ViewportInnerW / 2, ViewportInnerY + ViewportInnerH / 2, Palette.CrtAmberPrimary);
+            Raylib.DrawLine(ViewportInnerX + ViewportInnerW - 1, ViewportInnerY + ViewportInnerH - 6, ViewportInnerX + ViewportInnerW / 2, ViewportInnerY + ViewportInnerH / 2, Palette.AlertCrimson);
         }
 
         Raylib.EndScissorMode();
@@ -1233,21 +1292,23 @@ public sealed partial class DeskScreen
         if (hasLogged)
         {
             bool inReviewMode = IsProtocolReviewUnlocked && _protocolReviewModeActive && IsShipInspectableForReview;
-            int maxRows = Math.Min(3, _spsLoggedAnomalies.Count);
+            int maxRows = Math.Min(4, _spsLoggedAnomalies.Count);
             for (int i = 0; i < maxRows; i++)
             {
                 SpsAnomalyEntry entry = _spsLoggedAnomalies[i];
-                int ry = SpsMiniY + 24 + i * 36;
-                int rx = SpsMiniX + 4;
-                int rw = SpsMiniW - 8;
-                const int rh = 30;
+                Rectangle rr = GetSpsMiniAnomalyRowRect(i, maxRows);
+                int rx = (int)rr.X;
+                int ry = (int)rr.Y;
+                int rw = (int)rr.Width;
+                int rh = (int)rr.Height;
+                bool compactRow = maxRows >= 4;
 
                 if (entry.IsCooled)
                 {
                     Raylib.DrawRectangle(rx, ry, rw, rh, Palette.OutlineVoid);
                     Raylib.DrawRectangleLines(rx, ry, rw, rh, Palette.WeatheredGunmetalEdge);
-                    UiText.Draw("[OK] COOLED", rx + 6, ry + 4, 10, Palette.ClearanceTeal);
-                    UiText.Draw("WPN OFFLINE", rx + 6, ry + 16, 10, Palette.WeatheredGunmetalEdge);
+                    UiText.Draw("[OK] COOLED", rx + 6, ry + (compactRow ? 3 : 4), 10, Palette.ClearanceTeal, denseRow: true);
+                    UiText.Draw("WPN OFFLINE", rx + 6, ry + (compactRow ? 13 : 16), 10, Palette.WeatheredGunmetalEdge, denseRow: true);
                     continue;
                 }
 
@@ -1255,6 +1316,7 @@ public sealed partial class DeskScreen
                 {
                     SpsAnomalyKind.HotWeaponMount => ReviewTarget.SpsMiniScreenHotWeapons,
                     SpsAnomalyKind.SpoofedComms => ReviewTarget.SpsMiniScreenCommsSpoof,
+                    SpsAnomalyKind.BioContamination => ReviewTarget.SpsMiniScreenBioAnomaly,
                     _ => ReviewTarget.SpsMiniScreenCargoPower
                 };
                 bool rowFault = IsTargetFaultHighlighted(rowTarget);
@@ -1276,6 +1338,7 @@ public sealed partial class DeskScreen
                     {
                         SpsAnomalyKind.HotWeaponMount => "[!] HOT WEAPONS",
                         SpsAnomalyKind.SpoofedComms => "[!] SPOOFED COMMS",
+                        SpsAnomalyKind.BioContamination => "[!] BIO-CONTAMINATION",
                         _ => "[!] POWERED CARGO"
                     };
 
@@ -1286,8 +1349,8 @@ public sealed partial class DeskScreen
                     DrawReviewHotspotOutline(mouse, rx, ry, rw, rh, rowSelected);
                 }
 
-                UiText.Draw(TruncateByPixelWidth(topLabel, 10, rw - 6), rx + 3, ry + 4, 10, topFg);
-                UiText.Draw(TruncateByPixelWidth(entry.Label, 10, rw - 6), rx + 3, ry + 16, 10, Palette.CrtAmberPrimary);
+                UiText.Draw(TruncateByPixelWidth(topLabel, 10, rw - 6, denseRow: true), rx + 3, ry + (compactRow ? 2 : 4), 10, topFg, denseRow: true);
+                UiText.Draw(TruncateByPixelWidth(entry.Label, 10, rw - 6, denseRow: true), rx + 3, ry + (compactRow ? 13 : 16), 10, Palette.CrtAmberPrimary, denseRow: true);
             }
 
             if (locking)
@@ -1546,6 +1609,12 @@ public sealed partial class DeskScreen
         // AND B1/B2 standalone Row 2 panel (1052,264,220,88) sit cleanly above the lower desk surface!
         DeskRect fb = _layout.FeedBox;
         GetCurrentFeedStatus(out string feedLine, out Color feedDotCol);
+        if (_hostileRefusalActive && _activeShip != null)
+        {
+            bool hBlink = ((_animTick / 6) % 2) == 0;
+            feedLine = "HOSTILE // WEAPONS HOT";
+            feedDotCol = hBlink ? Palette.AlertCrimson : Palette.CrtAmberPrimary;
+        }
         float viewscreenCollapseT = Math.Clamp(ClockOutPowerDownProgress / 0.28f, 0f, 1f);
         Color preShiftAccentCol = IsPreShiftBrengopHailActive ? Palette.CrtAmberPrimary : Palette.AlertCrimson;
 
@@ -1861,7 +1930,7 @@ public sealed partial class DeskScreen
             Raylib.DrawRectangle(ww.X + 1, ww.Y + 1, ww.W - 2, ww.H - 2, Palette.WeatheredGunmetalMid);
             Color bezelBorder = _waferWriteHeadFlashTimer > 0f
                 ? new Color(196, 152, 108, 255)
-                : (_heldPendingWafer != null || _waferHopperCount == 0 ? Palette.AlertCrimson : Palette.OxidizedBronzeWorn);
+                : (_heldPendingWafers.Count > 0 || _waferHopperCount == 0 ? Palette.AlertCrimson : Palette.OxidizedBronzeWorn);
             Raylib.DrawRectangleLines(ww.X, ww.Y, ww.W, ww.H, bezelBorder);
         }
 
@@ -1904,7 +1973,7 @@ public sealed partial class DeskScreen
         bool pulseLed = ((_animTick / 8) % 2) == 0;
         int ledX = ww.Right - 14;
         int ledY = ww.Y + 22;
-        Color hopperLedCol = (_waferHopperCount == 0 || _heldPendingWafer != null)
+        Color hopperLedCol = (_waferHopperCount == 0 || _heldPendingWafers.Count > 0)
             ? (pulseLed ? Palette.AlertCrimson : new Color(92, 20, 24, 255))
             : Palette.ClearanceTeal;
         Raylib.DrawRectangle(ledX, ledY, 8, 8, hopperLedCol);
@@ -1922,28 +1991,43 @@ public sealed partial class DeskScreen
         const string title = "WAFER DEMUX";
         UiText.Draw(title, ww.X + 18, ww.Y + 21, 10, Palette.CrtAmberPrimary, denseRow: true);
 
-        bool missingPacketActive = _activeShip != null &&
-                                   _activeShip.GroundTruth.ExpectsCargoManifestWafer &&
-                                   _activeShip.GroundTruth.CargoManifestInitiallyOmitted &&
-                                   !_activeShip.GroundTruth.CargoManifestTransmitted &&
-                                   !_isTransmittingMissingWafer &&
-                                   IsShipInspectableForReview;
+        bool missingCargoActive = _activeShip != null &&
+                                  _activeShip.GroundTruth.ExpectsCargoManifestWafer &&
+                                  _activeShip.GroundTruth.CargoManifestInitiallyOmitted &&
+                                  !_activeShip.GroundTruth.CargoManifestTransmitted;
+        bool missingBioActive = _activeShip != null &&
+                                IsBioQuarantineUnlocked &&
+                                _activeShip.GroundTruth.ExpectsBioClearanceWafer &&
+                                _activeShip.GroundTruth.BioClearanceInitiallyOmitted &&
+                                !_activeShip.GroundTruth.BioClearanceTransmitted;
+        bool missingTransitActive = _activeShip != null &&
+                                    IsTransitPassUnlocked &&
+                                    _activeShip.GroundTruth.ExpectsTransitPassWafer &&
+                                    _activeShip.GroundTruth.TransitPassInitiallyOmitted &&
+                                    !_activeShip.GroundTruth.TransitPassTransmitted;
+        bool missingPacketActive = !_isTransmittingMissingWafer &&
+                                   IsShipInspectableForReview &&
+                                   (missingCargoActive || missingBioActive || missingTransitActive);
 
         string statusLine;
         Color statusCol;
-        if (_heldPendingWafer != null || _waferHopperCount == 0)
+        if (_heldPendingWafers.Count > 0 || _waferHopperCount == 0)
         {
-            statusLine = _heldPendingWafer != null ? "HOPPER EMPTY // HOLD" : "HOPPER: 0/3 BLANKS";
+            statusLine = _heldPendingWafers.Count > 0
+                ? $"HOPPER EMPTY // {_heldPendingWafers.Count} HELD"
+                : "HOPPER: 0/3 BLANKS";
             statusCol = Palette.AlertCrimson;
         }
         else if (IsConduitPulseRxActive)
         {
-            statusLine = "DEMUXING MANIFEST...";
+            statusLine = "DEMUXING CERT-WAFER...";
             statusCol = Palette.ClearanceTeal;
         }
         else if (missingPacketActive)
         {
-            statusLine = "NO CARGO PACKET RX";
+            statusLine = missingBioActive
+                ? "NO BIO-CLEARANCE RX"
+                : (missingTransitActive ? "NO TRANSIT PASS RX" : "NO CARGO PACKET RX");
             statusCol = Palette.AlertCrimson;
         }
         else
@@ -3563,6 +3647,14 @@ public sealed partial class DeskScreen
             DrawStokerDigitalLedBox(mouse);
         }
 
+        if (IsDestroyOverrideUnlocked)
+        {
+            DeskRect destroyRect = _layout.DestroyOverride;
+            Raylib.BeginScissorMode(destroyRect.X + 1, destroyRect.Y + 1, destroyRect.W - 2, 18);
+            DrawDestroyOverrideHeaderEmissive();
+            Raylib.EndScissorMode();
+        }
+
         if (IsSpectrometerOperational)
         {
             // Unattenuated Warp Coil mini-CRT + backlit Glowing Warp Checker waveform glass
@@ -3574,6 +3666,259 @@ public sealed partial class DeskScreen
             DrawWarpResiduePrinterAndRefSpot(mouse);
             Raylib.EndScissorMode();
         }
+    }
+
+    internal Rectangle GetSpsMiniAnomalyRowRect(int rowIndex, int totalRows)
+    {
+        if (totalRows >= 4)
+        {
+            return new Rectangle(SpsMiniX + 4, SpsMiniY + 20 + rowIndex * 28, SpsMiniW - 8, 25);
+        }
+        return new Rectangle(SpsMiniX + 4, SpsMiniY + 24 + rowIndex * 36, SpsMiniW - 8, 30);
+    }
+
+    private (Rectangle GuardRect, Rectangle FireRect) GetDestroyOverrideButtonRects()
+    {
+        DeskRect r = _layout.DestroyOverride;
+        int guardW = (r.W - 18) / 2;
+        Rectangle guardRect = new(r.X + 6, r.Y + 22, guardW, r.H - 28);
+        int fireX = r.X + 12 + guardW;
+        Rectangle fireRect = new(fireX, r.Y + 22, r.Right - 6 - fireX, r.H - 28);
+        return (guardRect, fireRect);
+    }
+
+    private void DrawDestroyOverrideHeaderEmissive()
+    {
+        DeskRect r = _layout.DestroyOverride;
+        bool poweredOff = ClockOutPowerDownProgress >= 0.44f;
+        Color hdrBg = poweredOff
+            ? new Color(18, 20, 24, 255)
+            : (_hostileRefusalActive ? Palette.BrownDwarfGlowDeep : Palette.OutlineVoid);
+        Raylib.DrawRectangle(r.X + 2, r.Y + 2, r.W - 4, 16, hdrBg);
+
+        if (poweredOff)
+        {
+            UiText.Draw("DESTROY OVERRIDE", r.X + 6, r.Y + 5, 10, Palette.WeatheredGunmetalEdge, denseRow: true);
+            return;
+        }
+
+        bool blink = ((_animTick / 6) % 2) == 0;
+        Color titleCol = _hostileRefusalActive
+            ? (blink ? Palette.AlertCrimson : Palette.CrtAmberPrimary)
+            : (_destroyGuardOpen ? Palette.CrtAmberPrimary : Palette.CrtAmberDimmed);
+        string statusTag = _hostileRefusalActive
+            ? $"{_hostileCountdownRemaining:0.0}S"
+            : (_destroyGuardOpen ? "ARMED" : "SAFE");
+        int tagW = UiText.MeasureWidth(statusTag, 10, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth("DESTROY OVERRIDE", 10, Math.Max(40, r.W - tagW - 18), denseRow: true), r.X + 6, r.Y + 5, 10, titleCol, denseRow: true);
+        UiText.Draw(statusTag, r.Right - tagW - 6, r.Y + 5, 10,
+            _hostileRefusalActive ? Palette.AlertCrimson : (_destroyGuardOpen ? Palette.CrtAmberPrimary : Palette.ClearanceTeal), denseRow: true);
+    }
+
+    private void DrawDestroyOverrideModule(VirtualMouseState mouse)
+    {
+        DeskRect r = _layout.DestroyOverride;
+        if (!IsDestroyOverrideUnlocked)
+        {
+            DrawInactiveHardwareBay(r.X, r.Y, r.W, r.H, "DESTROY OVERRIDE", null);
+            return;
+        }
+
+        Raylib.DrawRectangle(r.X, r.Y, r.W, r.H, Palette.OutlineVoid);
+        Raylib.DrawRectangle(r.X + 1, r.Y + 1, r.W - 2, r.H - 2, Palette.WeatheredGunmetalMid);
+        Raylib.DrawRectangleLines(r.X, r.Y, r.W, r.H,
+            _hostileRefusalActive
+                ? (((_animTick / 6) % 2) == 0 ? Palette.AlertCrimson : Palette.CrtAmberPrimary)
+                : (_destroyGuardOpen ? Palette.CrtAmberPrimary : Palette.OxidizedBronzeWorn));
+
+        DrawDestroyOverrideHeaderEmissive();
+
+        var (guardRect, fireRect) = GetDestroyOverrideButtonRects();
+        bool poweredOff = ClockOutPowerDownProgress >= 0.44f;
+        bool guardHov = !poweredOff && mouse.IsHit(guardRect);
+        bool canFire = !poweredOff && _destroyGuardOpen && _activeShip != null && !_shipDestroyedDebrisActive &&
+                       _phase is not EncounterPhase.BayEmpty and not EncounterPhase.ResolvingDecision;
+        bool fireHov = canFire && mouse.IsHit(fireRect);
+
+        // Step 1: Tactile Flip Safety Cover Guard
+        Color guardBg = _destroyGuardOpen
+            ? Palette.OxidizedBronzeShadow
+            : (guardHov ? Palette.WeatheredGunmetalEdge : new Color(46, 54, 64, 255));
+        Color guardBorder = _destroyGuardOpen ? Palette.CrtAmberPrimary : (guardHov ? Palette.ClearanceTeal : Palette.OxidizedBronzeWorn);
+        Raylib.DrawRectangle((int)guardRect.X, (int)guardRect.Y, (int)guardRect.Width, (int)guardRect.Height, guardBg);
+        Raylib.DrawRectangleLines((int)guardRect.X, (int)guardRect.Y, (int)guardRect.Width, (int)guardRect.Height, guardBorder);
+        string guardL1 = _destroyGuardOpen ? "GUARD OPEN" : "LIFT";
+        string guardL2 = _destroyGuardOpen ? "[CLOSE]" : "GUARD";
+        int gl1w = UiText.MeasureWidth(guardL1, 10, denseRow: true);
+        int gl2w = UiText.MeasureWidth(guardL2, 10, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth(guardL1, 10, (int)guardRect.Width - 6, denseRow: true),
+            (int)guardRect.X + Math.Max(3, ((int)guardRect.Width - gl1w) / 2), (int)guardRect.Y + 9, 10,
+            _destroyGuardOpen ? Palette.CrtAmberPrimary : Palette.CrtAmberDimmed, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth(guardL2, 10, (int)guardRect.Width - 6, denseRow: true),
+            (int)guardRect.X + Math.Max(3, ((int)guardRect.Width - gl2w) / 2), (int)guardRect.Y + 23, 10,
+            _destroyGuardOpen ? Palette.ClearanceTeal : Palette.CrtAmberPrimary, denseRow: true);
+
+        // Step 2: Protected Fire Trigger (locked cover unless guard lifted)
+        Color fireBg = !_destroyGuardOpen
+            ? new Color(24, 28, 34, 255)
+            : (fireHov ? Palette.AlertCrimson : new Color(118, 22, 26, 255));
+        Color fireBorder = !_destroyGuardOpen
+            ? Palette.WeatheredGunmetalEdge
+            : (canFire ? (((_animTick / 8) % 2) == 0 ? Palette.CrtAmberPrimary : Palette.AlertCrimson) : Palette.BrownDwarfGlowDeep);
+        Raylib.DrawRectangle((int)fireRect.X, (int)fireRect.Y, (int)fireRect.Width, (int)fireRect.Height, fireBg);
+        Raylib.DrawRectangleLines((int)fireRect.X, (int)fireRect.Y, (int)fireRect.Width, (int)fireRect.Height, fireBorder);
+
+        string fireLbl = _destroyGuardOpen ? "[DESTROY]" : "LOCKED";
+        string fireSub = _destroyGuardOpen ? (canFire ? "VG-3 FIRE" : "NO TARGET") : "STEP 1->";
+        int flw = UiText.MeasureWidth(fireLbl, 10, denseRow: true);
+        int fsw = UiText.MeasureWidth(fireSub, 10, denseRow: true);
+        Color fireFg = !_destroyGuardOpen
+            ? Palette.WeatheredGunmetalEdge
+            : (fireHov ? Palette.OutlineVoid : Palette.CrtAmberPrimary);
+        UiText.Draw(UiText.TruncateToWidth(fireLbl, 10, (int)fireRect.Width - 6, denseRow: true),
+            (int)fireRect.X + Math.Max(3, ((int)fireRect.Width - flw) / 2), (int)fireRect.Y + 9, 10, fireFg, denseRow: true);
+        UiText.Draw(UiText.TruncateToWidth(fireSub, 10, (int)fireRect.Width - 6, denseRow: true),
+            (int)fireRect.X + Math.Max(3, ((int)fireRect.Width - fsw) / 2), (int)fireRect.Y + 23, 10,
+            !_destroyGuardOpen ? Palette.WeatheredGunmetalEdge : (fireHov ? Palette.OutlineVoid : Palette.CrtAmberDimmed), denseRow: true);
+
+        if (IsBrownoutAttenuatingPassiveSurfaces)
+        {
+            ApplyBrownoutPassiveSurfaceLighting(r.X, r.Y, r.W, r.H);
+        }
+    }
+
+    internal bool TryHandleDestroyOverrideClick(VirtualMouseState mouse)
+    {
+        if (!IsDestroyOverrideUnlocked || ClockOutPowerDownProgress >= 0.44f)
+            return false;
+
+        DeskRect r = _layout.DestroyOverride;
+        if (!mouse.IsHit(r.X, r.Y, r.W, r.H))
+            return false;
+
+        var (guardRect, fireRect) = GetDestroyOverrideButtonRects();
+        if (mouse.IsHit(guardRect))
+        {
+            TryToggleDestroyGuard();
+            return true;
+        }
+
+        if (mouse.IsHit(fireRect))
+        {
+            ExecuteDestroyOverrideFire();
+            return true;
+        }
+
+        return true;
+    }
+
+    internal bool TryToggleDestroyGuard()
+    {
+        if (!IsDestroyOverrideUnlocked)
+            return false;
+
+        _destroyGuardOpen = !_destroyGuardOpen;
+        AudioHooks.Play(_destroyGuardOpen ? "terminal_key_confirm" : "terminal_key_click");
+        return true;
+    }
+
+    internal bool ExecuteDestroyOverrideFire()
+    {
+        if (!IsDestroyOverrideUnlocked || !_destroyGuardOpen || _activeShip == null ||
+            _shipDestroyedDebrisActive || _phase is EncounterPhase.BayEmpty or EncounterPhase.ResolvingDecision)
+        {
+            AudioHooks.Play("citation_buzz");
+            return false;
+        }
+
+        // Auto-reset safety guard immediately for next encounter so civilian slips stay impossible
+        _destroyGuardOpen = false;
+        _hostileRefusalActive = false;
+        _hostileCountdownRemaining = 0f;
+        _destroyBatteryFlashTimer = 0.28f;
+        _shipDestroyedDebrisActive = true;
+        _viewportImpactShakeTimer = 0.32f;
+
+        _commsQueue.SnapActiveAndDropPendingQueue();
+        AudioHooks.StopActiveCommsVoices();
+        ResetFaultSequenceState();
+        _protocolReviewModeActive = false;
+        _pendingWeaponsOrder = false;
+        _pendingShieldsOrder = false;
+        _pendingReTransmitRestartTimer = 0f;
+
+        // Wipe active Data Slate telemetry only (printed Cert-Wafers stay on desk for manual top-slot wiping)
+        _slateTelemetry = DataSlateTelemetryState.Empty;
+        _slateWipeFlashTimer = 0.70f;
+        PixelBuffer.UnloadTexture(ref _cachedHoloPortraitTex);
+        if (_activeShip.GroundTruth.HostileRefusalTriggered)
+        {
+            _activeShip.ProtocolReviewVerified = true;
+        }
+
+        AudioHooks.Play("detain_clamp_impact");
+        AddSystemLogLine($"> VG-3 BATTERY: [DESTROY OVERRIDE FIRED ON {_activeShip.Slate.RegistrationCode}]", CommsTextTone.AlertCrimson);
+
+        _pendingDecision = PlayerDecision.Destroy;
+        _decisionEvalTimer = 0.55f;
+        _phase = EncounterPhase.ResolvingDecision;
+        return true;
+    }
+
+    internal void TriggerHostileRefusalStandoff(bool fromDetainAttempt)
+    {
+        if (_activeShip == null || _hostileRefusalActive)
+            return;
+
+        _hostileRefusalActive = true;
+        _activeShip.GroundTruth.HostileRefusalTriggered = true;
+        _activeShip.GroundTruth.ActualWeaponsHot = true;
+        _activeShip.GroundTruth.HasSpoofedWeapons = false;
+        _activeShip.GroundTruth.ActualShieldsUp = true;
+        _hostileCountdownTotal = Math.Max(4.0f, _config.HostilityBreachCountdownSeconds);
+        _hostileCountdownRemaining = _hostileCountdownTotal;
+
+        _commsQueue.FlushAllImmediately(invokeCallbacks: false);
+        AudioHooks.StopActiveCommsVoices();
+        _protocolReviewModeActive = false;
+        _detainLeverPulled = false;
+        _phase = EncounterPhase.InspectingSlateAndShip;
+        RebuildActiveShipTextures();
+
+        AudioHooks.Play("detain_alarm");
+        AddSystemLogLine(
+            fromDetainAttempt
+                ? $"[HOSTILE REFUSAL] {_activeShip.Slate.RegistrationCode} DEFECTED ON DETAIN! FIRE DESTROY OVERRIDE!"
+                : $"[HOSTILE REFUSAL] {_activeShip.Slate.RegistrationCode} ARMING WEAPONS! FIRE DESTROY OVERRIDE!",
+            CommsTextTone.AlertCrimson);
+        if (!string.IsNullOrWhiteSpace(_activeShip.HostileThreatLine))
+        {
+            EnqueueCaptainLine($"CAPT: \"{_activeShip.HostileThreatLine}\"", CommsTextTone.AlertCrimson, suppressAutoReceivingLag: true);
+        }
+    }
+
+    internal void ResolveHostileGateBreachTimeout()
+    {
+        if (_activeShip == null)
+            return;
+
+        _hostileRefusalActive = false;
+        _hostileCountdownRemaining = 0f;
+        _destroyGuardOpen = false;
+        _viewportImpactShakeTimer = 0.45f;
+        _commsQueue.SnapActiveAndDropPendingQueue();
+        AudioHooks.StopActiveCommsVoices();
+        ResetFaultSequenceState();
+        _protocolReviewModeActive = false;
+
+        _slateTelemetry = DataSlateTelemetryState.Empty;
+        _slateWipeFlashTimer = 0.70f;
+        PixelBuffer.UnloadTexture(ref _cachedHoloPortraitTex);
+        AddSystemLogLine($"[GATE BREACH] {_activeShip.Slate.RegistrationCode} FIRED ON PERIMETER!", CommsTextTone.AlertCrimson);
+
+        _pendingDecision = PlayerDecision.GateBreachTimeout;
+        _decisionEvalTimer = 0.45f;
+        _phase = EncounterPhase.ResolvingDecision;
     }
 
     private void DrawHailingViewscreenEmissiveInterior()

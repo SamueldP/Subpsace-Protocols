@@ -120,3 +120,44 @@ public sealed class DataSlateModel
             HoloAmber = HoloAmber
         };
 }
+
+/// <summary>
+/// Day 21+ physical Bio-Clearance Cert-Wafer demuxed over the one-way Wafer Writer conduit.
+/// Canonical valid MedicalSealCode is "KDF-MED-7"; Ashen Spores / Silt Worms permits are always forged.
+/// Strictly decoupled from Raylib.
+/// </summary>
+public sealed class BioClearanceWaferData
+{
+    public const string ValidMedicalSealCode = "KDF-MED-7";
+
+    public string VesselRegistration { get; set; } = string.Empty;
+    public string DeclaredBioSpecimen { get; set; } = "Hydro-Grain";
+    public int ExpiryCycleYear { get; set; } = 2410;
+    public int ExpiryCycleMonth { get; set; } = 6;
+    public string ExpiryDisplay { get; set; } = "CYC 2410.06";
+    public string MedicalSealCode { get; set; } = ValidMedicalSealCode;
+    public bool IsForgedSeal { get; set; } = false;
+    public bool IsExpired { get; set; } = false;
+}
+
+/// <summary>
+/// Day 24+ physical Brengop Transit Pass Cert-Wafer (required for ALL vessels with zero exemptions).
+/// Canonical valid ConsortiumSealCode is "BMC-TRN-9" and CorridorEndorsement is "VG3-CORE".
+/// Strictly decoupled from Raylib.
+/// </summary>
+public sealed class TransitPassWaferData
+{
+    public const string ValidConsortiumSealCode = "BMC-TRN-9";
+    public const string ValidCorridorEndorsement = "VG3-CORE";
+
+    public string VesselRegistration { get; set; } = string.Empty;
+    public string CorridorEndorsement { get; set; } = ValidCorridorEndorsement;
+    public string OriginSystem { get; set; } = "Veridia";
+    public int ExpiryCycleYear { get; set; } = 2410;
+    public int ExpiryCycleMonth { get; set; } = 6;
+    public string ExpiryDisplay { get; set; } = "CYC 2410.06";
+    public string ConsortiumSealCode { get; set; } = ValidConsortiumSealCode;
+    public bool IsForgedSeal { get; set; } = false;
+    public bool IsInvalidCorridor { get; set; } = false;
+    public bool IsExpired { get; set; } = false;
+}

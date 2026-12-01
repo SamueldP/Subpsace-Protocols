@@ -85,5 +85,15 @@
   "dayUnlockHostilityDestroy": 22,
   "dayUnlockTransitPass": 24,
   "dayPactClimax": 26,
-  "campaignFinalDay": 28
+  "campaignFinalDay": 28,
+
+  // Days 21-28 Bio-Quarantine, Hostility Refusals, Destroy Override & Climax Tuners (// TODO: BALANCE)
+  "bioQuarantineShipRate": 0.42,
+  "hostilityRefusalChance": 0.35,
+  "hostilityBreachCountdownSeconds": 12.0,
+  "gateBreachFineScrip": 45,
+  "unlawfulDestructionFineScrip": 80,
+  "climaxPressureMultiplier": 1.35,
+  "climaxMultiFaultStackChance": 0.45,
+  "brengopBuyoutScripTarget": 750
 }

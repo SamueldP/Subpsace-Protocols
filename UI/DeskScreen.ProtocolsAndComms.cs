@@ -380,6 +380,14 @@ public sealed partial class DeskScreen
 
         BuildConfrontationLines(violationType, out string officerPrompt, out string captainExcuse);
 
+        if (!_hostileRefusalActive &&
+            IsDestroyOverrideUnlocked &&
+            _activeShip.GroundTruth.WillTriggerHostileRefusal)
+        {
+            TriggerHostileRefusalStandoff(fromDetainAttempt: false);
+            return;
+        }
+
         // Cleanly complete any earlier routine dialogue so the 0.5s PROTOCOL FAULT beat never collides or overlaps
         _commsQueue.FlushAllImmediately(invokeCallbacks: false);
 
@@ -553,6 +561,31 @@ public sealed partial class DeskScreen
                 captainExcuse = _activeShip.ConfrontationGuiltyExcuseSpoofedCamera;
                 break;
 
+            case ShipInfractionType.UndeclaredBioContamination:
+                officerPrompt = "SPS shows active bio-contamination in your compartment."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationExcuseBioContam;
+                break;
+
+            case ShipInfractionType.MissingBioClearanceWafer:
+                officerPrompt = "Outbreak hull missing required Bio-Clearance wafer."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationExcuseMissingBio;
+                break;
+
+            case ShipInfractionType.ForgedBioClearanceWafer:
+                officerPrompt = "Your Bio-Clearance wafer seal or specimen is invalid."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationExcuseBioForgery;
+                break;
+
+            case ShipInfractionType.MissingTransitPass:
+                officerPrompt = "Required Brengop Transit Pass omitted from subspace bundle."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationExcuseMissingTransit;
+                break;
+
+            case ShipInfractionType.ForgedTransitPass:
+                officerPrompt = "Your Brengop Transit Pass seal or endorsement is invalid."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationExcuseTransitFault;
+                break;
+
             default:
                 officerPrompt = "Protocol discrepancy verified on your vessel.";
                 captainExcuse = _activeShip.RefusalLine;
@@ -593,6 +626,15 @@ public sealed partial class DeskScreen
             ReviewTarget.ViewscreenPortrait => IsFaceBribesUnlocked,
             ReviewTarget.DataSlateHoloPortrait => IsFaceBribesUnlocked,
             ReviewTarget.SpsMiniScreenCommsSpoof => IsFaceBribesUnlocked,
+            ReviewTarget.SpsMiniScreenBioAnomaly => IsBioQuarantineUnlocked,
+            ReviewTarget.BioClearanceWafer => IsBioQuarantineUnlocked,
+            ReviewTarget.BioClearanceWaferReg => IsBioQuarantineUnlocked,
+            ReviewTarget.BioClearanceWaferExpiry => IsBioQuarantineUnlocked,
+            ReviewTarget.BioClearanceWaferSeal => IsBioQuarantineUnlocked,
+            ReviewTarget.TransitPassWafer => IsTransitPassUnlocked,
+            ReviewTarget.TransitPassWaferReg => IsTransitPassUnlocked,
+            ReviewTarget.TransitPassWaferExpiry => IsTransitPassUnlocked,
+            ReviewTarget.TransitPassWaferSeal => IsTransitPassUnlocked,
             _ => false
         };
 
@@ -694,18 +736,47 @@ public sealed partial class DeskScreen
             return ReviewTarget.CommsTranscriptStatement;
         }
 
-        // Day 12+ Printed Cargo Manifest Cert-Wafers on desk (topmost first)
-        if (IsReviewTargetUnlocked(ReviewTarget.CargoManifestWafer) && _deskWafers.Count > 0)
+        // Day 12+ Printed Cert-Wafers on desk (topmost first): Cargo Manifest, Day 21+ Bio-Clearance, Day 24+ Transit Pass
+        if (IsWaferWriterOperational && _deskWafers.Count > 0)
         {
             for (int wIdx = _deskWafers.Count - 1; wIdx >= 0; wIdx--)
             {
                 CertWaferCard wCard = _deskWafers[wIdx];
-                if (mouse.IsHit(wCard.X, wCard.Y, WaferCardW, WaferCardH))
+                if (!mouse.IsHit(wCard.X, wCard.Y, WaferCardW, WaferCardH))
+                    continue;
+
+                if (wCard.WaferType == CertWaferType.BioClearance && IsBioQuarantineUnlocked && _bioWaferPrintedForActiveShip)
                 {
-                    if (string.Equals(wCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase))
-                        return ReviewTarget.CargoManifestWafer;
-                    break;
+                    bool matchesBio = string.Equals(wCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                                      (_activeShip.GroundTruth.BioClearanceWafer != null &&
+                                       string.Equals(wCard.ShipRegistration, _activeShip.GroundTruth.BioClearanceWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase));
+                    if (matchesBio)
+                    {
+                        int ey = wCard.Y + 26;
+                        if (mouse.Y < ey + 21) return ReviewTarget.BioClearanceWaferReg;
+                        if (mouse.Y >= ey + 68 && mouse.Y < ey + 88) return ReviewTarget.BioClearanceWaferExpiry;
+                        return ReviewTarget.BioClearanceWaferSeal;
+                    }
                 }
+                else if (wCard.WaferType == CertWaferType.TransitPass && IsTransitPassUnlocked && _transitWaferPrintedForActiveShip)
+                {
+                    bool matchesTransit = string.Equals(wCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                                          (_activeShip.GroundTruth.TransitPassWafer != null &&
+                                           string.Equals(wCard.ShipRegistration, _activeShip.GroundTruth.TransitPassWafer.VesselRegistration, StringComparison.OrdinalIgnoreCase));
+                    if (matchesTransit)
+                    {
+                        int ey = wCard.Y + 26;
+                        if (mouse.Y < ey + 21) return ReviewTarget.TransitPassWaferReg;
+                        if (mouse.Y >= ey + 68 && mouse.Y < ey + 88) return ReviewTarget.TransitPassWaferExpiry;
+                        return ReviewTarget.TransitPassWaferSeal;
+                    }
+                }
+                else if (wCard.WaferType == CertWaferType.CargoManifest &&
+                         string.Equals(wCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ReviewTarget.CargoManifestWafer;
+                }
+                break;
             }
         }
 
@@ -716,17 +787,17 @@ public sealed partial class DeskScreen
             return ReviewTarget.StokerMeasuredMassLed;
         }
 
-        // Day 12+ Wafer Writer module (for flagging omitted / withheld Cargo Manifest packet)
+        // Day 12+ Wafer Writer module (for flagging omitted / withheld Cargo Manifest, Bio-Clearance, or Transit Pass packet)
         if (IsReviewTargetUnlocked(ReviewTarget.WaferWriterModule) &&
             mouse.IsHit(_layout.WaferWriter.X, _layout.WaferWriter.Y, _layout.WaferWriter.W, _layout.WaferWriter.H))
         {
             return ReviewTarget.WaferWriterModule;
         }
 
-        // Day 2+ SPS Anomaly Mini-Screen: strictly selectable evidence source inside Protocol Review mode
+        // Day 2+ SPS Anomaly Mini-Screen: strictly selectable evidence source inside Protocol Review mode (up to 4 rows)
         if (IsSpsUnlocked && _spsLoggedAnomalies.Count > 0)
         {
-            int maxRows = Math.Min(3, _spsLoggedAnomalies.Count);
+            int maxRows = Math.Min(4, _spsLoggedAnomalies.Count);
             for (int i = 0; i < maxRows; i++)
             {
                 SpsAnomalyEntry entry = _spsLoggedAnomalies[i];
@@ -737,13 +808,14 @@ public sealed partial class DeskScreen
                 {
                     SpsAnomalyKind.HotWeaponMount => ReviewTarget.SpsMiniScreenHotWeapons,
                     SpsAnomalyKind.SpoofedComms => ReviewTarget.SpsMiniScreenCommsSpoof,
+                    SpsAnomalyKind.BioContamination => ReviewTarget.SpsMiniScreenBioAnomaly,
                     _ => ReviewTarget.SpsMiniScreenCargoPower
                 };
                 if (!IsReviewTargetUnlocked(rowTarget))
                     continue;
 
-                int ry = SpsMiniY + 24 + i * 36;
-                if (mouse.IsHit(SpsMiniX + 4, ry, SpsMiniW - 8, 30))
+                Rectangle rowRect = GetSpsMiniAnomalyRowRect(i, maxRows);
+                if (mouse.IsHit(rowRect))
                 {
                     return rowTarget;
                 }
@@ -1357,7 +1429,7 @@ public sealed partial class DeskScreen
             return;
         }
 
-        // 12. Missing / Withheld Cargo Manifest Packet Interrogation (WaferWriterModule vs DataSlateCargo / Prefix / Comms)
+        // 12. Missing / Withheld Cert-Wafer Packet Interrogation (WaferWriterModule vs DataSlate / Manual / Comms)
         if (a == ReviewTarget.WaferWriterModule || b == ReviewTarget.WaferWriterModule)
         {
             if (IsWaferWriterOperational &&
@@ -1373,6 +1445,7 @@ public sealed partial class DeskScreen
                     _noFaultTargetA = a;
                     _noFaultTargetB = b;
                     _reviewStatusNote = "REQUESTING MANIFEST...";
+                    _transmittingMissingWaferType = CertWaferType.CargoManifest;
                     _isTransmittingMissingWafer = true;
                     _missingWaferTransmitElapsed = 0f;
                     AudioHooks.Play("terminal_key_confirm");
@@ -1391,6 +1464,164 @@ public sealed partial class DeskScreen
                         "WITHHELD CARGO MANIFEST PACKET",
                         a, b);
                 }
+            }
+            else if (IsBioQuarantineUnlocked &&
+                     truth.ExpectsBioClearanceWafer &&
+                     truth.BioClearanceInitiallyOmitted &&
+                     !truth.BioClearanceTransmitted)
+            {
+                if (!truth.BioClearanceOmittedIsDishonest)
+                {
+                    _protocolReviewModeActive = false;
+                    _reviewFirstSelection = ReviewTarget.None;
+                    _noFaultTraceTimer = NoFaultTraceDurationSeconds;
+                    _noFaultTargetA = a;
+                    _noFaultTargetB = b;
+                    _reviewStatusNote = "REQUESTING BIO WAFER...";
+                    _transmittingMissingWaferType = CertWaferType.BioClearance;
+                    _isTransmittingMissingWafer = true;
+                    _missingWaferTransmitElapsed = 0f;
+                    AudioHooks.Play("terminal_key_confirm");
+                    // TODO: USER DIALOGUE PASS
+                    EnqueueOfficerLine("Transmit your Bio-Clearance wafer.", CommsTextTone.ClearanceTeal);
+                    EnqueueCaptainLine(
+                        $"CAPT: \"{_activeShip.HonestOmittedBioWaferReplyLine}\"",
+                        CommsTextTone.AmberPrimary,
+                        preDelaySeconds: 0.18f,
+                        showReceivingIndicatorDuringPreDelay: true,
+                        suppressAutoReceivingLag: true);
+                }
+                else
+                {
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.MissingBioClearanceWafer,
+                        "MISSING REQUIRED BIO-CLEARANCE WAFER",
+                        a, b);
+                }
+            }
+            else if (IsTransitPassUnlocked &&
+                     truth.ExpectsTransitPassWafer &&
+                     truth.TransitPassInitiallyOmitted &&
+                     !truth.TransitPassTransmitted)
+            {
+                if (!truth.TransitPassOmittedIsDishonest)
+                {
+                    _protocolReviewModeActive = false;
+                    _reviewFirstSelection = ReviewTarget.None;
+                    _noFaultTraceTimer = NoFaultTraceDurationSeconds;
+                    _noFaultTargetA = a;
+                    _noFaultTargetB = b;
+                    _reviewStatusNote = "REQUESTING TRANSIT PASS...";
+                    _transmittingMissingWaferType = CertWaferType.TransitPass;
+                    _isTransmittingMissingWafer = true;
+                    _missingWaferTransmitElapsed = 0f;
+                    AudioHooks.Play("terminal_key_confirm");
+                    // TODO: USER DIALOGUE PASS
+                    EnqueueOfficerLine("Transmit your Brengop Transit Pass.", CommsTextTone.ClearanceTeal);
+                    EnqueueCaptainLine(
+                        $"CAPT: \"{_activeShip.HonestOmittedTransitPassReplyLine}\"",
+                        CommsTextTone.AmberPrimary,
+                        preDelaySeconds: 0.18f,
+                        showReceivingIndicatorDuringPreDelay: true,
+                        suppressAutoReceivingLag: true);
+                }
+                else
+                {
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.MissingTransitPass,
+                        "MISSING BRENGOP TRANSIT PASS",
+                        a, b);
+                }
+            }
+            else
+            {
+                LogNoDiscrepancyDetected(a, b);
+            }
+            return;
+        }
+
+        // 13. Day 21+ Bio-Quarantine SPS Green Bio-Contamination vs. Bio-Clearance Wafer / Data Slate / Cargo / Comms
+        static bool IsBioWaferTarget(ReviewTarget t) =>
+            t is ReviewTarget.BioClearanceWafer
+                or ReviewTarget.BioClearanceWaferReg
+                or ReviewTarget.BioClearanceWaferExpiry
+                or ReviewTarget.BioClearanceWaferSeal;
+
+        static bool IsTransitWaferTarget(ReviewTarget t) =>
+            t is ReviewTarget.TransitPassWafer
+                or ReviewTarget.TransitPassWaferReg
+                or ReviewTarget.TransitPassWaferExpiry
+                or ReviewTarget.TransitPassWaferSeal;
+
+        if (IsBioQuarantineUnlocked &&
+            (a == ReviewTarget.SpsMiniScreenBioAnomaly || b == ReviewTarget.SpsMiniScreenBioAnomaly))
+        {
+            if (truth.ActualCargoBioSignature && !truth.ActualShieldsUp)
+            {
+                foreach (SpsAnomalyEntry entry in _spsLoggedAnomalies)
+                {
+                    if (entry.Kind == SpsAnomalyKind.BioContamination && !entry.IsCooled)
+                    {
+                        entry.WasVerified = true;
+                    }
+                }
+                TryTriggerOrReportDuplicateFault(
+                    ShipInfractionType.UndeclaredBioContamination,
+                    "UNDECLARED BIO-CONTAMINATION (SPS GREEN)",
+                    a, b);
+            }
+            else
+            {
+                LogNoDiscrepancyDetected(a, b);
+            }
+            return;
+        }
+
+        // 14. Day 21+ Bio-Clearance Wafer Verification (Reg, Expiry vs Cycle, Medical Seal KDF-MED-7, Hard Contraband Ashen Spores/Silt Worms)
+        if (IsBioQuarantineUnlocked && (IsBioWaferTarget(a) || IsBioWaferTarget(b)))
+        {
+            BioClearanceWaferData? bio = truth.BioClearanceWafer;
+            bool hasBioForgery = truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.ForgedBioClearanceWafer) ||
+                                 (bio != null &&
+                                  (!string.Equals(bio.VesselRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                                   bio.IsExpired ||
+                                   bio.IsForgedSeal ||
+                                   !string.Equals(bio.MedicalSealCode, BioClearanceWaferData.ValidMedicalSealCode, StringComparison.OrdinalIgnoreCase) ||
+                                   bio.DeclaredBioSpecimen.Contains("Ashen Spores", StringComparison.OrdinalIgnoreCase) ||
+                                   bio.DeclaredBioSpecimen.Contains("Silt Worms", StringComparison.OrdinalIgnoreCase)));
+            if (hasBioForgery)
+            {
+                string summary = bio != null && (bio.DeclaredBioSpecimen.Contains("Ashen Spores", StringComparison.OrdinalIgnoreCase) ||
+                                                 bio.DeclaredBioSpecimen.Contains("Silt Worms", StringComparison.OrdinalIgnoreCase))
+                    ? $"BANNED SPECIMEN '{bio.DeclaredBioSpecimen.ToUpperInvariant()}' -- BIO-WAFER FORGED"
+                    : "FORGED / INVALID BIO-CLEARANCE WAFER";
+                TryTriggerOrReportDuplicateFault(ShipInfractionType.ForgedBioClearanceWafer, summary, a, b);
+            }
+            else
+            {
+                LogNoDiscrepancyDetected(a, b);
+            }
+            return;
+        }
+
+        // 15. Day 24+ Brengop Transit Pass Verification (Reg, Expiry vs Cycle, Consortium Seal BMC-TRN-9, Corridor VG3-CORE)
+        if (IsTransitPassUnlocked && (IsTransitWaferTarget(a) || IsTransitWaferTarget(b)))
+        {
+            TransitPassWaferData? pass = truth.TransitPassWafer;
+            bool hasTransitFault = truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.ForgedTransitPass) ||
+                                   (pass != null &&
+                                    (!string.Equals(pass.VesselRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase) ||
+                                     pass.IsExpired ||
+                                     pass.IsForgedSeal ||
+                                     pass.IsInvalidCorridor ||
+                                     !string.Equals(pass.ConsortiumSealCode, TransitPassWaferData.ValidConsortiumSealCode, StringComparison.OrdinalIgnoreCase) ||
+                                     !string.Equals(pass.CorridorEndorsement, TransitPassWaferData.ValidCorridorEndorsement, StringComparison.OrdinalIgnoreCase)));
+            if (hasTransitFault)
+            {
+                TryTriggerOrReportDuplicateFault(
+                    ShipInfractionType.ForgedTransitPass,
+                    "FORGED / INVALID BRENGOP TRANSIT PASS",
+                    a, b);
             }
             else
             {
@@ -1444,6 +1675,15 @@ public sealed partial class DeskScreen
             ReviewTarget.ViewscreenPortrait => "VIEWSCREEN FEED",
             ReviewTarget.DataSlateHoloPortrait => "SLATE HOLO PHOTO",
             ReviewTarget.SpsMiniScreenCommsSpoof => "SPS LOG: SPOOFED COMMS",
+            ReviewTarget.SpsMiniScreenBioAnomaly => "SPS LOG: BIO-CONTAM",
+            ReviewTarget.BioClearanceWafer => "BIO-CLEARANCE WAFER",
+            ReviewTarget.BioClearanceWaferReg => "BIO WAFER REG",
+            ReviewTarget.BioClearanceWaferExpiry => "BIO WAFER EXPIRY",
+            ReviewTarget.BioClearanceWaferSeal => "BIO WAFER SEAL/SPEC",
+            ReviewTarget.TransitPassWafer => "TRANSIT PASS WAFER",
+            ReviewTarget.TransitPassWaferReg => "TRANSIT PASS REG",
+            ReviewTarget.TransitPassWaferExpiry => "TRANSIT PASS EXPIRY",
+            ReviewTarget.TransitPassWaferSeal => "TRANSIT SEAL/CORR",
             _ => "NONE"
         };
 
@@ -1896,15 +2136,18 @@ public sealed partial class DeskScreen
             case ReviewTarget.SpsMiniScreenHotWeapons:
             case ReviewTarget.SpsMiniScreenCargoPower:
             case ReviewTarget.SpsMiniScreenCommsSpoof:
+            case ReviewTarget.SpsMiniScreenBioAnomaly:
             {
                 SpsAnomalyKind kind = target switch
                 {
                     ReviewTarget.SpsMiniScreenHotWeapons => SpsAnomalyKind.HotWeaponMount,
                     ReviewTarget.SpsMiniScreenCommsSpoof => SpsAnomalyKind.SpoofedComms,
+                    ReviewTarget.SpsMiniScreenBioAnomaly => SpsAnomalyKind.BioContamination,
                     _ => SpsAnomalyKind.VioletCargoPower
                 };
+                int totalRows = Math.Min(4, _spsLoggedAnomalies.Count);
                 int rowIdx = Math.Max(0, _spsLoggedAnomalies.FindIndex(e => e.Kind == kind && !e.IsCooled));
-                rect = new Rectangle(SpsMiniX + 4, SpsMiniY + 24 + rowIdx * 36, SpsMiniW - 8, 30);
+                rect = GetSpsMiniAnomalyRowRect(rowIdx, totalRows);
                 return true;
             }
             case ReviewTarget.ViewscreenPortrait:
@@ -1991,11 +2234,62 @@ public sealed partial class DeskScreen
                 {
                     CertWaferCard wCard = _deskWafers[i];
                     if (_activeShip != null &&
+                        wCard.WaferType == CertWaferType.CargoManifest &&
                         string.Equals(wCard.ShipRegistration, _activeShip.Slate.RegistrationCode, StringComparison.OrdinalIgnoreCase))
                     {
                         rect = new Rectangle(wCard.X, wCard.Y, WaferCardW, WaferCardH);
                         return true;
                     }
+                }
+                return false;
+            }
+            case ReviewTarget.BioClearanceWafer:
+            case ReviewTarget.BioClearanceWaferReg:
+            case ReviewTarget.BioClearanceWaferExpiry:
+            case ReviewTarget.BioClearanceWaferSeal:
+            {
+                for (int i = _deskWafers.Count - 1; i >= 0; i--)
+                {
+                    CertWaferCard wCard = _deskWafers[i];
+                    if (wCard.WaferType != CertWaferType.BioClearance)
+                        continue;
+
+                    int ex = wCard.X + 6;
+                    int ey = wCard.Y + 26;
+                    int ew = WaferCardW - 12;
+                    rect = target switch
+                    {
+                        ReviewTarget.BioClearanceWaferReg => new Rectangle(ex + 2, ey + 2, ew - 4, 17),
+                        ReviewTarget.BioClearanceWaferExpiry => new Rectangle(ex + 2, ey + 69, ew - 4, 18),
+                        ReviewTarget.BioClearanceWaferSeal => new Rectangle(ex + 2, ey + 88, ew - 4, 16),
+                        _ => new Rectangle(wCard.X, wCard.Y, WaferCardW, WaferCardH)
+                    };
+                    return true;
+                }
+                return false;
+            }
+            case ReviewTarget.TransitPassWafer:
+            case ReviewTarget.TransitPassWaferReg:
+            case ReviewTarget.TransitPassWaferExpiry:
+            case ReviewTarget.TransitPassWaferSeal:
+            {
+                for (int i = _deskWafers.Count - 1; i >= 0; i--)
+                {
+                    CertWaferCard wCard = _deskWafers[i];
+                    if (wCard.WaferType != CertWaferType.TransitPass)
+                        continue;
+
+                    int ex = wCard.X + 6;
+                    int ey = wCard.Y + 26;
+                    int ew = WaferCardW - 12;
+                    rect = target switch
+                    {
+                        ReviewTarget.TransitPassWaferReg => new Rectangle(ex + 2, ey + 2, ew - 4, 17),
+                        ReviewTarget.TransitPassWaferExpiry => new Rectangle(ex + 2, ey + 69, ew - 4, 18),
+                        ReviewTarget.TransitPassWaferSeal => new Rectangle(ex + 2, ey + 88, ew - 4, 16),
+                        _ => new Rectangle(wCard.X, wCard.Y, WaferCardW, WaferCardH)
+                    };
+                    return true;
                 }
                 return false;
             }

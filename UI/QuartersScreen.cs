@@ -161,6 +161,8 @@ public sealed class QuartersScreen : IScreen
     private bool _sleepAuditAlarmPlayed;
     private BerthAuditResolution? _activeAuditResolution;
     private bool _showingFailureScreen;
+    private bool _showingCampaignEndingScreen;
+    private CampaignEndingResolution? _activeCampaignEnding;
 
     // Brief diegetic room nudge toast
     private string _nudgeText = string.Empty;
@@ -189,7 +191,7 @@ public sealed class QuartersScreen : IScreen
     public bool IsDoorGatedByDay6UnreadChuteDrop =>
         IsDoorGatedByDay6UnreadEmail;
     public bool IsAnySubOverlayOpen =>
-        _terminalOverlay.IsOpen || _starChartModal.IsOpen || _chuteTrayOpen || _ventDrawerOpen || _activeAuditResolution != null || _showingFailureScreen || _isSleepTransitionActive;
+        _terminalOverlay.IsOpen || _starChartModal.IsOpen || _chuteTrayOpen || _ventDrawerOpen || _activeAuditResolution != null || _showingFailureScreen || _showingCampaignEndingScreen || _isSleepTransitionActive;
 
     public QuartersScreen(
         ScreenManager screenManager,
@@ -231,6 +233,8 @@ public sealed class QuartersScreen : IScreen
         _sleepAuditAlarmPlayed = false;
         _activeAuditResolution = null;
         _showingFailureScreen = false;
+        _showingCampaignEndingScreen = false;
+        _activeCampaignEnding = null;
         _quartersBooklet.IsOpen = false;
         _draggingQuartersBooklet = false;
         _quartersBookletOpenX = 16;
@@ -244,6 +248,13 @@ public sealed class QuartersScreen : IScreen
             (_gameState.EndingFlags.TryGetValue("Fail_SecurityDetainment", out bool secFail) && secFail))
         {
             _showingFailureScreen = true;
+            return;
+        }
+
+        if (_gameState.CampaignCompleted)
+        {
+            _activeCampaignEnding = _economy.EvaluateCampaignEnding(_gameState, _config);
+            _showingCampaignEndingScreen = true;
             return;
         }
 
@@ -470,7 +481,16 @@ public sealed class QuartersScreen : IScreen
                 _isSleepTransitionActive = false;
                 if (_activeAuditResolution == null)
                 {
-                    ShowNudge($"MORNING CYCLE -- DAY {_gameState.Day:D2}. CHECK TERMINAL & 0500 SERVICE CHUTE.", Palette.ClearanceTeal);
+                    if (_gameState.CampaignCompleted)
+                    {
+                        _activeCampaignEnding = _economy.EvaluateCampaignEnding(_gameState, _config);
+                        _showingCampaignEndingScreen = true;
+                        ShowNudge($"CAMPAIGN COMPLETE // {_activeCampaignEnding.Title}", Palette.ClearanceTeal);
+                    }
+                    else
+                    {
+                        ShowNudge($"MORNING CYCLE -- DAY {_gameState.Day:D2}. CHECK TERMINAL & 0500 SERVICE CHUTE.", Palette.ClearanceTeal);
+                    }
                 }
             }
             return;
@@ -479,6 +499,12 @@ public sealed class QuartersScreen : IScreen
         if (_showingFailureScreen)
         {
             HandleFailureScreenInput(mouse);
+            return;
+        }
+
+        if (_showingCampaignEndingScreen)
+        {
+            HandleCampaignEndingScreenInput(mouse);
             return;
         }
 
@@ -689,7 +715,16 @@ public sealed class QuartersScreen : IScreen
         _economy.CompleteSleepToMorning(_gameState, _config, _shipGenerator);
         _terminalOverlay.RefreshForumThreads();
         _activeAuditResolution = null;
-        ShowNudge($"MORNING CYCLE -- DAY {_gameState.Day:D2}. CHECK TERMINAL & 0500 SERVICE CHUTE.", Palette.ClearanceTeal);
+        if (_gameState.CampaignCompleted)
+        {
+            _activeCampaignEnding = _economy.EvaluateCampaignEnding(_gameState, _config);
+            _showingCampaignEndingScreen = true;
+            ShowNudge($"CAMPAIGN COMPLETE // {_activeCampaignEnding.Title}", Palette.ClearanceTeal);
+        }
+        else
+        {
+            ShowNudge($"MORNING CYCLE -- DAY {_gameState.Day:D2}. CHECK TERMINAL & 0500 SERVICE CHUTE.", Palette.ClearanceTeal);
+        }
     }
 
     // =========================================================================
@@ -956,6 +991,21 @@ public sealed class QuartersScreen : IScreen
         }
     }
 
+    private void HandleCampaignEndingScreenInput(VirtualMouseState mouse)
+    {
+        if (!mouse.LeftPressed && !Raylib.IsKeyPressed(KeyboardKey.Enter) && !Raylib.IsKeyPressed(KeyboardKey.Space))
+            return;
+
+        if ((mouse.LeftPressed && mouse.IsHit(460, 514, 360, 44)) ||
+            Raylib.IsKeyPressed(KeyboardKey.Enter) ||
+            Raylib.IsKeyPressed(KeyboardKey.Space))
+        {
+            AudioHooks.Play("terminal_key_confirm");
+            _showingCampaignEndingScreen = false;
+            _screenManager.SwitchTo(ScreenId.MainMenu);
+        }
+    }
+
     // =========================================================================
     // ROOM RENDERING (Crimson Brown Dwarf, Soft Directional Wash, Clean Hotspots)
     // =========================================================================
@@ -1039,6 +1089,11 @@ public sealed class QuartersScreen : IScreen
         if (_showingFailureScreen)
         {
             DrawFailureEndingScreen(mouse);
+        }
+
+        if (_showingCampaignEndingScreen && _activeCampaignEnding != null)
+        {
+            DrawCampaignEndingScreen(mouse, _activeCampaignEnding);
         }
 
         if (_isSleepTransitionActive)
@@ -2227,6 +2282,81 @@ public sealed class QuartersScreen : IScreen
             416, 356, 10, Palette.WeatheredGunmetalEdge);
 
         DrawSmallModalBtn(mouse, 460, 500, 360, 44, "[ RETURN TO MAIN MENU ]", Palette.CrtAmberPrimary);
+    }
+
+    private void DrawCampaignEndingScreen(VirtualMouseState mouse, CampaignEndingResolution ending)
+    {
+        Raylib.DrawRectangle(0, 0, Constants.VirtualWidth, Constants.VirtualHeight, new Color(6, 10, 14, 244));
+        Raylib.DrawRectangle(200, 110, 880, 490, Palette.OutlineVoid);
+        Raylib.DrawRectangleLines(200, 110, 880, 490, Palette.ClearanceTeal);
+        Raylib.DrawRectangleLines(203, 113, 874, 484, Palette.OxidizedBronzeWorn);
+
+        string pathCode = TruncateText(ending.PathCode, 10, 820);
+        int pw = UiText.MeasureWidth(pathCode, 10);
+        UiText.Draw(pathCode, 200 + (880 - pw) / 2, 136, 10, Palette.CrtAmberDimmed);
+
+        string title = TruncateText(ending.Title, 20, 820);
+        int tw = UiText.MeasureWidth(title, 20);
+        UiText.Draw(title, 200 + (880 - tw) / 2, 160, 20, Palette.ClearanceTeal);
+
+        string sub = TruncateText(ending.Subtitle, 10, 820);
+        int sw = UiText.MeasureWidth(sub, 10);
+        UiText.Draw(sub, 200 + (880 - sw) / 2, 194, 10, Palette.CrtAmberPrimary);
+
+        Raylib.DrawLine(240, 218, 1040, 218, Palette.OxidizedBronzeWorn);
+
+        int lineY = 238;
+        int maxLines = Math.Min(5, ending.SummaryLines.Count);
+        for (int i = 0; i < maxLines; i++)
+        {
+            List<string> wrapped = WrapEndingSummaryLine(ending.SummaryLines[i], 10, 800, maxLines: 2);
+            foreach (string wLine in wrapped)
+            {
+                if (lineY > 390)
+                    break;
+                int lw = UiText.MeasureWidth(wLine, 10);
+                UiText.Draw(wLine, 200 + (880 - lw) / 2, lineY, 10, Palette.CrtAmberPrimary);
+                lineY += 18;
+            }
+            lineY += 8;
+        }
+
+        string stats = $"DAY 28 COMPLETE  |  FINAL SCRIP: {ending.PactScripFinal} SC  |  STRIKES: {ending.SecurityStrikesFinal}/{_config.MaxStrikesBeforeAudit}  |  KILLS: {ending.JustifiedDestructions}  |  BREACHES: {ending.GateBreaches}";
+        stats = TruncateText(stats, 10, 820);
+        int stw = UiText.MeasureWidth(stats, 10);
+        UiText.Draw(stats, 200 + (880 - stw) / 2, 436, 10, Palette.WeatheredGunmetalEdge);
+
+        DrawSmallModalBtn(mouse, 460, 514, 360, 44, "[ RETURN TO MAIN MENU ]", Palette.ClearanceTeal);
+    }
+
+    private static List<string> WrapEndingSummaryLine(string text, int fontSize, int maxWidthPx, int maxLines)
+    {
+        List<string> lines = [];
+        if (string.IsNullOrWhiteSpace(text))
+            return lines;
+
+        string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string current = string.Empty;
+        foreach (string word in words)
+        {
+            string candidate = string.IsNullOrEmpty(current) ? word : $"{current} {word}";
+            if (UiText.MeasureWidth(candidate, fontSize) <= maxWidthPx || string.IsNullOrEmpty(current))
+            {
+                current = candidate;
+            }
+            else
+            {
+                lines.Add(current);
+                current = word;
+                if (lines.Count >= maxLines)
+                    return lines;
+            }
+        }
+        if (!string.IsNullOrEmpty(current) && lines.Count < maxLines)
+        {
+            lines.Add(current);
+        }
+        return lines;
     }
 
     private static void DrawModalCloseBtn(VirtualMouseState mouse, int x, int y)

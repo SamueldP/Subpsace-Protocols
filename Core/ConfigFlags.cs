@@ -275,6 +275,26 @@ public sealed class ConfigFlags
     [JsonPropertyName("dayUnlockCargoBioScan")]
     public int DayUnlockCargoBioScan { get; set; } = Constants.DefaultDayUnlockCargoBioScan;
 
+    [JsonPropertyName("dayUnlockBioQuarantine")]
+    public int? LegacyDayUnlockBioQuarantine
+    {
+        get => null;
+        set
+        {
+            if (value.HasValue)
+            {
+                DayUnlockCargoBioScan = value.Value;
+            }
+        }
+    }
+
+    [JsonIgnore]
+    public int DayUnlockBioQuarantine
+    {
+        get => DayUnlockCargoBioScan;
+        set => DayUnlockCargoBioScan = value;
+    }
+
     [JsonPropertyName("dayUnlockHostilityDestroy")]
     public int DayUnlockHostilityDestroy { get; set; } = Constants.DefaultDayUnlockHostilityDestroy;
 
@@ -284,8 +304,53 @@ public sealed class ConfigFlags
     [JsonPropertyName("dayPactClimax")]
     public int DayPactClimax { get; set; } = Constants.DefaultDayPactClimax;
 
+    [JsonPropertyName("dayUnlockClimax")]
+    public int? LegacyDayUnlockClimax
+    {
+        get => null;
+        set
+        {
+            if (value.HasValue)
+            {
+                DayPactClimax = value.Value;
+            }
+        }
+    }
+
+    [JsonIgnore]
+    public int DayUnlockClimax
+    {
+        get => DayPactClimax;
+        set => DayPactClimax = value;
+    }
+
     [JsonPropertyName("campaignFinalDay")]
     public int CampaignFinalDay { get; set; } = Constants.DefaultCampaignFinalDay;
+
+    // Days 21-28 Stage D & Climax Tunables (// TODO: BALANCE)
+    [JsonPropertyName("bioQuarantineShipRate")]
+    public float BioQuarantineShipRate { get; set; } = 0.42f;
+
+    [JsonPropertyName("hostilityRefusalChance")]
+    public float HostilityRefusalChance { get; set; } = 0.35f;
+
+    [JsonPropertyName("hostilityBreachCountdownSeconds")]
+    public float HostilityBreachCountdownSeconds { get; set; } = 12.0f;
+
+    [JsonPropertyName("gateBreachFineScrip")]
+    public int GateBreachFineScrip { get; set; } = 45;
+
+    [JsonPropertyName("unlawfulDestructionFineScrip")]
+    public int UnlawfulDestructionFineScrip { get; set; } = 80;
+
+    [JsonPropertyName("climaxPressureMultiplier")]
+    public float ClimaxPressureMultiplier { get; set; } = 1.35f;
+
+    [JsonPropertyName("climaxMultiFaultStackChance")]
+    public float ClimaxMultiFaultStackChance { get; set; } = 0.45f;
+
+    [JsonPropertyName("brengopBuyoutScripTarget")]
+    public int BrengopBuyoutScripTarget { get; set; } = 750;
 
     public void ApplyRuntimePriceScale(float scale)
     {
@@ -372,6 +437,14 @@ public sealed class ConfigFlags
             loaded.DayUnlockTransitPass = Math.Clamp(loaded.DayUnlockTransitPass, 1, 35);
             loaded.DayPactClimax = Math.Clamp(loaded.DayPactClimax, 1, 35);
             loaded.CampaignFinalDay = Math.Clamp(loaded.CampaignFinalDay, 1, 35);
+            loaded.BioQuarantineShipRate = Math.Clamp(loaded.BioQuarantineShipRate, 0.0f, 1.0f);
+            loaded.HostilityRefusalChance = Math.Clamp(loaded.HostilityRefusalChance, 0.0f, 1.0f);
+            loaded.HostilityBreachCountdownSeconds = Math.Clamp(loaded.HostilityBreachCountdownSeconds, 2.0f, 45.0f);
+            loaded.GateBreachFineScrip = Math.Clamp(loaded.GateBreachFineScrip, 0, 500);
+            loaded.UnlawfulDestructionFineScrip = Math.Clamp(loaded.UnlawfulDestructionFineScrip, 0, 500);
+            loaded.ClimaxPressureMultiplier = Math.Clamp(loaded.ClimaxPressureMultiplier, 0.5f, 3.0f);
+            loaded.ClimaxMultiFaultStackChance = Math.Clamp(loaded.ClimaxMultiFaultStackChance, 0.0f, 1.0f);
+            loaded.BrengopBuyoutScripTarget = Math.Clamp(loaded.BrengopBuyoutScripTarget, 100, 10000);
             return loaded;
         }
         catch

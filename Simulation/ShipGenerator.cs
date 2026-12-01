@@ -274,6 +274,17 @@ public sealed class ShipGenerator
 
         // Stage 2 Cargo Progression (Day 12+ / DayUnlockWaferCargo): populate manifests from Legal Inert + Controlled Legal Bio pools
         bool expectsCargoWafer = state.Day >= cfg.DayUnlockWaferCargo;
+        bool expectsBioWafer = false;
+        bool actualCargoBioSignature = false;
+        bool bioClearanceInitiallyOmitted = false;
+        bool bioClearanceOmittedIsDishonest = false;
+        BioClearanceWaferData? bioWaferData = null;
+
+        bool expectsTransitPass = state.Day >= cfg.DayUnlockTransitPass; // ZERO exemptions (KDF-, BMC-, DIP all require it Day 24+)
+        bool transitPassInitiallyOmitted = false;
+        bool transitPassOmittedIsDishonest = false;
+        TransitPassWaferData? transitPassData = null;
+
         string waferManifestItem = string.Empty;
         string waferSecondaryNote = string.Empty;
         bool cargoManifestInitiallyOmitted = false;
@@ -282,12 +293,19 @@ public sealed class ShipGenerator
         {
             CargoCatalog catalog = CargoCatalog.Load();
             DeterministicRng cargoPoolRng = rng.Fork("stage2_cargo_pool");
-            bool pickBio = cargoPoolRng.NextFloat() < 0.42f && catalog.ControlledLegalBioPool.Count > 0;
+            float bioPickRate = state.Day >= cfg.DayUnlockBioQuarantine ? cfg.BioQuarantineShipRate : 0.42f;
+            bool pickBio = cargoPoolRng.NextFloat() < bioPickRate && catalog.ControlledLegalBioPool.Count > 0;
             waferManifestItem = pickBio
                 ? cargoPoolRng.Pick(catalog.ControlledLegalBioPool)
                 : cargoPoolRng.Pick(catalog.LegalInertPool);
             waferSecondaryNote = pickBio ? "STAGE-2 REGISTERED BIO" : "INERT INDUSTRIAL LOT";
             cargo = waferManifestItem.ToUpperInvariant();
+
+            if (state.Day >= cfg.DayUnlockBioQuarantine && pickBio)
+            {
+                actualCargoBioSignature = true;
+                expectsBioWafer = true;
+            }
         }
         string spokenOriginSystem = originSystem;
         string spokenCargoItem = expectsCargoWafer ? waferManifestItem : ShortCargoSpeech(cargo);
@@ -296,10 +314,41 @@ public sealed class ShipGenerator
         int validFutureMonths = rng.Fork("exp_valid").NextInt(2, 29);
         (int expiryYear, int expiryMonth) = OffsetStationCycle(curYear, curMonth, validFutureMonths);
 
+        if (expectsBioWafer)
+        {
+            (int bioExpY, int bioExpM) = OffsetStationCycle(curYear, curMonth, rng.Fork("bio_exp").NextInt(1, 18));
+            bioWaferData = new BioClearanceWaferData
+            {
+                VesselRegistration = regCode,
+                DeclaredBioSpecimen = waferManifestItem,
+                ExpiryCycleYear = bioExpY,
+                ExpiryCycleMonth = bioExpM,
+                ExpiryDisplay = $"CYC {Constants.FormatStationCycle(bioExpY, bioExpM)}",
+                MedicalSealCode = BioClearanceWaferData.ValidMedicalSealCode
+            };
+        }
+
+        if (expectsTransitPass)
+        {
+            (int trnExpY, int trnExpM) = OffsetStationCycle(curYear, curMonth, rng.Fork("trn_exp").NextInt(1, 16));
+            transitPassData = new TransitPassWaferData
+            {
+                VesselRegistration = regCode,
+                CorridorEndorsement = TransitPassWaferData.ValidCorridorEndorsement,
+                OriginSystem = originSystem,
+                ExpiryCycleYear = trnExpY,
+                ExpiryCycleMonth = trnExpM,
+                ExpiryDisplay = $"CYC {Constants.FormatStationCycle(trnExpY, trnExpM)}",
+                ConsortiumSealCode = TransitPassWaferData.ValidConsortiumSealCode
+            };
+        }
+
         int factionRep = state.GetRep(declaredPrefix);
 
-        // Roll compliance from tunable invalid-ship rate (default 38% Days 1-5, 45% Days 6+)
-        float invalidRate = cfg.GetInvalidShipRate(state.Day);
+        // Roll compliance from tunable invalid-ship rate (scaled during Days 26-28 Climax)
+        float invalidRate = state.Day >= cfg.DayUnlockClimax
+            ? Math.Clamp(cfg.GetInvalidShipRate(state.Day) * cfg.ClimaxPressureMultiplier, 0.35f, 0.85f)
+            : cfg.GetInvalidShipRate(state.Day);
         bool isValidShip = forceValidity switch
         {
             DebugSpawnValidityMode.ForceValid => true,
@@ -388,6 +437,19 @@ public sealed class ShipGenerator
                 eligibleInfractions.Add(ShipInfractionType.PortraitFaceMismatch);
                 eligibleInfractions.Add(ShipInfractionType.CrudeCrayonForgedHolo);
                 eligibleInfractions.Add(ShipInfractionType.SpoofedBrokenCamera);
+            }
+
+            if (state.Day >= cfg.DayUnlockBioQuarantine)
+            {
+                eligibleInfractions.Add(ShipInfractionType.UndeclaredBioContamination);
+                eligibleInfractions.Add(ShipInfractionType.MissingBioClearanceWafer);
+                eligibleInfractions.Add(ShipInfractionType.ForgedBioClearanceWafer);
+            }
+
+            if (state.Day >= cfg.DayUnlockTransitPass)
+            {
+                eligibleInfractions.Add(ShipInfractionType.MissingTransitPass);
+                eligibleInfractions.Add(ShipInfractionType.ForgedTransitPass);
             }
 
             if (state.Day >= cfg.DayUnlockHostilityDestroy && factionRep <= Constants.RepExtremeHostileThreshold)
@@ -724,7 +786,254 @@ public sealed class ShipGenerator
                     });
                     break;
                 }
+
+                case ShipInfractionType.UndeclaredBioContamination:
+                {
+                    CargoCatalog catalog = CargoCatalog.Load();
+                    string inertCover = rng.Fork("bio_cover_inert").Pick(catalog.LegalInertPool);
+                    waferManifestItem = inertCover;
+                    waferSecondaryNote = "INERT INDUSTRIAL LOT";
+                    cargo = inertCover.ToUpperInvariant();
+                    spokenCargoItem = inertCover;
+                    actualCargoBioSignature = true;
+                    expectsBioWafer = false;
+                    bioWaferData = null;
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.UndeclaredBioContamination,
+                        Code = "PROTO-21B",
+                        CitationReason = "UNDECLARED ACTIVE BIO-CONTAMINATION DETECTED ON SPS PROBE"
+                    });
+                    break;
+                }
+
+                case ShipInfractionType.MissingBioClearanceWafer:
+                {
+                    CargoCatalog catalog = CargoCatalog.Load();
+                    string bioLot = rng.Fork("missing_bio_lot").Pick(catalog.ControlledLegalBioPool);
+                    waferManifestItem = bioLot;
+                    waferSecondaryNote = "STAGE-2 REGISTERED BIO";
+                    cargo = bioLot.ToUpperInvariant();
+                    spokenCargoItem = bioLot;
+                    actualCargoBioSignature = true;
+                    expectsBioWafer = true;
+                    bioClearanceInitiallyOmitted = true;
+                    bioClearanceOmittedIsDishonest = true;
+                    bioWaferData = null;
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.MissingBioClearanceWafer,
+                        Code = "PROTO-21M",
+                        CitationReason = $"QUARANTINED BIO CARGO '{bioLot.ToUpperInvariant()}' WITHOUT BIO-CLEARANCE WAFER"
+                    });
+                    break;
+                }
+
+                case ShipInfractionType.ForgedBioClearanceWafer:
+                {
+                    CargoCatalog catalog = CargoCatalog.Load();
+                    string bioLot = rng.Fork("forged_bio_lot").Pick(catalog.ControlledLegalBioPool);
+                    waferManifestItem = bioLot;
+                    waferSecondaryNote = "STAGE-2 REGISTERED BIO";
+                    cargo = bioLot.ToUpperInvariant();
+                    spokenCargoItem = bioLot;
+                    actualCargoBioSignature = true;
+                    expectsBioWafer = true;
+                    bioClearanceInitiallyOmitted = false;
+
+                    (int bioExpY, int bioExpM) = OffsetStationCycle(curYear, curMonth, rng.Fork("fbio_exp").NextInt(1, 14));
+                    string permitReg = regCode;
+                    string permitSpecimen = bioLot;
+                    string permitSeal = BioClearanceWaferData.ValidMedicalSealCode;
+                    bool isForgedSeal = false;
+                    bool isExpired = false;
+                    string forgeryReason;
+
+                    int faultMode = rng.Fork("bio_forgery_kind").NextInt(0, 5);
+                    switch (faultMode)
+                    {
+                        case 0: // Hard Contraband Rule (Ashen Spores / Silt Worms ALWAYS forged)
+                            BannedCargoEntry[] bioBans = catalog.BannedCargoList.Where(b => b.BannedBio).ToArray();
+                            string bannedBioName = bioBans.Length > 0
+                                ? rng.Fork("bio_hard_ban").Pick(bioBans).Name
+                                : "Ashen Spores";
+                            permitSpecimen = bannedBioName;
+                            isForgedSeal = true;
+                            forgeryReason = $"BIO-CLEARANCE PERMIT LISTED BANNED HAZARD '{bannedBioName.ToUpperInvariant()}'";
+                            break;
+                        case 1: // Mismatched RegCode
+                            permitReg = MutateTransponderId(declaredPrefix, regCode, rng.Fork("bio_reg_mut"));
+                            forgeryReason = $"BIO-CLEARANCE REG '{permitReg}' DID NOT MATCH VESSEL '{regCode}'";
+                            break;
+                        case 2: // Expired Bio Cycle
+                            (bioExpY, bioExpM) = OffsetStationCycle(curYear, curMonth, -rng.Fork("bio_past").NextInt(1, 10));
+                            isExpired = true;
+                            forgeryReason = $"EXPIRED BIO-CLEARANCE (CYC {Constants.FormatStationCycle(bioExpY, bioExpM)})";
+                            break;
+                        case 3: // Forged Medical Authority Seal
+                            permitSeal = rng.Fork("bad_med_seal").Pick(["KDF-MED-0", "UNREG-BIO", "MED-VOID"]);
+                            isForgedSeal = true;
+                            forgeryReason = $"FORGED MEDICAL AUTHORITY SEAL '{permitSeal}' ON BIO-CLEARANCE";
+                            break;
+                        default: // Specimen mismatch vs Cargo Manifest / Slate
+                            List<string> otherBio = catalog.ControlledLegalBioPool
+                                .Where(b => !b.Equals(bioLot, StringComparison.OrdinalIgnoreCase))
+                                .ToList();
+                            permitSpecimen = otherBio.Count > 0 ? rng.Fork("bio_spec_mis").Pick(otherBio) : "Vat Algae";
+                            forgeryReason = $"BIO-CLEARANCE SPECIMEN '{permitSpecimen.ToUpperInvariant()}' MISMATCHED MANIFEST '{bioLot.ToUpperInvariant()}'";
+                            break;
+                    }
+
+                    bioWaferData = new BioClearanceWaferData
+                    {
+                        VesselRegistration = permitReg,
+                        DeclaredBioSpecimen = permitSpecimen,
+                        ExpiryCycleYear = bioExpY,
+                        ExpiryCycleMonth = bioExpM,
+                        ExpiryDisplay = $"CYC {Constants.FormatStationCycle(bioExpY, bioExpM)}",
+                        MedicalSealCode = permitSeal,
+                        IsForgedSeal = isForgedSeal,
+                        IsExpired = isExpired
+                    };
+
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.ForgedBioClearanceWafer,
+                        Code = "PROTO-21F",
+                        CitationReason = forgeryReason
+                    });
+                    break;
+                }
+
+                case ShipInfractionType.MissingTransitPass:
+                {
+                    expectsTransitPass = true;
+                    transitPassInitiallyOmitted = true;
+                    transitPassOmittedIsDishonest = true;
+                    transitPassData = null;
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.MissingTransitPass,
+                        Code = "PROTO-24M",
+                        CitationReason = $"VESSEL '{regCode}' ARRIVED WITHOUT MANDATORY BRENGOP TRANSIT PASS"
+                    });
+                    break;
+                }
+
+                case ShipInfractionType.ForgedTransitPass:
+                {
+                    expectsTransitPass = true;
+                    transitPassInitiallyOmitted = false;
+                    (int trnExpY, int trnExpM) = OffsetStationCycle(curYear, curMonth, rng.Fork("ftrn_exp").NextInt(1, 14));
+                    string passReg = regCode;
+                    string corridor = TransitPassWaferData.ValidCorridorEndorsement;
+                    string seal = TransitPassWaferData.ValidConsortiumSealCode;
+                    bool invalidCorridor = false;
+                    bool forgedSeal = false;
+                    bool expiredPass = false;
+                    string transitReason;
+
+                    int tFault = rng.Fork("transit_fault_kind").NextInt(0, 4);
+                    switch (tFault)
+                    {
+                        case 0:
+                            passReg = MutateTransponderId(declaredPrefix, regCode, rng.Fork("trn_reg_mut"));
+                            transitReason = $"TRANSIT PASS REG '{passReg}' DID NOT MATCH '{regCode}'";
+                            break;
+                        case 1:
+                            (trnExpY, trnExpM) = OffsetStationCycle(curYear, curMonth, -rng.Fork("trn_past").NextInt(1, 10));
+                            expiredPass = true;
+                            transitReason = $"EXPIRED BRENGOP TRANSIT PASS (CYC {Constants.FormatStationCycle(trnExpY, trnExpM)})";
+                            break;
+                        case 2:
+                            corridor = rng.Fork("bad_corridor").Pick(["VOID-00", "UNAUTH-LN", "OUTER-99"]);
+                            invalidCorridor = true;
+                            transitReason = $"UNAUTHORIZED CORRIDOR ENDORSEMENT '{corridor}' ON TRANSIT PASS";
+                            break;
+                        default:
+                            seal = rng.Fork("bad_trn_seal").Pick(["BMC-OLD-1", "FORGED-99", "NULL-SIG"]);
+                            forgedSeal = true;
+                            transitReason = $"FORGED CONSORTIUM SEAL '{seal}' ON BRENGOP TRANSIT PASS";
+                            break;
+                    }
+
+                    transitPassData = new TransitPassWaferData
+                    {
+                        VesselRegistration = passReg,
+                        CorridorEndorsement = corridor,
+                        OriginSystem = originSystem,
+                        ExpiryCycleYear = trnExpY,
+                        ExpiryCycleMonth = trnExpM,
+                        ExpiryDisplay = $"CYC {Constants.FormatStationCycle(trnExpY, trnExpM)}",
+                        ConsortiumSealCode = seal,
+                        IsInvalidCorridor = invalidCorridor,
+                        IsForgedSeal = forgedSeal,
+                        IsExpired = expiredPass
+                    };
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.ForgedTransitPass,
+                        Code = "PROTO-24F",
+                        CitationReason = transitReason
+                    });
+                    break;
+                }
             }
+        }
+
+        // Day 26-28 Climax Multi-Fault Stacking (non-conflicting 2nd infraction)
+        if (!isValidShip && state.Day >= cfg.DayUnlockClimax && forceValidity != DebugSpawnValidityMode.ForceValid)
+        {
+            float stackChance = Math.Clamp(cfg.ClimaxMultiFaultStackChance * cfg.ClimaxPressureMultiplier, 0f, 0.90f);
+            if (rng.Fork("climax_stack").NextFloat() < stackChance)
+            {
+                if (!infractions.Any(i => i.Type is ShipInfractionType.UndeclaredBioContamination
+                                               or ShipInfractionType.MissingBioClearanceWafer
+                                               or ShipInfractionType.ForgedBioClearanceWafer
+                                               or ShipInfractionType.BannedCargoItem) &&
+                    !expectsBioWafer)
+                {
+                    actualCargoBioSignature = true;
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.UndeclaredBioContamination,
+                        Code = "PROTO-21B",
+                        CitationReason = "CLIMAX STACK: UNDECLARED ACTIVE BIO-CONTAMINATION IN HOLD"
+                    });
+                }
+                else if (expectsTransitPass && transitPassData != null && !transitPassInitiallyOmitted &&
+                         !infractions.Any(i => i.Type is ShipInfractionType.MissingTransitPass or ShipInfractionType.ForgedTransitPass))
+                {
+                    transitPassData.ConsortiumSealCode = "BMC-OLD-1";
+                    transitPassData.IsForgedSeal = true;
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.ForgedTransitPass,
+                        Code = "PROTO-24F",
+                        CitationReason = "CLIMAX STACK: FORGED CONSORTIUM SEAL 'BMC-OLD-1' ON TRANSIT PASS"
+                    });
+                }
+                else if (cfg.EnableStokerDial && !infractions.Any(i => i.Type == ShipInfractionType.StokerMassMismatch))
+                {
+                    actualMass = tonnage + RollOverweightDelta(declaredClass, rng.Fork("climax_stack_mass"));
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.StokerMassMismatch,
+                        Code = "PROTO-15M",
+                        CitationReason = $"CLIMAX STACK: UNDECLARED PHYSICAL MASS ({actualMass:N0} T vs {tonnage:N0} T)"
+                    });
+                }
+            }
+        }
+
+        // Day 22+ Hostility Refusal roll on invalid / desperate / smuggler / extreme-hostile vessels
+        bool willTriggerHostileRefusal = false;
+        if (!isValidShip && state.Day >= cfg.DayUnlockHostilityDestroy)
+        {
+            float hostileRollChance = factionRep <= Constants.RepExtremeHostileThreshold
+                ? 1.0f
+                : Math.Clamp(cfg.HostilityRefusalChance * (state.Day >= cfg.DayUnlockClimax ? cfg.ClimaxPressureMultiplier : 1.0f), 0f, 0.95f);
+            willTriggerHostileRefusal = rng.Fork("hostility_refusal").NextFloat() < hostileRollChance;
         }
 
         if (isValidShip && expectsCargoWafer && forceValidity == DebugSpawnValidityMode.Auto &&
@@ -738,6 +1047,18 @@ public sealed class ShipGenerator
                 actualMass = tonnage + cargoAccountedExtraMass;
                 waferSecondaryNote = $"+{cargoAccountedExtraMass} T FREIGHT LOT";
             }
+        }
+        else if (isValidShip && expectsBioWafer && forceValidity == DebugSpawnValidityMode.Auto &&
+                 rng.Fork("honest_omitted_bio").NextFloat() < 0.10f)
+        {
+            bioClearanceInitiallyOmitted = true;
+            bioClearanceOmittedIsDishonest = false;
+        }
+        else if (isValidShip && expectsTransitPass && !expectsBioWafer && forceValidity == DebugSpawnValidityMode.Auto &&
+                 rng.Fork("honest_omitted_transit").NextFloat() < 0.08f)
+        {
+            transitPassInitiallyOmitted = true;
+            transitPassOmittedIsDishonest = false;
         }
 
         // Downstream hull visual states
@@ -882,6 +1203,19 @@ public sealed class ShipGenerator
             WaferCargoManifestItem = waferManifestItem,
             WaferCargoSecondaryNote = waferSecondaryNote,
             CargoManifestAccountedExtraMass = cargoAccountedExtraMass,
+            ActualCargoBioSignature = actualCargoBioSignature,
+            ExpectsBioClearanceWafer = expectsBioWafer,
+            BioClearanceInitiallyOmitted = bioClearanceInitiallyOmitted,
+            BioClearanceOmittedIsDishonest = bioClearanceOmittedIsDishonest,
+            BioClearanceTransmitted = expectsBioWafer && !bioClearanceInitiallyOmitted,
+            BioClearanceWafer = bioWaferData,
+            WillTriggerHostileRefusal = willTriggerHostileRefusal,
+            HostileRefusalTriggered = false,
+            ExpectsTransitPassWafer = expectsTransitPass,
+            TransitPassInitiallyOmitted = transitPassInitiallyOmitted,
+            TransitPassOmittedIsDishonest = transitPassOmittedIsDishonest,
+            TransitPassTransmitted = expectsTransitPass && !transitPassInitiallyOmitted,
+            TransitPassWafer = transitPassData,
             ActiveInfractions = infractions
         };
 
@@ -1296,6 +1630,34 @@ public sealed class ShipGenerator
 
         spec.HonestOmittedManifestReplyLine =
             "Oversight on bridge -- transmitting Cargo Manifest packet now.";
+
+        spec.HonestOmittedBioWaferReplyLine = // TODO: USER DIALOGUE PASS
+            "Sending Bio-Clearance wafer now.";
+
+        spec.HonestOmittedTransitPassReplyLine = // TODO: USER DIALOGUE PASS
+            "Sending Transit Pass now.";
+
+        spec.ConfrontationExcuseBioContam = // TODO: USER DIALOGUE PASS
+            "Wait -- just greenhouse spores on deck plates, nothing contagious!";
+
+        spec.ConfrontationExcuseBioForgery = // TODO: USER DIALOGUE PASS
+            "Med-desk stamped that wafer half-asleep -- cut us slack!";
+
+        spec.ConfrontationExcuseMissingBio = // TODO: USER DIALOGUE PASS
+            "Quarantine office ran out of blanks before launch!";
+
+        spec.ConfrontationExcuseTransitFault = // TODO: USER DIALOGUE PASS
+            "Brengop gate clerk logged the wrong corridor seal on departure!";
+
+        spec.ConfrontationExcuseMissingTransit = // TODO: USER DIALOGUE PASS
+            "Bureaucratic toll stamps take three days -- wave us through!";
+
+        spec.HostileThreatLine = prefix switch // TODO: USER DIALOGUE PASS
+        {
+            "KRW-" => "Clamps won't hold us! Charging weapons -- clear or burn!",
+            "BMC-" => "Wait -- no clamps! Firing engines, stand clear!",
+            _ => "You triggered an armed lock! Diverting full power to weapons!"
+        };
 
         spec.ConfrontationInnocentProtest =
             $"Check your Reference Manual again, Officer! Vessel {reg} is 100% regulation and compliant -- detaining us will cost you!";
@@ -1835,6 +2197,163 @@ public sealed class ShipGenerator
     }
 
     /// <summary>
+    /// Generates a deterministic Stage D (Days 21-28) playtest vessel on demand for F1 Dev Debug controls
+    /// (Bio Contamination, Bio Forgery, Hostile Refusal, Transit Pass Fault).
+    /// </summary>
+    public ShipSpec GenerateDebugStageDShip(
+        GameState state,
+        DebugStageDSpawnKind kind,
+        int queueIndex = 0,
+        uint nonce = 1,
+        Core.ConfigFlags? config = null)
+    {
+        Core.ConfigFlags cfg = config ?? _config;
+        int minDay = kind switch
+        {
+            DebugStageDSpawnKind.TransitPassFault => cfg.DayUnlockTransitPass,
+            DebugStageDSpawnKind.HostileRefusal => cfg.DayUnlockHostilityDestroy,
+            _ => cfg.DayUnlockBioQuarantine
+        };
+        int origDay = state.Day;
+        int effectiveDay = Math.Max(origDay, minDay);
+        if (origDay != effectiveDay)
+            state.Day = effectiveDay;
+
+        try
+        {
+            ShipSpec ship = GenerateShipForSlot(
+                state, queueIndex, reseedNonce: 1200u + nonce, DebugSpawnValidityMode.ForceInvalid, null, cfg);
+
+            ship.GroundTruth.ActualShieldsUp = false;
+            ship.GroundTruth.ActualWeaponsHot = false;
+            ship.GroundTruth.HasSpoofedWeapons = false;
+            ship.GroundTruth.UsesStaticViewscreen = false;
+            ship.GroundTruth.ActualCommsPowered = true;
+            ship.Slate.DeclaredShieldsStatus = "DOWN";
+            ship.Slate.DeclaredWeaponsStatus = "OFFLINE";
+            ship.GroundTruth.ActiveInfractions.Clear();
+
+            (int curY, int curM) = Constants.GetStationCycle(effectiveDay);
+            (int futureY, int futureM) = OffsetStationCycle(curY, curM, 12);
+
+            switch (kind)
+            {
+                case DebugStageDSpawnKind.BioContamination:
+                {
+                    ship.GroundTruth.ActualCargoBioSignature = true;
+                    ship.GroundTruth.ExpectsBioClearanceWafer = false;
+                    ship.GroundTruth.BioClearanceTransmitted = false;
+                    ship.GroundTruth.BioClearanceWafer = null;
+                    ship.GroundTruth.WaferCargoManifestItem = "Hull Plating";
+                    ship.GroundTruth.WaferCargoSecondaryNote = "INERT INDUSTRIAL LOT";
+                    ship.Slate.CargoManifest = "HULL PLATING";
+                    ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.UndeclaredBioContamination,
+                        Code = "PROTO-21B",
+                        CitationReason = "UNDECLARED ACTIVE BIO-CONTAMINATION DETECTED ON SPS PROBE"
+                    });
+                    break;
+                }
+
+                case DebugStageDSpawnKind.BioForgery:
+                {
+                    ship.GroundTruth.ActualCargoBioSignature = true;
+                    ship.GroundTruth.ExpectsBioClearanceWafer = true;
+                    ship.GroundTruth.BioClearanceInitiallyOmitted = false;
+                    ship.GroundTruth.BioClearanceTransmitted = true;
+                    ship.GroundTruth.WaferCargoManifestItem = "Hydro-Grain";
+                    ship.GroundTruth.WaferCargoSecondaryNote = "STAGE-2 REGISTERED BIO";
+                    ship.Slate.CargoManifest = "HYDRO-GRAIN";
+                    ship.GroundTruth.BioClearanceWafer = new BioClearanceWaferData
+                    {
+                        VesselRegistration = ship.Slate.RegistrationCode,
+                        DeclaredBioSpecimen = "Ashen Spores",
+                        ExpiryCycleYear = futureY,
+                        ExpiryCycleMonth = futureM,
+                        ExpiryDisplay = $"CYC {Constants.FormatStationCycle(futureY, futureM)}",
+                        MedicalSealCode = BioClearanceWaferData.ValidMedicalSealCode,
+                        IsForgedSeal = true
+                    };
+                    ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.ForgedBioClearanceWafer,
+                        Code = "PROTO-21F",
+                        CitationReason = "BIO-CLEARANCE PERMIT LISTED BANNED HAZARD 'ASHEN SPORES'"
+                    });
+                    break;
+                }
+
+                case DebugStageDSpawnKind.HostileRefusal:
+                {
+                    ship.GroundTruth.WillTriggerHostileRefusal = true;
+                    ship.GroundTruth.RawTransponderId = MutateTransponderId(
+                        ship.Slate.DeclaredPrefix, ship.Slate.RegistrationCode, new DeterministicRng($"dbg-hostile-{nonce}"));
+                    ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.TransponderIdMismatch,
+                        Code = "PROTO-01T",
+                        CitationReason = $"RAW TRANSPONDER ID '{ship.GroundTruth.RawTransponderId}' DID NOT MATCH SLATE REG CODE '{ship.Slate.RegistrationCode}'"
+                    });
+                    break;
+                }
+
+                case DebugStageDSpawnKind.TransitPassFault:
+                {
+                    ship.GroundTruth.ExpectsTransitPassWafer = true;
+                    ship.GroundTruth.TransitPassInitiallyOmitted = false;
+                    ship.GroundTruth.TransitPassTransmitted = true;
+                    ship.GroundTruth.TransitPassWafer = new TransitPassWaferData
+                    {
+                        VesselRegistration = ship.Slate.RegistrationCode,
+                        CorridorEndorsement = "VOID-00",
+                        OriginSystem = ship.Slate.OriginSystem,
+                        ExpiryCycleYear = futureY,
+                        ExpiryCycleMonth = futureM,
+                        ExpiryDisplay = $"CYC {Constants.FormatStationCycle(futureY, futureM)}",
+                        ConsortiumSealCode = "BMC-OLD-1",
+                        IsInvalidCorridor = true,
+                        IsForgedSeal = true
+                    };
+                    ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.ForgedTransitPass,
+                        Code = "PROTO-24F",
+                        CitationReason = "FORGED CONSORTIUM SEAL 'BMC-OLD-1' & UNAUTHORIZED CORRIDOR 'VOID-00' ON TRANSIT PASS"
+                    });
+                    break;
+                }
+            }
+
+            if (effectiveDay >= cfg.DayUnlockTransitPass && ship.GroundTruth.TransitPassWafer == null &&
+                !ship.GroundTruth.ActiveInfractions.Any(i => i.Type is ShipInfractionType.MissingTransitPass or ShipInfractionType.ForgedTransitPass))
+            {
+                ship.GroundTruth.ExpectsTransitPassWafer = true;
+                ship.GroundTruth.TransitPassInitiallyOmitted = false;
+                ship.GroundTruth.TransitPassTransmitted = true;
+                ship.GroundTruth.TransitPassWafer = new TransitPassWaferData
+                {
+                    VesselRegistration = ship.Slate.RegistrationCode,
+                    CorridorEndorsement = TransitPassWaferData.ValidCorridorEndorsement,
+                    OriginSystem = ship.Slate.OriginSystem,
+                    ExpiryCycleYear = futureY,
+                    ExpiryCycleMonth = futureM,
+                    ExpiryDisplay = $"CYC {Constants.FormatStationCycle(futureY, futureM)}",
+                    ConsortiumSealCode = TransitPassWaferData.ValidConsortiumSealCode
+                };
+            }
+
+            PopulateDialogueLines(ship, state.GetRep(ship.Slate.DeclaredPrefix), state);
+            return ship;
+        }
+        finally
+        {
+            if (state.Day != origDay)
+                state.Day = origDay;
+        }
+    }
+
+    /// <summary>
     /// Generates a deterministic covert delivery target ship inside the pre-generated 16-ship queue
     /// when the player has decrypted a covert mission briefing scheduled for today.
     /// </summary>
@@ -1932,6 +2451,22 @@ public sealed class ShipGenerator
             CargoManifestTransmitted = expectsCargoWafer,
             WaferCargoManifestItem = waferManifestItem,
             WaferCargoSecondaryNote = waferSecondaryNote,
+            ExpectsTransitPassWafer = state.Day >= _config.DayUnlockTransitPass,
+            TransitPassInitiallyOmitted = false,
+            TransitPassOmittedIsDishonest = false,
+            TransitPassTransmitted = state.Day >= _config.DayUnlockTransitPass,
+            TransitPassWafer = state.Day >= _config.DayUnlockTransitPass
+                ? new TransitPassWaferData
+                {
+                    VesselRegistration = regCode,
+                    CorridorEndorsement = TransitPassWaferData.ValidCorridorEndorsement,
+                    OriginSystem = originSystem,
+                    ExpiryCycleYear = expYear,
+                    ExpiryCycleMonth = expMonth,
+                    ExpiryDisplay = $"CYC {Constants.FormatStationCycle(expYear, expMonth)}",
+                    ConsortiumSealCode = TransitPassWaferData.ValidConsortiumSealCode
+                }
+                : null,
             IsCovertMissionTarget = true,
             CovertMissionId = state.ActiveCovertMissionId,
             ActiveInfractions = []
