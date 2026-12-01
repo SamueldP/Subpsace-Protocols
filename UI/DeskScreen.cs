@@ -97,7 +97,16 @@ public sealed partial class DeskScreen : IScreen
     {
         None = 0,
         HotWeaponMount = 1,
-        VioletCargoPower = 2
+        VioletCargoPower = 2,
+        SpoofedComms = 3
+    }
+
+    private enum EncounterBribeState
+    {
+        None = 0,
+        OfferedPending = 1,
+        Accepted = 2,
+        Rejected = 3
     }
 
     private sealed class SpsAnomalyEntry
@@ -144,7 +153,10 @@ public sealed partial class DeskScreen : IScreen
         ReferenceManualCargoBannedEntry = 21,
         WaferWriterModule = 22,
         DataSlateMass = 23,
-        StokerMeasuredMassLed = 24
+        StokerMeasuredMassLed = 24,
+        ViewscreenPortrait = 25,
+        DataSlateHoloPortrait = 26,
+        SpsMiniScreenCommsSpoof = 27
     }
 
     internal sealed class CertWaferCard
@@ -624,6 +636,8 @@ public sealed partial class DeskScreen : IScreen
     private float _stokerPreviewShock;
     private bool _stokerMassAnchoredForShip;
     private int _stokerMeasuredMass;
+    private EncounterBribeState _bribeState = EncounterBribeState.None;
+    private float _bribeArmDelayTimer;
 
     // 3-State Next-Day Power Brownout Lighting Machine (ON / DIM / OFF, max 6 triggers per 270s shift)
     private const int MaxBrownoutTriggersPerShift = 6;
@@ -661,6 +675,20 @@ public sealed partial class DeskScreen : IScreen
     public bool IsWaferWriterOperational => _gameState.Day >= _config.DayUnlockWaferCargo;
     public bool IsCargoPowerUnlocked => _gameState.Day >= _config.DayUnlockWaferCargo;
     public bool IsStokerOperational => _gameState.Day >= _config.DayUnlockStoker && _config.EnableStokerDial;
+    public bool IsFaceBribesUnlocked => _gameState.Day >= _config.DayUnlockFaceBribes;
+    private bool HasActiveEncryptedBribePromptBar =>
+        _activeShip != null &&
+        IsFaceBribesUnlocked &&
+        IsShipInspectableForReview &&
+        _bribeState is EncounterBribeState.OfferedPending or EncounterBribeState.Accepted;
+
+    internal Rectangle GetLivePortraitDestRect() => _layout.Portrait.ToRaylib();
+
+    internal Rectangle GetDataSlateHoloPortraitRect()
+    {
+        DraggableDeskItem slate = _deskItems[DeskItemId.DataSlate];
+        return new Rectangle(slate.X + 6, slate.Y + GetDataSlateVisualOffsetY() + 22, Constants.PortraitWidth, Constants.PortraitHeight);
+    }
     public int WaferHopperCount => _waferHopperCount;
     public int ActiveDeskWaferCount => _deskWafers.Count;
     public bool HasHeldPendingWafer => _heldPendingWafer != null;
@@ -1449,6 +1477,38 @@ public sealed partial class DeskScreen : IScreen
             _devDebug.PendingForceEmptyWaferHopper = false;
             ForceEmptyWaferHopperForDebug();
         }
+        if (_devDebug.PendingInjectMissionShipNext)
+        {
+            _devDebug.PendingInjectMissionShipNext = false;
+            ShipSpec targetShip = _shipGenerator.GenerateCovertMissionTargetShip(
+                _gameState,
+                _shiftController.NextQueueIndex,
+                reseedNonce: (uint)Math.Max(1, _animTick + 1));
+            _shiftController.InjectPriorityShipNext(targetShip);
+            AddSystemLogLine($"[DEV] QUEUED COVERT TARGET {targetShip.Slate.RegistrationCode} NEXT IN SHIFT QUEUE.", CommsTextTone.ClearanceTeal);
+        }
+        while (_devDebug.PendingStageCSpawns.Count > 0)
+        {
+            DebugStageCSpawnKind spawnKind = _devDebug.PendingStageCSpawns.Dequeue();
+            ShipSpec dbgShip = _shipGenerator.GenerateDebugStageCShip(
+                _gameState,
+                spawnKind,
+                _shiftController.NextQueueIndex,
+                nonce: (uint)Math.Max(1, _animTick + 1),
+                config: _config);
+            _shiftController.InjectPriorityShipNext(dbgShip);
+            if (_preShiftStage == PreShiftStage.None &&
+                _phase == EncounterPhase.BayEmpty &&
+                _shiftController.CanTriggerNextHail)
+            {
+                _shiftController.NotifyFirstHailTriggered();
+                StartNextShipEncounter(DebugSpawnValidityMode.Auto, reseedNonce: 0);
+            }
+            else
+            {
+                AddSystemLogLine($"[DEV] QUEUED STAGE C ({spawnKind}) NEXT IN SHIFT QUEUE.", CommsTextTone.ClearanceTeal);
+            }
+        }
 
         _shiftController.Tick(deltaTime);
 
@@ -1554,6 +1614,10 @@ public sealed partial class DeskScreen : IScreen
                 _activeCitationStrip = null;
             }
         }
+        if (_bribeArmDelayTimer > 0f)
+        {
+            _bribeArmDelayTimer = Math.Max(0f, _bribeArmDelayTimer - deltaTime);
+        }
 
         UpdateEncounterPhase(deltaTime, animDt);
         UpdateCovertSlateBusUpload(deltaTime, animDt);
@@ -1565,6 +1629,12 @@ public sealed partial class DeskScreen : IScreen
 
         // Transcript scrollbar buttons always responsive
         if (mouse.LeftPressed && TryHandleTranscriptScrollButtonClicks(mouse))
+        {
+            return;
+        }
+
+        // Non-blocking Encrypted Subspace Bribe prompt bar ([ACCEPT] / [REJECT] / [CANCEL])
+        if (mouse.LeftPressed && TryHandleEncryptedBribeBarClick(mouse))
         {
             return;
         }
@@ -1732,6 +1802,12 @@ public sealed partial class DeskScreen : IScreen
                     RebuildLivePortraitTexture();
                     AudioHooks.Play("hail_incoming_chime");
                     EnqueueCaptainLine($"HAIL [{_activeShip.Slate.RegistrationCode}]: {_activeShip.GreetingHailLine}", CommsTextTone.AmberPrimary);
+                    if (IsFaceBribesUnlocked &&
+                        _activeShip.GroundTruth.UsesStaticViewscreen &&
+                        !string.IsNullOrWhiteSpace(_activeShip.BrokenCameraHailNoteLine))
+                    {
+                        EnqueueCaptainLine($"CAPT: \"{_activeShip.BrokenCameraHailNoteLine}\"", CommsTextTone.AmberDimmed, preDelaySeconds: 0.12f, suppressAutoReceivingLag: true);
+                    }
                 }
                 break;
             }
@@ -2331,6 +2407,26 @@ public sealed partial class DeskScreen : IScreen
                 suppressAutoReceivingLag: isRoutineMicroBeat,
                 isCaptainStatementEvidence: true);
         }
+
+        // Day 18+ Encrypted Subspace Bribe (~15% invalid non-GU vessels, max 1 offer per shift)
+        if (IsFaceBribesUnlocked && _activeShip.Slate.BribeOfferScrip > 0)
+        {
+            if (!_gameState.BribeOfferedThisShift)
+            {
+                _gameState.BribeOfferedThisShift = true;
+                _bribeState = EncounterBribeState.OfferedPending;
+                _bribeArmDelayTimer = 0.35f;
+                AddSystemLogLine(
+                    $"[ENC-CH] CAPT: \"{_activeShip.EncryptedBribeOfferLine}\" (+{_activeShip.Slate.BribeOfferScrip} SC ON ACCESS)",
+                    CommsTextTone.AmberPrimary,
+                    preDelaySeconds: 0.25f);
+            }
+            else
+            {
+                _activeShip.Slate.BribeOfferScrip = 0;
+                _bribeState = EncounterBribeState.None;
+            }
+        }
     }
 
     private void TriggerGhostRoutePushback()
@@ -2435,6 +2531,7 @@ public sealed partial class DeskScreen : IScreen
 
             string mId = string.IsNullOrWhiteSpace(slate.MissionId) ? "covert_delivery" : slate.MissionId;
             _gameState.QuestFlags[$"{mId}_completed"] = true;
+            _gameState.MarkCovertTodoCompleted(mId);
             if (!_gameState.DeliveredCovertMissionIds.Contains(mId))
                 _gameState.DeliveredCovertMissionIds.Add(mId);
             if (_gameState.ActiveCovertMissionId.Equals(mId, StringComparison.OrdinalIgnoreCase))
@@ -2493,10 +2590,16 @@ public sealed partial class DeskScreen : IScreen
             EnqueueCaptainLine(hostileLine, CommsTextTone.AlertCrimson, suppressAutoReceivingLag: true);
 
             _gameState.AddSecurityLog("[AUDIT_FLAG]", $"HOSTILE COVERT TX -> PACT HULL {dockedReg}", isSuspicious: true);
+            if (!string.IsNullOrWhiteSpace(slate.MissionId))
+            {
+                _gameState.MarkCovertTodoFailed(slate.MissionId);
+            }
 
             if (AreSecurityStrikesUnlocked)
             {
                 _validationEngine.AddSecurityStrike(_gameState, 1, _config);
+                int maxStrikes = Math.Max(1, _config.MaxStrikesBeforeAudit);
+                int clampedStrikes = Math.Clamp(_gameState.SecurityStrikes, 0, maxStrikes);
                 _activeCitationStrip = new DecisionEvaluationResult
                 {
                     RegistrationCode = dockedReg,
@@ -2505,7 +2608,7 @@ public sealed partial class DeskScreen : IScreen
                     IsSecurityStrike = true,
                     HeaderText = "KORDANI SECURITY COMMAND // SECURITY STRIKE ISSUED",
                     ViolationReason = $"UNAUTHORIZED COVERT SLATE BUS UPLOAD TO PACT HULL ({dockedReg})",
-                    PenaltyText = $"KORDANI SECURITY STRIKE +1 ({_gameState.SecurityStrikes}/{_config.MaxStrikesBeforeAudit})"
+                    PenaltyText = $"KORDANI SECURITY STRIKE +1 ({clampedStrikes}/{maxStrikes})"
                 };
             }
             else
@@ -2703,6 +2806,8 @@ public sealed partial class DeskScreen : IScreen
         _stokerPreviewShock = 0f;
         _stokerMassAnchoredForShip = false;
         _stokerMeasuredMass = 0;
+        _bribeState = EncounterBribeState.None;
+        _bribeArmDelayTimer = 0f;
 
         _activeShip = _shiftController.TakeNextShip(_gameState, _shipGenerator, forceValidity, reseedNonce, _config);
 
@@ -2767,7 +2872,10 @@ public sealed partial class DeskScreen : IScreen
             _activeShip,
             _pendingDecision,
             _worldSim,
-            _config);
+            _config,
+            acceptedBribe: _bribeState == EncounterBribeState.Accepted);
+        _bribeState = EncounterBribeState.None;
+        _bribeArmDelayTimer = 0f;
 
         if (result.IsCitation)
         {
@@ -2963,6 +3071,32 @@ public sealed partial class DeskScreen : IScreen
             int cy = _activeShipHardpoints.CargoBay.Y * 2;
             viewport560Rect = new HardpointRect(cx - 4, cy - 4, 10, 10);
             screenCenter = new Vector2(ShipAnchorX + slidePx + cx + 1.0f, ShipAnchorY + cy + 1.0f);
+            return true;
+        }
+
+        viewport560Rect = default;
+        screenCenter = Vector2.Zero;
+        return false;
+    }
+
+    internal bool TryGetActiveBridgeCommsSpsTarget(out HardpointRect viewport560Rect, out Vector2 screenCenter)
+    {
+        int slidePx = GetShipSlidePixels();
+        if (IsUsingShipArtV2 && _activeShipHardpointsV2.HasValue)
+        {
+            viewport560Rect = _activeShipHardpointsV2.Value.BridgeCommsViewport560;
+            screenCenter = new Vector2(
+                ShipV2AnchorX + slidePx + viewport560Rect.X + viewport560Rect.W * 0.5f,
+                ShipV2AnchorY + viewport560Rect.Y + viewport560Rect.H * 0.5f);
+            return true;
+        }
+
+        if (_activeShipHardpoints != null)
+        {
+            int bx = _activeShipHardpoints.BridgeComms.X * 2;
+            int by = _activeShipHardpoints.BridgeComms.Y * 2;
+            viewport560Rect = new HardpointRect(bx - 4, by - 4, 10, 10);
+            screenCenter = new Vector2(ShipAnchorX + slidePx + bx + 1.0f, ShipAnchorY + by + 1.0f);
             return true;
         }
 

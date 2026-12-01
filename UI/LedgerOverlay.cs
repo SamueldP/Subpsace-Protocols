@@ -126,8 +126,9 @@ public sealed class LedgerOverlay
 
         int rowX = bodyX + 16;
         int valRightX = bodyX + bodyW - 16;
-        int curY = bodyY + 14;
-        const int rowStep = 26;
+        int curY = bodyY + 12;
+        bool compact = _summary.InternalAffairsStingCaught || _summary.BribesAcceptedScrip > 0 || _summary.CleanAuditFineApplied > 0;
+        int rowStep = compact ? 22 : 26;
 
         // 1. Ships Processed (Live GameState.BasePayPerShipScrip)
         DrawLedgerRow(
@@ -180,12 +181,14 @@ public sealed class LedgerOverlay
         // 4. Persistent Kordani Security Strikes (displayed Day 4+ once activated)
         if (_summary.ShiftDay >= Constants.DefaultDayUnlockWarpScanner)
         {
-            Color strikeCol = _summary.SecurityStrikesEnd >= _summary.MaxStrikesBeforeAudit
+            int maxStrikes = Math.Max(1, _summary.MaxStrikesBeforeAudit);
+            int clampedStrikes = Math.Clamp(_summary.SecurityStrikesEnd, 0, maxStrikes);
+            Color strikeCol = clampedStrikes >= maxStrikes
                 ? Palette.AlertCrimson
-                : (_summary.SecurityStrikesEnd > 0 ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
-            string strikeRight = _summary.SecurityStrikesEnd >= _summary.MaxStrikesBeforeAudit
-                ? $"{_summary.SecurityStrikesEnd}/{_summary.MaxStrikesBeforeAudit} [AUDIT ON SLEEP!]"
-                : $"{_summary.SecurityStrikesEnd}/{_summary.MaxStrikesBeforeAudit} PERSISTENT";
+                : (clampedStrikes > 0 ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
+            string strikeRight = clampedStrikes >= maxStrikes
+                ? $"{clampedStrikes}/{maxStrikes} [AUDIT ON SLEEP!]"
+                : $"{clampedStrikes}/{maxStrikes} PERSISTENT";
             DrawLedgerRow(
                 rowX, valRightX, curY,
                 "KORDANI SECURITY STRIKES (PERSISTENT)",
@@ -214,6 +217,28 @@ public sealed class LedgerOverlay
                 $"-{_summary.CleanAuditFineApplied} SC",
                 Palette.CrtAmberPrimary,
                 Palette.AlertCrimson);
+            curY += rowStep;
+        }
+
+        // 5b. Encrypted Subspace Bribes & Kordani Internal Affairs Sting Confiscation
+        if (_summary.InternalAffairsStingCaught)
+        {
+            DrawLedgerRow(
+                rowX, valRightX, curY,
+                "KDF INTERNAL AFFAIRS STING (+2 STRIKES // AUDIT_FLAG)",
+                $"-{_summary.StingConfiscatedScrip} SC",
+                Palette.AlertCrimson,
+                Palette.AlertCrimson);
+            curY += rowStep;
+        }
+        else if (_summary.BribesAcceptedScrip > 0)
+        {
+            DrawLedgerRow(
+                rowX, valRightX, curY,
+                "SUBSPACE GRATUITY RECEIVED (LOGGED [UNAUTH_IO])",
+                $"+{_summary.BribesAcceptedScrip} SC",
+                Palette.CrtAmberPrimary,
+                Palette.CrtAmberPrimary);
             curY += rowStep;
         }
 

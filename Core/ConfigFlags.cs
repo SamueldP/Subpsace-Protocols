@@ -71,6 +71,10 @@ public sealed class ConfigFlags
     [JsonPropertyName("uiFontSizeOffset")]
     public int UiFontSizeOffset { get; set; } = 0;
 
+    // Dedicated Notebook ("884-D — MY NOTES") Handwriting Font Preset
+    [JsonPropertyName("notesFontPreset")]
+    public string NotesFontPreset { get; set; } = "PatrickHand-Regular";
+
     // Deliberate Non-Blocking CRT Comms Dialogue Typewriter Speed (chars/sec at 1.0x AnimationSpeedMultiplier)
     [JsonPropertyName("dialogueTypewriterCharsPerSec")]
     public float DialogueTypewriterCharsPerSec { get; set; } = 65.0f;
@@ -479,6 +483,64 @@ public sealed class ConfigFlags
 
         string configPath = Path.Combine(AppContext.BaseDirectory, "data", "config.json");
         return TryPersistUiFontSizeOffsetToPath(configPath);
+    }
+
+    public bool TryPersistNotesFontPreset(bool suppressDiskPersistence = false)
+    {
+        if (suppressDiskPersistence)
+            return false;
+
+        string configPath = Path.Combine(AppContext.BaseDirectory, "data", "config.json");
+        return TryPersistNotesFontPresetToPath(configPath);
+    }
+
+    public bool TryPersistNotesFontPresetToPath(string configPath)
+    {
+        if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
+            return false;
+
+        string tmpPath = configPath + ".tmp";
+        try
+        {
+            string json = File.ReadAllText(configPath);
+            string presetValue = string.IsNullOrWhiteSpace(NotesFontPreset) ? "PatrickHand-Regular" : NotesFontPreset.Trim();
+            string escapedPreset = presetValue.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+            Regex rx = new("(\"notesFontPreset\"\\s*:\\s*\")([^\"]*)(\")", RegexOptions.IgnoreCase);
+            string updated;
+            if (rx.IsMatch(json))
+            {
+                updated = rx.Replace(json, m => m.Groups[1].Value + escapedPreset + m.Groups[3].Value, 1);
+            }
+            else
+            {
+                int insertIdx = json.LastIndexOf('}');
+                if (insertIdx < 0)
+                    return false;
+                string prefix = json[..insertIdx].TrimEnd();
+                bool needsComma = prefix.Length > 0 && !prefix.EndsWith(',') && !prefix.EndsWith('{');
+                updated = prefix + (needsComma ? "," : "") +
+                          Environment.NewLine + $"  \"notesFontPreset\": \"{escapedPreset}\"" +
+                          Environment.NewLine + "}" + Environment.NewLine;
+            }
+
+            File.WriteAllText(tmpPath, updated);
+            File.Move(tmpPath, configPath, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                    File.Delete(tmpPath);
+            }
+            catch
+            {
+                // Ignore cleanup errors
+            }
+            return false;
+        }
     }
 
     public bool TryPersistUiFontSizeOffsetToPath(string configPath)

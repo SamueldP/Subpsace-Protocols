@@ -22,7 +22,10 @@ public enum ShipInfractionType
     SpokenCargoDiscrepancy = 18,
     BannedCargoItem = 19,
     CargoManifestDiscrepancy = 20,
-    WithheldIllicitCargoManifest = 21
+    WithheldIllicitCargoManifest = 21,
+    PortraitFaceMismatch = 22,
+    CrudeCrayonForgedHolo = 23,
+    SpoofedBrokenCamera = 24
 }
 
 public sealed class ShipInfraction
@@ -63,8 +66,15 @@ public sealed class ShipGroundTruth
     public bool WillRefuseWeaponsCompliance { get; set; } = false;
     public bool HasSpoofedWeapons { get; set; } = false;
 
-    // Captain & route ground truth (for Day 3+ / Day 6+ progressive checks)
+    // Captain & route ground truth (for Day 3+ / Day 6+ / Day 18+ progressive checks)
     public PortraitSpecies ActualCaptainSpecies { get; set; } = PortraitSpecies.Human;
+    public string LivePortraitSeedId { get; set; } = string.Empty;
+    public bool LiveIsMolting { get; set; } = false;
+    public bool HasHiddenFaceImpostorBehindStatic { get; set; } = false;
+    public bool CameraSpoofConfronted { get; set; } = false;
+    public bool GenuineBrokenCameraConfirmedBySps { get; set; } = false;
+    public bool HasMilitaryCommsEncryption { get; set; } = false;
+    public bool HasConditionMismatchTell { get; set; } = false;
     public string ActualOriginSystem { get; set; } = "Veridia";
     public string SpokenOriginSystem { get; set; } = string.Empty;
     public string SpokenCargoItem { get; set; } = string.Empty;
@@ -155,6 +165,13 @@ public sealed class ShipSpec
     public string ConfrontationGuiltyExcuseManifestMismatch { get; set; } = string.Empty;
     public string ConfrontationGuiltyExcuseWithheldManifest { get; set; } = string.Empty;
     public string ConfrontationGuiltyExcuseMassMismatch { get; set; } = string.Empty;
+    public string ConfrontationGuiltyExcuseFaceMismatch { get; set; } = string.Empty;
+    public string ConfrontationGuiltyExcuseCrudeHolo { get; set; } = string.Empty;
+    public string ConfrontationGuiltyExcuseSpoofedCamera { get; set; } = string.Empty;
+    public string BrokenCameraHailNoteLine { get; set; } = string.Empty;
+    public string EncryptedBribeOfferLine { get; set; } = string.Empty;
+    public string EncryptedBribeAcceptedLine { get; set; } = string.Empty;
+    public string EncryptedBribeRejectedLine { get; set; } = string.Empty;
     public string HonestOmittedManifestReplyLine { get; set; } = string.Empty;
     public string ConfrontationInnocentProtest { get; set; } = string.Empty;
 
@@ -174,6 +191,7 @@ public sealed class ShipSpec
             WarpPrimed = GroundTruth.ActualWarpPrimed,
             UncannyWarpPylonPulse = GroundTruth.IsDay2GhostRouteSuspect,
             CommsBroken = !GroundTruth.ActualCommsPowered,
+            MilitaryCommsEncryption = GroundTruth.HasMilitaryCommsEncryption,
             CargoHighDraw = GroundTruth.ActualCargoPowerDraw,
             HasDownstreamHullScorch = GroundTruth.HasDownstreamHullScorch,
             AnimTick = animTick
@@ -182,11 +200,11 @@ public sealed class ShipSpec
     public PortraitRenderOptions BuildLivePortraitRenderOptions(int animTick) =>
         new()
         {
-            SeedId = Slate.PortraitSeedId,
+            SeedId = string.IsNullOrWhiteSpace(GroundTruth.LivePortraitSeedId) ? Slate.PortraitSeedId : GroundTruth.LivePortraitSeedId,
             Species = GroundTruth.ActualCaptainSpecies,
             Mode = GroundTruth.UsesStaticViewscreen ? PortraitRenderMode.Static : PortraitRenderMode.Live,
             FactionPrefix = Slate.DeclaredPrefix,
-            IsMolting = Slate.IsMolting,
+            IsMolting = GroundTruth.LiveIsMolting || (GroundTruth.ActualCaptainSpecies == Slate.HoloPortraitSpecies && Slate.IsMolting),
             DoppleInTrueForm = false,
             AnimTick = animTick
         };

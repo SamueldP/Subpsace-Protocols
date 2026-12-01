@@ -992,11 +992,11 @@ public sealed partial class DeskScreen
         Raylib.DrawRectangle(x + 6, y + 8, w - 12, 22, Palette.OutlineVoid);
         float rxProg = BlankSlateDownloadProgress;
         string hdr = isBlankRx
-            ? $"RX PACKET {(int)MathF.Round(rxProg * 100f)}%"
+            ? $"RX {(int)MathF.Round(rxProg * 100f)}%"
             : (isMission
-                ? "COVERT MISSION SLATE"
-                : (isCopied ? "CAPTURED PACKET" : "UNMARKED BLANK SLATE"));
-        UiText.Draw(TruncateByPixelWidth(hdr, 10, w - 20), x + 10, y + 14, 10, headerCol);
+                ? "COVERT SLATE"
+                : (isCopied ? "COPIED PACKET" : "BLANK SLATE"));
+        UiText.Draw(TruncateByPixelWidth(hdr, 10, w - 30, denseRow: true), x + 10, y + 14, 10, headerCol, denseRow: true);
 
         // Identical segmented progress bar directly below header during Blank Slate 1.80s download
         if (isBlankRx)
@@ -1048,34 +1048,42 @@ public sealed partial class DeskScreen
         }
         else if (isMission)
         {
-            UiText.Draw(_activeDeskContrabandItem.DisplayName, x + 14, y + 46, 10, Palette.CrtAmberPrimary);
-            UiText.Draw($"TGT: {_activeDeskContrabandItem.MissionTargetReg}", x + 14, y + 66, 10, Palette.ClearanceTeal);
-            UiText.Draw("SEALED ONE-TIME USE", x + 14, y + 86, 10, Palette.CrtAmberDimmed);
-            UiText.Draw("SLOT INTO SLATE BUS", x + 14, y + 104, 10, Palette.CrtAmberDimmed);
-            UiText.Draw("AVOID KDF- / BMC-!", x + 14, y + 128, 10, Palette.AlertCrimson);
+            int innerMaxW = w - 18;
+            string payloadTag = _activeDeskContrabandItem.DisplayName;
+            if (payloadTag.StartsWith("COVERT SLATE ", StringComparison.OrdinalIgnoreCase))
+            {
+                payloadTag = $"PAYLOAD {_activeDeskContrabandItem.DisplayName["COVERT SLATE ".Length..]}";
+            }
+            UiText.Draw(TruncateByPixelWidth(payloadTag, 10, innerMaxW, denseRow: true), x + 9, y + 46, 10, Palette.CrtAmberPrimary, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth($"TGT: {_activeDeskContrabandItem.MissionTargetReg}", 10, innerMaxW, denseRow: true), x + 9, y + 66, 10, Palette.ClearanceTeal, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("SEALED ONE-TIME", 10, innerMaxW, denseRow: true), x + 9, y + 86, 10, Palette.CrtAmberDimmed, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("PLUG IN SLATE BUS", 10, innerMaxW, denseRow: true), x + 9, y + 104, 10, Palette.CrtAmberDimmed, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("AVOID KDF- / BMC-", 10, innerMaxW, denseRow: true), x + 9, y + 128, 10, Palette.AlertCrimson, denseRow: true);
         }
         else if (isCopied)
         {
-            UiText.Draw($"REG: {_activeDeskContrabandItem.TargetShipRegistration}", x + 14, y + 48, 10, Palette.ClearanceTeal);
-            UiText.Draw($"PFX: {_activeDeskContrabandItem.TargetShipPrefix}", x + 14, y + 66, 10, Palette.CrtAmberPrimary);
-            UiText.Draw(TruncateByPixelWidth($"ORG: {_activeDeskContrabandItem.OriginStarSystem}", 10, w - 28), x + 14, y + 84, 10, Palette.CrtAmberDimmed);
-            UiText.Draw("STOW IN LAP POCKET", x + 14, y + 114, 10, Palette.ClearanceTeal);
-            UiText.Draw("SEND VIA CRYPTO.", x + 14, y + 128, 10, Palette.CrtAmberDimmed);
+            int innerMaxW = w - 22;
+            UiText.Draw(TruncateByPixelWidth($"REG: {_activeDeskContrabandItem.TargetShipRegistration}", 10, innerMaxW, denseRow: true), x + 11, y + 48, 10, Palette.ClearanceTeal, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth($"PFX: {_activeDeskContrabandItem.TargetShipPrefix}", 10, innerMaxW, denseRow: true), x + 11, y + 66, 10, Palette.CrtAmberPrimary, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth($"ORG: {_activeDeskContrabandItem.OriginStarSystem}", 10, innerMaxW, denseRow: true), x + 11, y + 84, 10, Palette.CrtAmberDimmed, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("PUT IN LAP POCKET", 10, innerMaxW, denseRow: true), x + 11, y + 114, 10, Palette.ClearanceTeal, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("SEND VIA CRYPTO.", 10, innerMaxW, denseRow: true), x + 11, y + 128, 10, Palette.CrtAmberDimmed, denseRow: true);
         }
         else
         {
-            UiText.Draw("BUFFER: [EMPTY]", x + 14, y + 48, 10, Palette.CrtAmberPrimary);
-            UiText.Draw("UNPLUG PRIMARY SLATE", x + 14, y + 74, 10, Palette.CrtAmberDimmed);
-            UiText.Draw("& SLOT THIS INTO", x + 14, y + 88, 10, Palette.CrtAmberDimmed);
-            UiText.Draw("SLATE BUS TO COPY", x + 14, y + 102, 10, Palette.CrtAmberDimmed);
-            UiText.Draw("INCOMING PROTOCOLS.", x + 14, y + 116, 10, Palette.CrtAmberDimmed);
+            int innerMaxW = w - 22;
+            UiText.Draw(TruncateByPixelWidth("BUFFER: [EMPTY]", 10, innerMaxW, denseRow: true), x + 11, y + 48, 10, Palette.CrtAmberPrimary, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("PULL MAIN SLATE", 10, innerMaxW, denseRow: true), x + 11, y + 74, 10, Palette.CrtAmberDimmed, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("& PLUG INTO BUS", 10, innerMaxW, denseRow: true), x + 11, y + 88, 10, Palette.CrtAmberDimmed, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("TO COPY INCOMING", 10, innerMaxW, denseRow: true), x + 11, y + 102, 10, Palette.CrtAmberDimmed, denseRow: true);
+            UiText.Draw(TruncateByPixelWidth("PROTOCOLS.", 10, innerMaxW, denseRow: true), x + 11, y + 116, 10, Palette.CrtAmberDimmed, denseRow: true);
         }
 
         string foot = isBlankRx
             ? "HOLD IN SLATE BUS"
-            : (_contrabandSlateInSlateBus ? "[LINKED IN BUS]" : "DRAG -> BUS / POCKET");
-        UiText.Draw(TruncateByPixelWidth(foot, 10, w - 16), x + 10, y + h - 22, 10,
-            isBlankRx ? Palette.ClearanceTeal : Palette.WeatheredGunmetalEdge);
+            : (_contrabandSlateInSlateBus ? "[LINKED IN BUS]" : "-> BUS / POCKET");
+        UiText.Draw(TruncateByPixelWidth(foot, 10, w - 16, denseRow: true), x + 8, y + h - 22, 10,
+            isBlankRx ? Palette.ClearanceTeal : Palette.WeatheredGunmetalEdge, denseRow: true);
     }
 
     private static void DrawBurntContrabandSlateBody(int x, int y, int w, int h, bool isTopmost, bool inBus)
@@ -1293,6 +1301,20 @@ public sealed partial class DeskScreen
         }
         Raylib.DrawRectangleLines(holoX - 1, holoY - 1, Constants.PortraitWidth + 2, Constants.PortraitHeight + 2,
             isCleared ? Palette.ClearanceTeal : Palette.CrtAmberDimmed);
+
+        if (dl >= 0.55f && IsFaceBribesUnlocked && IsShipInspectableForReview && IsSlateReadableForReview)
+        {
+            DrawSlateFieldHighlight(mouse, holoX, holoY, Constants.PortraitWidth, Constants.PortraitHeight, ReviewTarget.DataSlateHoloPortrait);
+        }
+
+        if (slate.VisualWaiverAuthorized)
+        {
+            Raylib.DrawRectangle(holoX + 1, holoY + 51, Constants.PortraitWidth - 2, 12, Palette.OxidizedBronzeShadow);
+            Raylib.DrawRectangleLines(holoX + 1, holoY + 51, Constants.PortraitWidth - 2, 12, Palette.ClearanceTeal);
+            const string wBadge = "WAIVER";
+            int ww = UiText.MeasureWidth(wBadge, 10, denseRow: true);
+            UiText.Draw(wBadge, holoX + (Constants.PortraitWidth - ww) / 2, holoY + 52, 10, Palette.ClearanceTeal, denseRow: true);
+        }
 
         int rightColX = x + 75;
         int rightColMaxPx = w - 80; // 104px

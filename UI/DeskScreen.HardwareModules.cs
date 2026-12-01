@@ -195,6 +195,28 @@ public sealed partial class DeskScreen
             }
         }
 
+        // Day 18+ Broken Camera Protocol — Active SPS Bridge/Comms Array Audit
+        if (hoveredAnomaly == SpsAnomalyKind.None &&
+            IsFaceBribesUnlocked &&
+            _activeShip.GroundTruth.UsesStaticViewscreen &&
+            TryGetActiveBridgeCommsSpsTarget(out HardpointRect commsRect560, out Vector2 commsCenter) &&
+            IsReticleNearSpsTarget(reticleCx, reticleCy, commsRect560, commsCenter))
+        {
+            if (!_activeShip.GroundTruth.ActualCommsPowered)
+            {
+                if (!_activeShip.GroundTruth.GenuineBrokenCameraConfirmedBySps)
+                {
+                    _activeShip.GroundTruth.GenuineBrokenCameraConfirmedBySps = true;
+                    AudioHooks.Play("terminal_key_confirm");
+                    AddSystemLogLine("[SPS] BRIDGE COMMS ARRAY DEAD -- [VISUAL WAIVER] READY.", CommsTextTone.ClearanceTeal);
+                }
+            }
+            else if (!_spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.SpoofedComms && !e.IsCooled))
+            {
+                hoveredAnomaly = SpsAnomalyKind.SpoofedComms;
+            }
+        }
+
         if (hoveredAnomaly != SpsAnomalyKind.None)
         {
             if (_spsLockTarget != hoveredAnomaly)
@@ -224,6 +246,16 @@ public sealed partial class DeskScreen
                         Kind = SpsAnomalyKind.VioletCargoPower,
                         Label = "VIOLET DRAW",
                         AccentColor = Palette.SpsCargoHighDraw
+                    });
+                }
+                else if (hoveredAnomaly == SpsAnomalyKind.SpoofedComms)
+                {
+                    _spsLoggedAnomalies.RemoveAll(e => e.Kind == SpsAnomalyKind.SpoofedComms);
+                    _spsLoggedAnomalies.Add(new SpsAnomalyEntry
+                    {
+                        Kind = SpsAnomalyKind.SpoofedComms,
+                        Label = "COMMS POWERED",
+                        AccentColor = Palette.SpsCommsActive
                     });
                 }
 
@@ -356,6 +388,42 @@ public sealed partial class DeskScreen
         if (IsStokerOperational && mouse.IsHit(StokerAnchorBtnX, StokerAnchorBtnY, StokerAnchorBtnW, StokerAnchorBtnH))
         {
             TryAnchorStokerMassForActiveShip();
+            return true;
+        }
+
+        // 1c. Day 18+ Viewscreen [VISUAL WAIVER] Stamp Button (only active after SPS confirms dead Bridge/Comms array)
+        if (IsFaceBribesUnlocked &&
+            !_protocolReviewModeActive &&
+            _activeShip != null &&
+            IsShipInspectableForReview &&
+            _activeShip.GroundTruth.UsesStaticViewscreen &&
+            !_activeShip.GroundTruth.ActualCommsPowered &&
+            _activeShip.GroundTruth.GenuineBrokenCameraConfirmedBySps &&
+            !_activeShip.Slate.VisualWaiverAuthorized)
+        {
+            Rectangle portRect = GetLivePortraitDestRect();
+            int wbX = (int)portRect.X + 4;
+            int wbY = (int)portRect.Y + (int)portRect.Height - 22;
+            int wbW = (int)portRect.Width - 8;
+            const int wbH = 18;
+            if (mouse.IsHit(wbX, wbY, wbW, wbH))
+            {
+                _activeShip.Slate.VisualWaiverAuthorized = true;
+                AudioHooks.Play("terminal_key_confirm");
+                AddSystemLogLine("[WAIVER] VISUAL WAIVER AUTHORIZED & STAMPED ON DATA SLATE.", CommsTextTone.ClearanceTeal);
+                return true;
+            }
+        }
+
+        // 1d. Optional Docking Drone Hull-Cam Sweep Button (strictly gated behind ConfigFlags.EnableDockingDrone)
+        if (_config.EnableDockingDrone &&
+            IsFaceBribesUnlocked &&
+            !_protocolReviewModeActive &&
+            _activeShip != null &&
+            IsShipInspectableForReview &&
+            mouse.IsHit(ViewportInnerX + ViewportInnerW - 88, ViewportInnerY + 6, 82, 18))
+        {
+            TriggerDockingDroneHullCamSweep();
             return true;
         }
 
@@ -498,11 +566,13 @@ public sealed partial class DeskScreen
 
         if (AreSecurityStrikesUnlocked)
         {
-            string strikeStr = $"SECURITY STRIKES: {_gameState.SecurityStrikes}/{_config.MaxStrikesBeforeAudit}";
+            int maxStrikes = Math.Max(1, _config.MaxStrikesBeforeAudit);
+            int clampedStrikes = Math.Clamp(_gameState.SecurityStrikes, 0, maxStrikes);
+            string strikeStr = $"SECURITY STRIKES: {clampedStrikes}/{maxStrikes}";
             UiText.Draw(
                 strikeStr,
                 sx, textY, 10,
-                _gameState.SecurityStrikes > 0 ? Palette.AlertCrimson : Palette.CrtAmberPrimary,
+                clampedStrikes > 0 ? Palette.AlertCrimson : Palette.CrtAmberPrimary,
                 denseRow: true);
             sx += Math.Max(192, UiText.MeasureWidth(strikeStr, 10, denseRow: true) + 16);
         }
@@ -848,7 +918,54 @@ public sealed partial class DeskScreen
         Raylib.DrawLine(ViewportInnerX + ViewportInnerW - 70, ViewportInnerY + ViewportInnerH - 22,
                         ViewportInnerX + ViewportInnerW - 22, ViewportInnerY + ViewportInnerH - 70, glassGlint);
 
+        // Optional Docking Drone Hull-Cam Sweep (strictly gated behind ConfigFlags.EnableDockingDrone, default false)
+        if (_config.EnableDockingDrone && IsFaceBribesUnlocked && _activeShip != null && IsShipInspectableForReview)
+        {
+            int dbX = ViewportInnerX + ViewportInnerW - 88;
+            int dbY = ViewportInnerY + 6;
+            const int dbW = 82;
+            const int dbH = 18;
+            bool dbHov = !_protocolReviewModeActive && mouse.IsHit(dbX, dbY, dbW, dbH);
+            Raylib.DrawRectangle(dbX, dbY, dbW, dbH, dbHov ? Palette.OxidizedBronzeShadow : Palette.OutlineVoid);
+            Raylib.DrawRectangleLines(dbX, dbY, dbW, dbH, dbHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
+            const string droneLbl = "[DRONE CAM]";
+            int dw = UiText.MeasureWidth(droneLbl, 10, denseRow: true);
+            UiText.Draw(droneLbl, dbX + (dbW - dw) / 2, dbY + 4, 10,
+                dbHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal, denseRow: true);
+        }
+
         Raylib.EndScissorMode();
+    }
+
+    private void TriggerDockingDroneHullCamSweep()
+    {
+        if (_activeShip == null)
+            return;
+
+        AudioHooks.Play("terminal_key_confirm");
+        if (_activeShip.GroundTruth.UsesStaticViewscreen)
+        {
+            if (!_activeShip.GroundTruth.ActualCommsPowered)
+            {
+                _activeShip.GroundTruth.GenuineBrokenCameraConfirmedBySps = true;
+                AddSystemLogLine("[DRONE] HULL CAM CONFIRMS DAMAGED ANTENNA -- [VISUAL WAIVER] READY.", CommsTextTone.ClearanceTeal);
+            }
+            else
+            {
+                _spsLoggedAnomalies.RemoveAll(e => e.Kind == SpsAnomalyKind.SpoofedComms);
+                _spsLoggedAnomalies.Add(new SpsAnomalyEntry
+                {
+                    Kind = SpsAnomalyKind.SpoofedComms,
+                    Label = "COMMS POWERED",
+                    AccentColor = Palette.SpsCommsActive
+                });
+                AddSystemLogLine("[DRONE] BRIDGE TRANSCEIVER ACTIVE -- LOGGED [!] SPOOFED COMMS.", CommsTextTone.AlertCrimson);
+            }
+        }
+        else
+        {
+            AddSystemLogLine("[DRONE] HULL CAM SWEEP COMPLETE -- NO ANTENNA FAULT.", CommsTextTone.AmberDimmed);
+        }
     }
 
     private bool IsReticleNearSpsTarget(float reticleCx, float reticleCy, HardpointRect viewport560Rect, Vector2 screenCenter)
@@ -1086,7 +1203,8 @@ public sealed partial class DeskScreen
         bool hasActiveAnomaly = _spsLoggedAnomalies.Any(e => !e.IsCooled);
         bool locking = _spsLockProgress > 0.01f;
         bool miniFault = IsTargetFaultHighlighted(ReviewTarget.SpsMiniScreenHotWeapons) ||
-                         IsTargetFaultHighlighted(ReviewTarget.SpsMiniScreenCargoPower);
+                         IsTargetFaultHighlighted(ReviewTarget.SpsMiniScreenCargoPower) ||
+                         IsTargetFaultHighlighted(ReviewTarget.SpsMiniScreenCommsSpoof);
 
         Color frameCol = spsPoweredOff
             ? Palette.WeatheredGunmetalEdge
@@ -1133,9 +1251,12 @@ public sealed partial class DeskScreen
                     continue;
                 }
 
-                ReviewTarget rowTarget = entry.Kind == SpsAnomalyKind.HotWeaponMount
-                    ? ReviewTarget.SpsMiniScreenHotWeapons
-                    : ReviewTarget.SpsMiniScreenCargoPower;
+                ReviewTarget rowTarget = entry.Kind switch
+                {
+                    SpsAnomalyKind.HotWeaponMount => ReviewTarget.SpsMiniScreenHotWeapons,
+                    SpsAnomalyKind.SpoofedComms => ReviewTarget.SpsMiniScreenCommsSpoof,
+                    _ => ReviewTarget.SpsMiniScreenCargoPower
+                };
                 bool rowFault = IsTargetFaultHighlighted(rowTarget);
                 bool rowSelected = inReviewMode && _reviewFirstSelection == rowTarget;
 
@@ -1151,7 +1272,12 @@ public sealed partial class DeskScreen
 
                 string topLabel = entry.WasVerified
                     ? "[VERIFIED]"
-                    : (entry.Kind == SpsAnomalyKind.HotWeaponMount ? "[!] HOT WEAPONS" : "[!] POWERED CARGO");
+                    : entry.Kind switch
+                    {
+                        SpsAnomalyKind.HotWeaponMount => "[!] HOT WEAPONS",
+                        SpsAnomalyKind.SpoofedComms => "[!] SPOOFED COMMS",
+                        _ => "[!] POWERED CARGO"
+                    };
 
                 Raylib.DrawRectangle(rx, ry, rw, rh, rowBg);
                 Raylib.DrawRectangleLines(rx, ry, rw, rh, rowBorder);
@@ -1358,8 +1484,60 @@ public sealed partial class DeskScreen
             DrawCrtPowerDownCollapse(pr.X, pr.Y, pr.W, pr.H, viewscreenCollapseT);
         }
 
-        Raylib.DrawRectangleLines(pr.X - 1, pr.Y - 1, pr.W + 2, pr.H + 2,
-            IsPreShiftTalkingHeadHailActive ? preShiftAccentCol : Palette.CrtAmberDimmed);
+        // Day 18+ Viewscreen Portrait Protocol Review highlight & Broken Camera [VISUAL WAIVER] action bar
+        bool portFault = IsTargetFaultHighlighted(ReviewTarget.ViewscreenPortrait);
+        bool portReview = IsFaceBribesUnlocked && _protocolReviewModeActive && IsShipInspectableForReview && !portFault;
+        Color portBorderCol = portFault
+            ? GetFaultPulseColor()
+            : (IsPreShiftTalkingHeadHailActive ? preShiftAccentCol : Palette.CrtAmberDimmed);
+        Raylib.DrawRectangleLines(pr.X - 1, pr.Y - 1, pr.W + 2, pr.H + 2, portBorderCol);
+        if (portFault)
+        {
+            Raylib.DrawRectangleLines(pr.X - 2, pr.Y - 2, pr.W + 4, pr.H + 4, portBorderCol);
+        }
+        else if (portReview)
+        {
+            DrawReviewHotspotOutline(mouse, pr.X, pr.Y, pr.W, pr.H, _reviewFirstSelection == ReviewTarget.ViewscreenPortrait);
+        }
+
+        if (viewscreenCollapseT <= 0.05f &&
+            IsFaceBribesUnlocked &&
+            viewscreenOpen &&
+            _activeShip != null &&
+            IsShipInspectableForReview &&
+            _activeShip.GroundTruth.UsesStaticViewscreen)
+        {
+            int wbX = pr.X + 4;
+            int wbY = pr.Y + pr.H - 22;
+            int wbW = pr.W - 8;
+            const int wbH = 18;
+            if (_activeShip.Slate.VisualWaiverAuthorized)
+            {
+                Raylib.DrawRectangle(wbX, wbY, wbW, wbH, Palette.OxidizedBronzeShadow);
+                Raylib.DrawRectangleLines(wbX, wbY, wbW, wbH, Palette.ClearanceTeal);
+                string stamped = UiText.TruncateToWidth("WAIVER STAMPED", 10, wbW - 6, denseRow: true);
+                int sw2 = UiText.MeasureWidth(stamped, 10, denseRow: true);
+                UiText.Draw(stamped, wbX + (wbW - sw2) / 2, wbY + 4, 10, Palette.ClearanceTeal, denseRow: true);
+            }
+            else if (_activeShip.GroundTruth.GenuineBrokenCameraConfirmedBySps)
+            {
+                bool wbHov = !_protocolReviewModeActive && mouse.IsHit(wbX, wbY, wbW, wbH);
+                Raylib.DrawRectangle(wbX, wbY, wbW, wbH, wbHov ? Palette.OxidizedBronzeShadow : Palette.OutlineVoid);
+                Raylib.DrawRectangleLines(wbX, wbY, wbW, wbH, wbHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
+                string waiverBtn = UiText.TruncateToWidth("[VISUAL WAIVER]", 10, wbW - 6, denseRow: true);
+                int wbw = UiText.MeasureWidth(waiverBtn, 10, denseRow: true);
+                UiText.Draw(waiverBtn, wbX + (wbW - wbw) / 2, wbY + 4, 10,
+                    wbHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal, denseRow: true);
+            }
+            else
+            {
+                Raylib.DrawRectangle(wbX, wbY, wbW, wbH, new Color(18, 16, 14, 210));
+                Raylib.DrawRectangleLines(wbX, wbY, wbW, wbH, Palette.WeatheredGunmetalEdge);
+                string reqTxt = UiText.TruncateToWidth("CAM DEAD - SPS AUDIT", 10, wbW - 6, denseRow: true);
+                int rtw = UiText.MeasureWidth(reqTxt, 10, denseRow: true);
+                UiText.Draw(reqTxt, wbX + (wbW - rtw) / 2, wbY + 4, 10, Palette.CrtAmberDimmed, denseRow: true);
+            }
+        }
     }
 
     private void DrawTransponderIdPanel(VirtualMouseState mouse)
@@ -2565,15 +2743,15 @@ public sealed partial class DeskScreen
         }
 
         // Tall / compact bays: clean 2- or 3-line centered stencil
-        if (h >= 72 && !string.IsNullOrEmpty(unlockTag) && UiText.MeasureWidth(moduleName, 10) <= maxTextPx)
+        if (h >= 72 && !string.IsNullOrEmpty(unlockTag) && UiText.MeasureWidth(moduleName, 10, denseRow: true) <= maxTextPx)
         {
-            string line1 = TruncateByPixelWidth(moduleName, 10, maxTextPx);
-            string line2 = unlockTag;
-            const string line3 = "[PLAYTEST]";
+            string line1 = TruncateByPixelWidth(moduleName, 10, maxTextPx, denseRow: true);
+            string line2 = TruncateByPixelWidth(unlockTag, 10, maxTextPx, denseRow: true);
+            string line3 = TruncateByPixelWidth("[PLAYTEST]", 10, maxTextPx, denseRow: true);
             int startY = y + (h - 36) / 2;
-            UiText.Draw(line1, x + (w - UiText.MeasureWidth(line1, 10)) / 2, startY, 10, stencilNameCol);
-            UiText.Draw(line2, x + (w - UiText.MeasureWidth(line2, 10)) / 2, startY + 13, 10, stencilNameCol);
-            UiText.Draw(line3, x + (w - UiText.MeasureWidth(line3, 10)) / 2, startY + 26, 10, playtestBadgeCol);
+            UiText.Draw(line1, x + (w - UiText.MeasureWidth(line1, 10, denseRow: true)) / 2, startY, 10, stencilNameCol, denseRow: true);
+            UiText.Draw(line2, x + (w - UiText.MeasureWidth(line2, 10, denseRow: true)) / 2, startY + 13, 10, stencilNameCol, denseRow: true);
+            UiText.Draw(line3, x + (w - UiText.MeasureWidth(line3, 10, denseRow: true)) / 2, startY + 26, 10, playtestBadgeCol, denseRow: true);
             return;
         }
 
@@ -2910,7 +3088,7 @@ public sealed partial class DeskScreen
     {
         if (!IsStokerOperational)
         {
-            DrawInactiveHardwareBay(StokerDialX, StokerDialY, StokerDialW, StokerDialH, "STOKER DIAL", $"DAY {_config.DayUnlockStoker:D2}");
+            DrawInactiveHardwareBay(StokerDialX, StokerDialY, StokerDialW, StokerDialH, "STOKER", $"DAY {_config.DayUnlockStoker:D2}");
             return;
         }
 

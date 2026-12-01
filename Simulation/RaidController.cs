@@ -76,6 +76,10 @@ public sealed class RaidController
                 else
                 {
                     pocketConfiscated++;
+                    if (item.IsMissionSlate && !string.IsNullOrWhiteSpace(item.MissionId))
+                    {
+                        state.MarkCovertTodoFailed(item.MissionId);
+                    }
                 }
             }
             state.PocketItems = remaining;
@@ -118,6 +122,13 @@ public sealed class RaidController
             ventConfiscated = state.VentStashItems.Count;
             if (ventConfiscated > 0)
             {
+                foreach (ContrabandPocketItem ventItem in state.VentStashItems)
+                {
+                    if (ventItem.IsMissionSlate && !string.IsNullOrWhiteSpace(ventItem.MissionId))
+                    {
+                        state.MarkCovertTodoFailed(ventItem.MissionId);
+                    }
+                }
                 state.VentStashItems.Clear();
                 lines.Add($"[TIER 2 // DEEP SWEEP] UNDER-DESK VENT BREACHED -- {ventConfiscated} STASHED ITEM(S) CONFISCATED!");
             }

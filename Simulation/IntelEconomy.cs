@@ -210,6 +210,7 @@ public sealed class IntelEconomy
         }
         state.QuestFlags[$"{spec.MissionId}_completed"] = true;
         state.CovertTasksCompleted++;
+        state.MarkCovertTodoCompleted(spec.MissionId);
 
         // Apply contract payout, faction rep, target power & optional DoubleAgentTrust
         int payout = Math.Max(0, spec.RewardScrip);

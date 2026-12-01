@@ -69,6 +69,7 @@ public sealed class ShiftController
 
     private bool _shiftHornPlayed;
     private readonly List<ShipSpec> _dailyQueue = [];
+    private readonly Queue<ShipSpec> _priorityInjectedShips = new();
     private readonly HashSet<string> _usedQueueRegs = new(StringComparer.OrdinalIgnoreCase);
     private int _nextQueueIndex;
 
@@ -102,6 +103,7 @@ public sealed class ShiftController
         IsPreShiftSequenceActive = false;
         _shiftHornPlayed = false;
         _dailyQueue.Clear();
+        _priorityInjectedShips.Clear();
         _usedQueueRegs.Clear();
         _nextQueueIndex = 0;
 
@@ -113,6 +115,9 @@ public sealed class ShiftController
         state.ShiftClericalFinesPaid = 0;
         state.StokerOverloadedToday = false;
         state.BribeOfferedThisShift = false;
+        state.ShiftBribesAcceptedScrip = 0;
+        state.StingCaughtThisShift = false;
+        state.PendingStingConfiscationScrip = 0;
     }
 
     /// <summary>
@@ -139,9 +144,19 @@ public sealed class ShiftController
 
     /// <summary>
     /// Dequeues the next pre-generated ship (slots 0..15) for the shift.
+    /// Priority-injected debug/test vessels are served immediately before the daily queue.
     /// If a fast player clears all 16 pre-generated vessels before the shift timer expires,
     /// spawns unscripted random overflow ships until the shift bell rings.
     /// </summary>
+    public void InjectPriorityShipNext(ShipSpec ship)
+    {
+        if (ship == null)
+            return;
+
+        _priorityInjectedShips.Enqueue(ship);
+        _usedQueueRegs.Add(ship.Slate.RegistrationCode);
+    }
+
     public ShipSpec TakeNextShip(
         GameState state,
         ShipGenerator generator,
@@ -149,6 +164,13 @@ public sealed class ShiftController
         uint reseedNonce = 0,
         Core.ConfigFlags? config = null)
     {
+        if (forceValidity == DebugSpawnValidityMode.Auto &&
+            reseedNonce == 0 &&
+            _priorityInjectedShips.Count > 0)
+        {
+            return _priorityInjectedShips.Dequeue();
+        }
+
         int slotIndex = _nextQueueIndex++;
 
         if (forceValidity == DebugSpawnValidityMode.Auto &&

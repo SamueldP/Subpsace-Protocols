@@ -171,6 +171,7 @@ public static class Day2And3ScriptedDialogue
         int manualHullsDay = config?.DayUnlockManualHulls ?? Constants.DefaultDayUnlockManualHulls;
         int waferCargoDay = config?.DayUnlockWaferCargo ?? Constants.DefaultDayUnlockWaferCargo;
         int stokerDay = config?.DayUnlockStoker ?? Constants.DefaultDayUnlockStoker;
+        int faceBribesDay = config?.DayUnlockFaceBribes ?? Constants.DefaultDayUnlockFaceBribes;
 
         if (day == 1)
         {
@@ -291,17 +292,34 @@ public static class Day2And3ScriptedDialogue
             ];
         }
 
-        return
+        if (day >= stokerDay && day < faceBribesDay)
+        {
+            return
+            [
+                $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
+                "CLASSIFICATION: BULWARK PACT INTERNAL",
+                "----------------------------------------------------------",
+                day == stokerDay
+                    ? "NEW HARDWARE ONLINE: STELLAR STOKER DUAL-READOUT MASS ANCHOR"
+                    : "ACTIVE PROTOCOL CHECKS:",
+                "1. Press [ANCHOR] on the Stellar Stoker module to measure hull tonnage vs. Data Slate MASS.",
+                "2. Flag undeclared overweight hulls (or dense Raw Slag Isotope loads) via Protocol Review and Detain.",
+                "3. Keep the Stoker strain needle out of the red band to prevent coil overload fines and station brownouts."
+            ];
+        }
+
+        // DayUnlockFaceBribes (Day 18+) Stage C Shift Directive
+        return // TODO: USER DIALOGUE PASS
         [
             $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
             "CLASSIFICATION: BULWARK PACT INTERNAL",
             "----------------------------------------------------------",
-            day == stokerDay
-                ? "NEW HARDWARE ONLINE: STELLAR STOKER DUAL-READOUT MASS ANCHOR"
+            day == faceBribesDay
+                ? "NEW MANDATE: VISUAL FACE MATCHING & BROKEN CAMERA SPS AUDIT"
                 : "ACTIVE PROTOCOL CHECKS:",
-            "1. Press [ANCHOR] on the Stellar Stoker module to measure hull tonnage vs. Data Slate MASS.",
-            "2. Flag undeclared overweight hulls (or dense Raw Slag Isotope loads) via Protocol Review and Detain.",
-            "3. Keep the Stoker strain needle out of the red band to prevent coil overload fines and station brownouts."
+            "1. Cross-check Live Viewscreen face against Data Slate Holo-Photo; detain impostors & forged Crayon holos.",
+            "2. Static cameras: sweep Bridge/Comms on SPS. Dead conduit = stamp [VISUAL WAIVER]; steady cyan = flag [!] SPOOFED COMMS.",
+            "3. Continue all Stoker mass, Cert-Wafer cargo, Manual, Warp, and Transponder checks. Report any bribe stings."
         ];
     }
 }

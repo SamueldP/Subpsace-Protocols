@@ -128,7 +128,8 @@ public sealed class ValidationEngine
         ShipSpec ship,
         PlayerDecision decision,
         WorldSim worldSim,
-        Core.ConfigFlags? config = null)
+        Core.ConfigFlags? config = null,
+        bool acceptedBribe = false)
     {
         ShipGroundTruth truth = ship.GroundTruth;
         string prefix = ship.Slate.DeclaredPrefix;
@@ -137,6 +138,7 @@ public sealed class ValidationEngine
         int strikeCap = Math.Max(1, config?.MaxStrikesBeforeAudit ?? Constants.SecurityStrikesAuditThreshold);
         bool protocolReviewRequired = true; // Unlocked starting Day 1, Ship 1
         int warpUnlockDay = config?.DayUnlockWarpScanner ?? Constants.DefaultDayUnlockWarpScanner;
+        int faceBribesDay = config?.DayUnlockFaceBribes ?? Constants.DefaultDayUnlockFaceBribes;
         bool securityStrikesActive = state.SecurityStrikesActive || state.Day >= warpUnlockDay;
 
         // =====================================================================
@@ -227,13 +229,17 @@ public sealed class ValidationEngine
                                          truth.ExpectsCargoManifestWafer &&
                                          truth.CargoManifestInitiallyOmitted &&
                                          !truth.CargoManifestTransmitted;
+        bool missingBrokenCameraWaiver = state.Day >= faceBribesDay &&
+                                         truth.UsesStaticViewscreen &&
+                                         !truth.ActualCommsPowered &&
+                                         !ship.Slate.VisualWaiverAuthorized;
         if (WarpSignatureGenerator.IsRestrictedOrigin(truth.ActualOriginSystem))
         {
             state.AshenRiftEncounteredEver = true;
         }
 
-        // Case 1: IsValid == true + Grant Access (with shields down, weapons offline on Day 2+, & manifest verified on Day 12+) -> Accurate
-        if (isValid && decision == PlayerDecision.GrantAccess && !unaddressedCombatSystems && !missingRequiredCargoWafer)
+        // Case 1: IsValid == true + Grant Access (with shields down, weapons offline on Day 2+, manifest verified on Day 12+, & visual waiver stamped on Day 18+ broken cams) -> Accurate
+        if (isValid && decision == PlayerDecision.GrantAccess && !unaddressedCombatSystems && !missingRequiredCargoWafer && !missingBrokenCameraWaiver)
         {
             state.ShipsProcessedToday++;
             state.ShiftGrossPayEarned += basePay;
@@ -348,11 +354,12 @@ public sealed class ValidationEngine
             state.SaveToDisk();
             AudioHooks.Play("citation_buzz");
 
+            int clampedStrikes = Math.Clamp(state.SecurityStrikes, 0, strikeCap);
             string fineLine = fine == 0
                 ? $"WARNING {state.ClericalWarningsThisShift}/{Constants.FreeClericalWarningsPerShift} (0 SC)"
                 : $"FINE: -{fine} SC";
             string penaltyLine = addStrike
-                ? $"KORDANI SECURITY STRIKE +1 ({state.SecurityStrikes}/{strikeCap}) | {fineLine}"
+                ? $"KORDANI SECURITY STRIKE +1 ({clampedStrikes}/{strikeCap}) | {fineLine}"
                 : (fine == 0
                     ? $"CLERICAL WARNING {state.ClericalWarningsThisShift} OF {Constants.FreeClericalWarningsPerShift} (0 SC FINE)"
                     : $"BRENGOP ADMINISTRATIVE FINE: -{fine} SC (WARNINGS EXHAUSTED)");
@@ -376,8 +383,43 @@ public sealed class ValidationEngine
             };
         }
 
-        // Case 3: IsValid == false + Grant Access (OR cleared valid vessel with shields/weapons still active or missing manifest)
+        // Case 3: IsValid == false + Grant Access (OR cleared valid vessel with shields/weapons still active, missing manifest, or missing visual waiver)
         {
+            bool tookBribe = acceptedBribe && ship.Slate.BribeOfferScrip > 0;
+            int bribePayout = tookBribe ? ship.Slate.BribeOfferScrip : 0;
+            if (tookBribe)
+            {
+                state.PactScrip += bribePayout;
+                state.ShiftBribesAcceptedScrip += bribePayout;
+
+                if (ship.Slate.IsInternalAffairsSting)
+                {
+                    state.StingCaughtThisShift = true;
+                    state.PendingStingConfiscationScrip += bribePayout;
+                    RecordShipEncounterOnce(state, ship, decision, tookBribe: true);
+                    state.SaveToDisk();
+                    AudioHooks.Play("clearance_verified_chime");
+
+                    return new DecisionEvaluationResult
+                    {
+                        Decision = decision,
+                        RegistrationCode = reg,
+                        ShipName = ship.Slate.ShipName,
+                        IsAccurate = false,
+                        IsCitation = false,
+                        IsSecurityStrike = false,
+                        ScripDelta = bribePayout,
+                        WarningNumber = state.ClericalWarningsThisShift,
+                        TotalSecurityStrikes = state.SecurityStrikes,
+                        HeaderText = "PACT PORT AUTHORITY // DOCKING CLEARANCE VERIFIED",
+                        ViolationReason = $"VESSEL {reg} CLEARED // ENCRYPTED CREDIT LOGGED.",
+                        PenaltyText = $"CREDITED: +{bribePayout} SC (TOTAL: {state.PactScrip} SC)"
+                    };
+                }
+
+                state.AddSecurityLog("[UNAUTH_IO]", $"SUBSPACE BRIBE RX (+{bribePayout} SC): {reg}", isSuspicious: true);
+            }
+
             worldSim.ModifyReputation(state, prefix, isValid ? +1 : +3);
             worldSim.ModifyGalacticPower(state, prefix, +1);
 
@@ -395,7 +437,7 @@ public sealed class ValidationEngine
             }
 
             int fine = ApplyClericalMistake(state);
-            RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
+            RecordShipEncounterOnce(state, ship, decision, tookBribe);
             state.SaveToDisk();
             AudioHooks.Play("citation_buzz");
 
@@ -407,6 +449,10 @@ public sealed class ValidationEngine
             else if (missingRequiredCargoWafer)
             {
                 reason = "MISSING CARGO MANIFEST CERT-WAFER NOT VERIFIED";
+            }
+            else if (missingBrokenCameraWaiver)
+            {
+                reason = "BROKEN CAMERA VESSEL CLEARED WITHOUT [VISUAL WAIVER]";
             }
             else if (truth.ActualShieldsUp && truth.ActualWeaponsHot)
             {
@@ -421,14 +467,16 @@ public sealed class ValidationEngine
                 reason = "ARMED WEAPONS NOT POWERED DOWN BEFORE CLEARANCE";
             }
 
+            int clampedStrikes = Math.Clamp(state.SecurityStrikes, 0, strikeCap);
+            string bribeTag = tookBribe ? $" | BRIBE +{bribePayout} SC" : string.Empty;
             string fineLine = fine == 0
                 ? $"WARNING {state.ClericalWarningsThisShift}/{Constants.FreeClericalWarningsPerShift} (0 SC)"
                 : $"FINE: -{fine} SC";
             string penaltyLine = addStrike
-                ? $"KORDANI SECURITY STRIKE +1 ({state.SecurityStrikes}/{strikeCap}) | {fineLine}"
+                ? $"KORDANI SECURITY STRIKE +1 ({clampedStrikes}/{strikeCap}) | {fineLine}{bribeTag}"
                 : (fine == 0
-                    ? $"CLERICAL WARNING {state.ClericalWarningsThisShift} OF {Constants.FreeClericalWarningsPerShift} (0 SC FINE)"
-                    : $"BRENGOP ADMINISTRATIVE FINE: -{fine} SC (WARNINGS EXHAUSTED)");
+                    ? $"CLERICAL WARNING {state.ClericalWarningsThisShift} OF {Constants.FreeClericalWarningsPerShift} (0 SC FINE){bribeTag}"
+                    : $"BRENGOP ADMINISTRATIVE FINE: -{fine} SC (WARNINGS EXHAUSTED){bribeTag}");
 
             return new DecisionEvaluationResult
             {
@@ -438,7 +486,7 @@ public sealed class ValidationEngine
                 IsAccurate = false,
                 IsCitation = true,
                 IsSecurityStrike = addStrike,
-                ScripDelta = -fine,
+                ScripDelta = bribePayout - fine,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = addStrike
@@ -467,7 +515,7 @@ public sealed class ValidationEngine
     public void AddSecurityStrike(GameState state, int count = 1, Core.ConfigFlags? config = null)
     {
         int threshold = Math.Max(1, config?.MaxStrikesBeforeAudit ?? Constants.SecurityStrikesAuditThreshold);
-        state.SecurityStrikes += count;
+        state.SecurityStrikes = Math.Clamp(state.SecurityStrikes + count, 0, threshold);
 
         if (state.SecurityStrikes >= threshold)
         {

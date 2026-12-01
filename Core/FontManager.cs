@@ -32,7 +32,13 @@ public static class FontManager
     private static readonly List<string> PresetNameView = ["RaylibDefault"];
     private static readonly Dictionary<int, Font> LoadedGpuFonts = new();
 
+    private static readonly List<FontPreset> NotesPresets = [new("Match UI Font", null, false, 1.0f)];
+    private static readonly List<string> NotesPresetNameView = ["Match UI Font"];
+    private static readonly Dictionary<int, Font> LoadedNotesGpuFonts = new();
+
     private static int _activePresetIndex;
+    private static int _activeNotesPresetIndex;
+    private static string? _lastPreferredNotesPreset;
     private static int _fontSizeOffset;
     private static float? _cachedTtfSpacing;
     private static bool _isHeadlessMode;
@@ -44,10 +50,17 @@ public static class FontManager
         (_activePresetIndex >= 0 && _activePresetIndex < Presets.Count)
             ? Presets[_activePresetIndex].Name
             : "RaylibDefault";
+    public static IReadOnlyList<string> NotesPresetNames => NotesPresetNameView;
+    public static int NotesPresetCount => NotesPresets.Count;
+    public static int ActiveNotesPresetIndex => _activeNotesPresetIndex;
+    public static string ActiveNotesPresetName =>
+        (_activeNotesPresetIndex >= 0 && _activeNotesPresetIndex < NotesPresets.Count)
+            ? NotesPresets[_activeNotesPresetIndex].Name
+            : "Match UI Font";
     public static float ActiveScaleMultiplier => GetActivePreset().ScaleMultiplier;
     public static bool IsActivePresetPixelFont => GetActivePreset().IsPixelFont;
     public static int FontSizeOffset => _fontSizeOffset;
-    public static int ActiveGpuFontCount => LoadedGpuFonts.Count;
+    public static int ActiveGpuFontCount => LoadedGpuFonts.Count + LoadedNotesGpuFonts.Count;
     public static bool IsHeadlessMode => _isHeadlessMode;
 
     public static bool IsPixelFontPresetName(string? presetName)
@@ -74,11 +87,20 @@ public static class FontManager
         return (IsPixelFont: false, NativePixelSize: 0, VerticalDrawOffset: 0, ScaleMultiplier: 1.25f);
     }
 
-    public static void Initialize(string? preferredPreset, bool headlessMode = false, string? customFontsDirOverride = null)
+    public static void Initialize(
+        string? preferredPreset,
+        bool headlessMode = false,
+        string? customFontsDirOverride = null,
+        string? preferredNotesPreset = null)
     {
         UnloadCachedGpuFonts();
+        UnloadCachedNotesGpuFonts();
         _isHeadlessMode = headlessMode;
         _cachedTtfSpacing = null;
+        if (!string.IsNullOrWhiteSpace(preferredNotesPreset))
+        {
+            _lastPreferredNotesPreset = preferredNotesPreset.Trim();
+        }
 
         Presets.Clear();
         PresetNameView.Clear();
@@ -143,6 +165,170 @@ public static class FontManager
         }
 
         _activePresetIndex = ResolveInitialPresetIndex(preferredPreset);
+        InitializeNotesPresets(customFontsDir, preferredNotesPreset ?? _lastPreferredNotesPreset);
+    }
+
+    private static void InitializeNotesPresets(string customFontsDir, string? preferredNotesPreset)
+    {
+        NotesPresets.Clear();
+        NotesPresetNameView.Clear();
+        HashSet<string> seenNotes = new(StringComparer.OrdinalIgnoreCase);
+
+        string notesDir = Path.Combine(customFontsDir, "notes");
+        if (Directory.Exists(notesDir))
+        {
+            List<string> noteFiles = Directory.EnumerateFiles(notesDir, "*.*", SearchOption.TopDirectoryOnly)
+                .Where(static p =>
+                {
+                    string ext = Path.GetExtension(p);
+                    return ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase)
+                        || ext.Equals(".otf", StringComparison.OrdinalIgnoreCase);
+                })
+                .OrderBy(static p => Path.GetFileNameWithoutExtension(p), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(static p => p, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (string filePath in noteFiles)
+            {
+                string stem = Path.GetFileNameWithoutExtension(filePath).Trim();
+                if (string.IsNullOrEmpty(stem) || !seenNotes.Add(stem))
+                    continue;
+
+                bool isPixel = IsPixelFontPresetName(stem);
+                NotesPresets.Add(new FontPreset(stem, filePath, IsCustom: true, ScaleMultiplier: 1.0f, IsPixelFont: isPixel));
+                NotesPresetNameView.Add(stem);
+            }
+        }
+
+        List<string> sysDirs = GetSystemFontDirectories();
+        TryAddNamedSystemPreset(NotesPresets, NotesPresetNameView, "Segoe Print", ["segoepr.ttf", "segoeprb.ttf"], sysDirs, seenNotes, 1.0f);
+        TryAddNamedSystemPreset(NotesPresets, NotesPresetNameView, "Ink Free", ["Inkfree.ttf", "inkfree.ttf"], sysDirs, seenNotes, 1.0f);
+
+        if (seenNotes.Add("Match UI Font"))
+        {
+            NotesPresets.Add(new FontPreset("Match UI Font", null, IsCustom: false, ScaleMultiplier: 1.0f, IsPixelFont: true));
+            NotesPresetNameView.Add("Match UI Font");
+        }
+
+        _activeNotesPresetIndex = ResolveInitialNotesPresetIndex(preferredNotesPreset);
+    }
+
+    private static void TryAddNamedSystemPreset(
+        List<FontPreset> targetList,
+        List<string> targetNames,
+        string presetName,
+        string[] candidateFileNames,
+        List<string> systemFontDirs,
+        HashSet<string> seenNames,
+        float scaleMultiplier)
+    {
+        if (seenNames.Contains(presetName))
+            return;
+
+        foreach (string dir in systemFontDirs)
+        {
+            foreach (string fileName in candidateFileNames)
+            {
+                string fullPath = Path.Combine(dir, fileName);
+                if (File.Exists(fullPath))
+                {
+                    seenNames.Add(presetName);
+                    targetList.Add(new FontPreset(presetName, fullPath, IsCustom: false, ScaleMultiplier: scaleMultiplier, IsPixelFont: false));
+                    targetNames.Add(presetName);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static int ResolveInitialNotesPresetIndex(string? preferredNotesPreset)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredNotesPreset))
+        {
+            int idx = FindNotesPresetIndex(preferredNotesPreset.Trim());
+            if (idx >= 0)
+                return idx;
+        }
+
+        int patrickIdx = FindNotesPresetIndex("PatrickHand-Regular");
+        if (patrickIdx >= 0)
+            return patrickIdx;
+
+        for (int i = 0; i < NotesPresets.Count; i++)
+        {
+            if (NotesPresets[i].IsCustom)
+                return i;
+        }
+
+        int segoeIdx = FindNotesPresetIndex("Segoe Print");
+        if (segoeIdx >= 0)
+            return segoeIdx;
+
+        int inkIdx = FindNotesPresetIndex("Ink Free");
+        if (inkIdx >= 0)
+            return inkIdx;
+
+        int matchIdx = FindNotesPresetIndex("Match UI Font");
+        return matchIdx >= 0 ? matchIdx : 0;
+    }
+
+    private static int FindNotesPresetIndex(string presetName)
+    {
+        string normalized = presetName.Trim();
+        for (int i = 0; i < NotesPresets.Count; i++)
+        {
+            if (NotesPresets[i].Name.Equals(normalized, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        // Convenience aliases ("SegoePrint", "InkFree", "MatchUIFont")
+        string compact = normalized.Replace(" ", "", StringComparison.Ordinal);
+        for (int i = 0; i < NotesPresets.Count; i++)
+        {
+            if (NotesPresets[i].Name.Replace(" ", "", StringComparison.Ordinal).Equals(compact, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
+    }
+
+    private static FontPreset GetActiveNotesPreset() =>
+        (_activeNotesPresetIndex >= 0 && _activeNotesPresetIndex < NotesPresets.Count)
+            ? NotesPresets[_activeNotesPresetIndex]
+            : new FontPreset("Match UI Font", null, false, 1.0f, IsPixelFont: true);
+
+    public static bool SetActiveNotesPreset(string presetName)
+    {
+        if (string.IsNullOrWhiteSpace(presetName))
+            return false;
+
+        int index = FindNotesPresetIndex(presetName);
+        if (index < 0)
+            return false;
+
+        if (index != _activeNotesPresetIndex)
+        {
+            UnloadCachedNotesGpuFonts();
+            _activeNotesPresetIndex = index;
+        }
+        _lastPreferredNotesPreset = ActiveNotesPresetName;
+        return true;
+    }
+
+    public static string CycleNotesPreset(int delta)
+    {
+        if (NotesPresets.Count == 0)
+            return "Match UI Font";
+
+        if (NotesPresets.Count == 1)
+            return NotesPresets[0].Name;
+
+        int nextIndex = ((_activeNotesPresetIndex + delta) % NotesPresets.Count + NotesPresets.Count) % NotesPresets.Count;
+        if (nextIndex != _activeNotesPresetIndex)
+        {
+            UnloadCachedNotesGpuFonts();
+            _activeNotesPresetIndex = nextIndex;
+        }
+        _lastPreferredNotesPreset = ActiveNotesPresetName;
+        return ActiveNotesPresetName;
     }
 
     public static bool SetActivePreset(string presetName)
@@ -339,9 +525,77 @@ public static class FontManager
         return Math.Max(0, (int)MathF.Ceiling(measured.X));
     }
 
+    public static int ResolveEffectiveNotesPixelSize(int requestedFontSize)
+    {
+        FontPreset notesPreset = GetActiveNotesPreset();
+        bool compactSystemScript = notesPreset.Name.Equals("Segoe Print", StringComparison.OrdinalIgnoreCase)
+            || notesPreset.Name.Equals("Ink Free", StringComparison.OrdinalIgnoreCase);
+        // Handwriting scripts read cleanly at ~15-17px base on 10px UI metrics
+        int basePx = compactSystemScript
+            ? Math.Clamp(requestedFontSize + 5, 14, 20)
+            : Math.Clamp(requestedFontSize + 6, 15, 22);
+        return Math.Clamp(basePx + Math.Clamp(_fontSizeOffset, -1, 2), 14, 24);
+    }
+
+    public static void DrawNotesText(string text, int x, int y, int fontSize, Color color)
+    {
+        if (string.IsNullOrEmpty(text) || !Raylib.IsWindowReady())
+            return;
+
+        FontPreset notesPreset = GetActiveNotesPreset();
+        if (string.IsNullOrEmpty(notesPreset.FilePath))
+        {
+            DrawText(text, x, y, fontSize, color, denseRow: true);
+            return;
+        }
+
+        int effectivePx = ResolveEffectiveNotesPixelSize(fontSize);
+        int snapX = (int)MathF.Round(x);
+        int snapY = (int)MathF.Round(y);
+
+        if (_isHeadlessMode)
+        {
+            DrawDefaultFont(text, snapX, snapY, effectivePx, color);
+            return;
+        }
+
+        if (!TryGetOrLoadNotesBucketFont(notesPreset.FilePath, effectivePx, notesPreset.IsPixelFont, out Font font))
+        {
+            DrawText(text, snapX, snapY, fontSize, color, denseRow: true);
+            return;
+        }
+
+        int drawY = snapY - 2;
+        Raylib.DrawTextEx(font, text, new Vector2(snapX, drawY), effectivePx, 0.25f, color);
+    }
+
+    public static int MeasureNotesWidth(string text, int fontSize)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+
+        FontPreset notesPreset = GetActiveNotesPreset();
+        if (string.IsNullOrEmpty(notesPreset.FilePath))
+            return MeasureWidth(text, fontSize, denseRow: true);
+
+        int effectivePx = ResolveEffectiveNotesPixelSize(fontSize);
+        if (!Raylib.IsWindowReady())
+            return MeasureHeadlessNotesFallbackWidth(text, effectivePx);
+
+        if (_isHeadlessMode)
+            return MeasureDefaultFontWidth(text, effectivePx);
+
+        if (!TryGetOrLoadNotesBucketFont(notesPreset.FilePath, effectivePx, notesPreset.IsPixelFont, out Font font))
+            return MeasureWidth(text, fontSize, denseRow: true);
+
+        Vector2 measured = Raylib.MeasureTextEx(font, text, effectivePx, 0.25f);
+        return Math.Max(0, (int)MathF.Ceiling(measured.X));
+    }
+
     public static void Shutdown()
     {
         UnloadCachedGpuFonts();
+        UnloadCachedNotesGpuFonts();
         _cachedTtfSpacing = null;
     }
 
@@ -458,14 +712,41 @@ public static class FontManager
             return false;
         }
 
-        ApplyGlyphAtlasContrastBoost(ref loaded, effectivePx, isPixelFont);
+        ApplyGlyphAtlasContrastBoost(ref loaded, effectivePx, isPixelFont, useBilinearFilter: false);
 
         LoadedGpuFonts[effectivePx] = loaded;
         font = loaded;
         return true;
     }
 
-    private static unsafe void ApplyGlyphAtlasContrastBoost(ref Font font, int effectivePx, bool isPixelFont)
+    private static bool TryGetOrLoadNotesBucketFont(string filePath, int effectivePx, bool isPixelFont, out Font font)
+    {
+        if (LoadedNotesGpuFonts.TryGetValue(effectivePx, out font))
+            return true;
+
+        font = default;
+        if (!File.Exists(filePath))
+            return false;
+
+        Font loaded = Raylib.LoadFontEx(filePath, effectivePx, Codepoints, Codepoints.Length);
+        Font defaultFont = Raylib.GetFontDefault();
+        if (loaded.Texture.Id == 0 ||
+            loaded.Texture.Id == defaultFont.Texture.Id ||
+            loaded.GlyphCount <= 0 ||
+            !Raylib.IsFontReady(loaded))
+        {
+            return false;
+        }
+
+        // Smooth print-handwriting TTFs use bilinear filtering so organic curves stay intact; pixel fallbacks stay Point.
+        ApplyGlyphAtlasContrastBoost(ref loaded, effectivePx, isPixelFont, useBilinearFilter: !isPixelFont);
+
+        LoadedNotesGpuFonts[effectivePx] = loaded;
+        font = loaded;
+        return true;
+    }
+
+    private static unsafe void ApplyGlyphAtlasContrastBoost(ref Font font, int effectivePx, bool isPixelFont, bool useBilinearFilter)
     {
         if (font.Texture.Id == 0)
             return;
@@ -484,7 +765,9 @@ public static class FontManager
                     pixels[i] = 255;
                     pixels[i + 1] = 255;
                     pixels[i + 2] = 255;
-                    pixels[i + 3] = isPixelFont ? SnapPixelGlyphAlpha(a) : BoostGlyphAlpha(a);
+                    pixels[i + 3] = isPixelFont
+                        ? SnapPixelGlyphAlpha(a)
+                        : (useBilinearFilter ? BoostNotesGlyphAlpha(a) : BoostGlyphAlpha(a));
                 }
             }
 
@@ -502,7 +785,16 @@ public static class FontManager
         }
 
         _ = effectivePx;
-        Raylib.SetTextureFilter(font.Texture, TextureFilter.Point);
+        Raylib.SetTextureFilter(font.Texture, useBilinearFilter ? TextureFilter.Bilinear : TextureFilter.Point);
+    }
+
+    private static byte BoostNotesGlyphAlpha(byte alpha)
+    {
+        if (alpha == 0)
+            return 0;
+
+        float boosted = MathF.Pow(alpha / 255f, 0.72f) * 255f * 1.12f;
+        return (byte)Math.Clamp((int)MathF.Round(boosted), 0, 255);
     }
 
     private static float GetOrComputeTtfSpacing(FontPreset preset)
@@ -554,6 +846,37 @@ public static class FontManager
         }
 
         LoadedGpuFonts.Clear();
+    }
+
+    private static void UnloadCachedNotesGpuFonts()
+    {
+        if (LoadedNotesGpuFonts.Count == 0)
+            return;
+
+        if (Raylib.IsWindowReady())
+        {
+            foreach (Font font in LoadedNotesGpuFonts.Values)
+            {
+                if (font.Texture.Id != 0)
+                    Raylib.UnloadFont(font);
+            }
+        }
+
+        LoadedNotesGpuFonts.Clear();
+    }
+
+    private static int MeasureHeadlessNotesFallbackWidth(string text, int effectivePx)
+    {
+        float glyphAdvance = MathF.Max(1f, effectivePx * 0.44f);
+        int maxLineWidth = 0;
+        string[] lines = text.Split('\n');
+        for (int l = 0; l < lines.Length; l++)
+        {
+            int px = Math.Max(0, (int)MathF.Ceiling(lines[l].Replace("\r", "", StringComparison.Ordinal).Length * glyphAdvance));
+            if (px > maxLineWidth)
+                maxLineWidth = px;
+        }
+        return maxLineWidth;
     }
 
     private static string NormalizeDefaultBitmapCharacters(string text)

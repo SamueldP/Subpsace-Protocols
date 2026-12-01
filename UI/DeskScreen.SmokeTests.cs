@@ -2686,4 +2686,426 @@ public sealed partial class DeskScreen
             _gameState.SuppressDiskPersistence = prevSuppress;
         }
     }
+
+    internal void SmokeVerifyBuild53Features(
+        ScreenManager screenManager,
+        DebugOverlay debugOverlay,
+        QuartersScreen quartersScreen,
+        PauseMenuOverlay pauseMenu,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = _gameState.SuppressDiskPersistence;
+        bool saved3xPortrait = devDebug.Use3xPortraitInLayoutB;
+        bool savedEnableDrone = config.EnableDockingDrone;
+        string savedNotesPreset = FontManager.ActiveNotesPresetName;
+        int prevFontOff = FontManager.FontSizeOffset;
+
+        _gameState.SuppressDiskPersistence = true;
+
+        try
+        {
+            // -----------------------------------------------------------------
+            // 0. Build 5.2 Polish: Strike display clamp, no right-edge clipping, F1 TEST CHUTE SLATE
+            // -----------------------------------------------------------------
+            _gameState.AdvanceToDay(18);
+            _gameState.SecurityStrikesActive = true;
+            _gameState.SecurityStrikes = 9;
+            string telemetry = debugOverlay.BuildPrimaryTelemetryLine(new VirtualMouseState());
+            if (!telemetry.Contains("S:3/3", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"[5.3] Security Strike telemetry failed 0..3 clamp: '{telemetry}'.");
+            }
+            _validationEngine.AddSecurityStrike(_gameState, 1);
+            if (_gameState.SecurityStrikes != config.MaxStrikesBeforeAudit)
+            {
+                throw new InvalidOperationException($"[5.3] AddSecurityStrike failed to clamp SecurityStrikes to {config.MaxStrikesBeforeAudit} (got {_gameState.SecurityStrikes}).");
+            }
+
+            FontManager.SetFontSizeOffset(3);
+            try
+            {
+                // Verify Covert Mission Slate labels & Inactive Stoker text fit within their pixel bounds at +3 font offset
+                const int slateInnerMaxW = 184 - 42; // slateW(184) - 42 = 142
+                string mHeader = TruncateByPixelWidth("COVERT SLATE", 10, slateInnerMaxW, denseRow: true);
+                string mWarn = TruncateByPixelWidth("AVOID KDF- / BMC-", 10, slateInnerMaxW, denseRow: true);
+                string mFooter = TruncateByPixelWidth("-> BUS / POCKET", 10, slateInnerMaxW, denseRow: true);
+                if (mHeader != "COVERT SLATE" || mWarn != "AVOID KDF- / BMC-" || mFooter != "-> BUS / POCKET")
+                {
+                    throw new InvalidOperationException($"[5.3] Covert Mission Slate label clipped at +3 offset: '{mHeader}' | '{mWarn}' | '{mFooter}'.");
+                }
+
+                string stokerL1 = UiText.TruncateToWidth("STOKER", 10, 90, denseRow: true);
+                string stokerL2 = UiText.TruncateToWidth("DAY 15", 10, 90, denseRow: true);
+                string stokerL3 = UiText.TruncateToWidth("[PLAYTEST]", 10, 90, denseRow: true);
+                if (stokerL1 != "STOKER" || stokerL2 != "DAY 15" || stokerL3 != "[PLAYTEST]")
+                {
+                    throw new InvalidOperationException($"[5.3] Inactive Stoker bay label clipped: '{stokerL1}' / '{stokerL2}' / '{stokerL3}'.");
+                }
+            }
+            finally
+            {
+                FontManager.SetFontSizeOffset(prevFontOff);
+            }
+
+            // Test F1 TEST CHUTE SLATE spawns OP-01 AND injects FTV-719-R as very next ship
+            _gameState.SecurityStrikes = 0;
+            _gameState.PocketItems.Clear();
+            _gameState.ServiceChuteItems.Clear();
+            _gameState.ActiveCovertMissionId = string.Empty;
+            screenManager.SwitchTo(ScreenId.Desk);
+            devDebug.PendingInjectMissionShipNext = false;
+            debugOverlay.IsVisible = true;
+            debugOverlay.HandleInput(new VirtualMouseState
+            {
+                X = 16 + 320,
+                Y = 40 + 544, // PanelX + 304, PanelY + 536: TEST CHUTE SLATE
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            });
+            debugOverlay.IsVisible = false;
+            Update(0.016f, new VirtualMouseState());
+            ShipSpec? nextInjected = _shiftController.TakeNextShip(_gameState, _shipGenerator, config: config);
+            if (!_gameState.ServiceChuteItems.Any(i => i.IsMissionSlate && i.MissionTargetReg == "FTV-719-R") ||
+                nextInjected == null ||
+                !string.Equals(nextInjected.Slate.RegistrationCode, "FTV-719-R", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("[5.3] F1 TEST CHUTE SLATE failed to inject FTV-719-R as very next ship.");
+            }
+            _gameState.ServiceChuteItems.Clear();
+            _gameState.PocketItems.Clear();
+
+            // -----------------------------------------------------------------
+            // 1. Day 18 Mandatory Face Match across 2x & 3x portrait scales + CrudeCrayon
+            // -----------------------------------------------------------------
+            for (int scalePass = 0; scalePass < 2; scalePass++)
+            {
+                bool use3x = scalePass == 1;
+                devDebug.Use3xPortraitInLayoutB = use3x;
+                SyncLayoutFromConfig();
+
+                ShipSpec impostor = _shipGenerator.GenerateDebugStageCShip(_gameState, DebugStageCSpawnKind.FaceImpostor, queueIndex: 20 + scalePass, config: config);
+                StageExactShipForSmokeTest(impostor);
+
+                Rectangle liveRect = GetLivePortraitDestRect();
+                float expectedSize = use3x ? 192f : 128f;
+                if (MathF.Abs(liveRect.Width - expectedSize) > 1.5f || MathF.Abs(liveRect.Height - expectedSize) > 1.5f)
+                {
+                    throw new InvalidOperationException($"[5.3] GetLivePortraitDestRect size mismatch for use3x={use3x}: got {liveRect.Width}x{liveRect.Height}.");
+                }
+                Rectangle holoRect = GetDataSlateHoloPortraitRect();
+                if (holoRect.Width < 40f || holoRect.Height < 40f)
+                {
+                    throw new InvalidOperationException($"[5.3] Invalid DataSlateHoloPortraitRect: {holoRect.Width}x{holoRect.Height}.");
+                }
+
+                // Pair ViewscreenPortrait against DataSlateHoloPortrait -> crimson mismatch & Flagged
+                EvaluateProtocolReviewPair(ReviewTarget.ViewscreenPortrait, ReviewTarget.DataSlateHoloPortrait);
+                _commsQueue.FlushAllImmediately(invokeCallbacks: true);
+                _faultStage = FaultSequenceStage.None;
+                if (!impostor.ProtocolReviewVerified || !impostor.FlaggedInfractions.Contains(ShipInfractionType.PortraitFaceMismatch))
+                {
+                    throw new InvalidOperationException($"[5.3] Face impostor failed Protocol Review detection at use3x={use3x} (note='{_reviewStatusNote}').");
+                }
+
+                // Pair on clean matching ship -> NO FAULT teal auto-off
+                ShipSpec cleanShip = _shipGenerator.GenerateShipForSlot(_gameState, 30 + scalePass, reseedNonce: 5300u, DebugSpawnValidityMode.ForceValid);
+                cleanShip.GroundTruth.UsesStaticViewscreen = false;
+                StageExactShipForSmokeTest(cleanShip);
+                EvaluateProtocolReviewPair(ReviewTarget.ViewscreenPortrait, ReviewTarget.DataSlateHoloPortrait);
+                if (cleanShip.FlaggedInfractions.Count > 0 || _faultStage != FaultSequenceStage.None)
+                {
+                    throw new InvalidOperationException($"[5.3] Clean Day 18 ship falsely flagged face mismatch at use3x={use3x}: '{_reviewStatusNote}'.");
+                }
+            }
+
+            // Verify CrudeCrayon forged holo is also caught in Face Match Protocol Review
+            ShipSpec crayonShip = _shipGenerator.GenerateDebugStageCShip(
+                _gameState, DebugStageCSpawnKind.FaceImpostor, queueIndex: 35, nonce: 1u, config: config, forceCrudeCrayon: true);
+            StageExactShipForSmokeTest(crayonShip);
+            EvaluateProtocolReviewPair(ReviewTarget.ViewscreenPortrait, ReviewTarget.DataSlateHoloPortrait);
+            _commsQueue.FlushAllImmediately(invokeCallbacks: true);
+            _faultStage = FaultSequenceStage.None;
+            if (!crayonShip.ProtocolReviewVerified || !crayonShip.FlaggedInfractions.Contains(ShipInfractionType.CrudeCrayonForgedHolo))
+            {
+                throw new InvalidOperationException("[5.3] CrudeCrayon forged holo failed Protocol Review detection.");
+            }
+
+            // -----------------------------------------------------------------
+            // 2. Broken Camera Protocol (Genuine Waiver vs. Spoofed Camera + EnableDockingDrone)
+            // -----------------------------------------------------------------
+            config.EnableDockingDrone = false;
+            ShipSpec genuineCam = _shipGenerator.GenerateDebugStageCShip(_gameState, DebugStageCSpawnKind.BrokenCameraGenuine, queueIndex: 40, config: config);
+            StageExactShipForSmokeTest(genuineCam);
+            if (!genuineCam.GroundTruth.UsesStaticViewscreen || genuineCam.GroundTruth.ActualCommsPowered)
+            {
+                throw new InvalidOperationException("[5.3] BrokenCameraGenuine did not spawn static unpowered Bridge/Comms.");
+            }
+
+            // Clearing without VISUAL WAIVER must incur a citation penalty
+            DecisionEvaluationResult unwaivedResult = _validationEngine.EvaluateDecision(_gameState, genuineCam, PlayerDecision.GrantAccess, _worldSim, config);
+            if (unwaivedResult.IsAccurate || !unwaivedResult.IsCitation ||
+                !unwaivedResult.ViolationReason.Contains("VISUAL WAIVER", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"[5.3] Clearing genuine broken-camera ship without [VISUAL WAIVER] did not penalize (acc={unwaivedResult.IsAccurate}, cit={unwaivedResult.IsCitation}, reason='{unwaivedResult.ViolationReason}').");
+            }
+            _gameState.SecurityStrikes = 0;
+            _gameState.ClericalWarningsThisShift = 0;
+
+            // Probe Bridge/Comms in SPS -> confirms genuine fault -> click [VISUAL WAIVER] -> clears cleanly!
+            _spsEnabled = true;
+            _spsProbeExtend = 1.0f;
+            if (!TryGetActiveBridgeCommsSpsTarget(out _, out Vector2 genuineCommsCenter))
+            {
+                throw new InvalidOperationException("[5.3] TryGetActiveBridgeCommsSpsTarget returned false on genuine broken camera ship.");
+            }
+            _lastSpsLensRect = new Rectangle(genuineCommsCenter.X - 32f, genuineCommsCenter.Y - 32f, 64f, 64f);
+            UpdateSpsHoldToLock(0.6f, new VirtualMouseState { X = (int)genuineCommsCenter.X, Y = (int)genuineCommsCenter.Y, IsInsideViewport = true, Scale = 1.0f });
+            if (!genuineCam.GroundTruth.GenuineBrokenCameraConfirmedBySps)
+            {
+                throw new InvalidOperationException("[5.3] SPS Bridge/Comms sweep failed to confirm GenuineBrokenCameraConfirmedBySps.");
+            }
+            Rectangle waiverPortRect = GetLivePortraitDestRect();
+            if (!TryHandleHardwarePanelClicks(new VirtualMouseState
+            {
+                X = (int)waiverPortRect.X + 12,
+                Y = (int)(waiverPortRect.Y + waiverPortRect.Height - 13),
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            }) || !genuineCam.Slate.VisualWaiverAuthorized)
+            {
+                throw new InvalidOperationException("[5.3] [VISUAL WAIVER] button failed to stamp VisualWaiverAuthorized.");
+            }
+            DecisionEvaluationResult waivedResult = _validationEngine.EvaluateDecision(_gameState, genuineCam, PlayerDecision.GrantAccess, _worldSim, config);
+            if (!waivedResult.IsAccurate || waivedResult.IsSecurityStrike)
+            {
+                throw new InvalidOperationException("[5.3] GrantAccess with genuine [VISUAL WAIVER] should be valid.");
+            }
+
+            // Spoofed broken camera -> SPS steady cyan lock -> [!] SPOOFED COMMS -> click flags + demands feed + snaps hidden impostor open
+            ShipSpec spoofCam = _shipGenerator.GenerateDebugStageCShip(
+                _gameState, DebugStageCSpawnKind.BrokenCameraSpoofed, queueIndex: 41, nonce: 2u, config: config, forceHiddenImpostorOnSpoofedCam: true);
+            StageExactShipForSmokeTest(spoofCam);
+            _spsEnabled = true;
+            _spsProbeExtend = 1.0f;
+            if (!TryGetActiveBridgeCommsSpsTarget(out _, out Vector2 spoofCommsCenter))
+            {
+                throw new InvalidOperationException("[5.3] TryGetActiveBridgeCommsSpsTarget returned false on spoofed camera ship.");
+            }
+            _lastSpsLensRect = new Rectangle(spoofCommsCenter.X - 32f, spoofCommsCenter.Y - 32f, 64f, 64f);
+            UpdateSpsHoldToLock(0.65f, new VirtualMouseState { X = (int)spoofCommsCenter.X, Y = (int)spoofCommsCenter.Y, IsInsideViewport = true, Scale = 1.0f });
+            if (!_spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.SpoofedComms && !e.IsCooled))
+            {
+                throw new InvalidOperationException("[5.3] SPS Probe failed to lock SpsAnomalyKind.SpoofedComms on powered spoofed Bridge/Comms.");
+            }
+            EvaluateProtocolReviewPair(ReviewTarget.SpsMiniScreenCommsSpoof, ReviewTarget.ViewscreenPortrait);
+            _commsQueue.FlushAllImmediately(invokeCallbacks: true);
+            _faultStage = FaultSequenceStage.None;
+            if (!spoofCam.GroundTruth.CameraSpoofConfronted ||
+                spoofCam.GroundTruth.UsesStaticViewscreen ||
+                !spoofCam.FlaggedInfractions.Contains(ShipInfractionType.SpoofedBrokenCamera))
+            {
+                throw new InvalidOperationException("[5.3] Confronting SpsMiniScreenCommsSpoof failed to expose spoofed camera and snap video feed open.");
+            }
+
+            // Guard Docking Drone strictly behind ConfigFlags.EnableDockingDrone
+            config.EnableDockingDrone = false;
+            int droneBtnX = ViewportInnerX + ViewportInnerW - 88;
+            int droneBtnY = ViewportInnerY + 6;
+            if (TryHandleHardwarePanelClicks(new VirtualMouseState { X = droneBtnX + 10, Y = droneBtnY + 4, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f }))
+            {
+                throw new InvalidOperationException("[5.3] Docking Drone button responded while ConfigFlags.EnableDockingDrone == false.");
+            }
+            config.EnableDockingDrone = true;
+            if (!TryHandleHardwarePanelClicks(new VirtualMouseState { X = droneBtnX + 10, Y = droneBtnY + 4, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f }))
+            {
+                throw new InvalidOperationException("[5.3] Docking Drone button failed to respond when EnableDockingDrone == true.");
+            }
+            config.EnableDockingDrone = false;
+
+            // -----------------------------------------------------------------
+            // 3. Encrypted Subspace Bribes & Kordani IA Sting Tells + Clock-Out Confiscation
+            // -----------------------------------------------------------------
+            _gameState.PactScrip = 100;
+            _gameState.SecurityStrikes = 0;
+            _gameState.ClericalWarningsThisShift = 0;
+            _gameState.BribeOfferedThisShift = false;
+            _gameState.ShiftBribesAcceptedScrip = 0;
+            _gameState.StingCaughtThisShift = false;
+            _gameState.PendingStingConfiscationScrip = 0;
+
+            ShipSpec normalBribe = _shipGenerator.GenerateDebugStageCShip(_gameState, DebugStageCSpawnKind.NormalBribe, queueIndex: 42, config: config);
+            StageExactShipForSmokeTest(normalBribe);
+            if (!TryActivateBribePromptForSmoke(normalBribe))
+            {
+                throw new InvalidOperationException("[5.3] Normal bribe ship failed to arm Comms bribe offer prompt.");
+            }
+            int scripBeforeBribe = _gameState.PactScrip;
+            ClickAcceptBribeForSmoke();
+            _pendingDecision = PlayerDecision.GrantAccess;
+            FinalizeShipResolution();
+            if (_gameState.PactScrip != scripBeforeBribe + normalBribe.Slate.BribeOfferScrip ||
+                _gameState.PendingStingConfiscationScrip != 0 ||
+                _gameState.SecurityStrikes != 0)
+            {
+                throw new InvalidOperationException($"[5.3] Normal bribe resolution payout mismatch (scrip={_gameState.PactScrip}, sting={_gameState.PendingStingConfiscationScrip}, strikes={_gameState.SecurityStrikes}).");
+            }
+
+            // Kordani Internal Affairs Sting -> must inject tells + confiscate at Clock-Out + +2 Strikes + [AUDIT_FLAG]
+            _gameState.BribeOfferedThisShift = false;
+            ShipSpec iaSting = _shipGenerator.GenerateDebugStageCShip(_gameState, DebugStageCSpawnKind.InternalAffairsSting, queueIndex: 43, config: config);
+            if (!iaSting.Slate.IsInternalAffairsSting ||
+                (!iaSting.GroundTruth.HasMilitaryCommsEncryption && !iaSting.GroundTruth.HasConditionMismatchTell))
+            {
+                throw new InvalidOperationException("[5.3] IA Sting ship did not inject subtle tell(s) + Sting flag.");
+            }
+            StageExactShipForSmokeTest(iaSting);
+            if (!TryActivateBribePromptForSmoke(iaSting))
+            {
+                throw new InvalidOperationException("[5.3] IA Sting ship failed to arm Comms bribe prompt.");
+            }
+            ClickAcceptBribeForSmoke();
+            int strikesBeforeStingResolution = _gameState.SecurityStrikes;
+            _pendingDecision = PlayerDecision.GrantAccess;
+            FinalizeShipResolution();
+            if (_gameState.PendingStingConfiscationScrip != iaSting.Slate.BribeOfferScrip ||
+                !_gameState.StingCaughtThisShift ||
+                _gameState.SecurityStrikes != strikesBeforeStingResolution)
+            {
+                throw new InvalidOperationException("[5.3] IA Sting sprang mid-shift instead of deferring confiscation + +2 strikes to Clock-Out Ledger.");
+            }
+
+            EconomyEngine econ = new();
+            _gameState.QuartersPhase = QuartersPhase.Evening;
+            ShiftLedgerSummary ledger = econ.SettleShiftClockOut(_gameState, config);
+            if (!ledger.InternalAffairsStingCaught ||
+                ledger.StingConfiscatedScrip != iaSting.Slate.BribeOfferScrip ||
+                _gameState.SecurityStrikes != 2 ||
+                !_gameState.SecurityLogs.Any(e => e.Tag.Contains("AUDIT_FLAG", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException($"[5.3] Clock-Out IA Sting confiscation/strikes/audit flag failed (caught={ledger.InternalAffairsStingCaught}, conf={ledger.StingConfiscatedScrip}, strikes={_gameState.SecurityStrikes}).");
+            }
+
+            // -----------------------------------------------------------------
+            // 4. "884-D — MY NOTES" Covert TO-DO Tab (Days 1-5 hidden, Day 6+ unlock, Done vs Failed, Notes Font)
+            // -----------------------------------------------------------------
+            _gameState.ResetForNewSave(1);
+            _gameState.AdvanceToDay(3);
+            _gameState.TerminalHackedUnlocked = false;
+            _fieldBooklet.IsOpen = true;
+            _fieldBooklet.SyncWithGameState(_gameState, config);
+            _fieldBooklet.HandleInternalClick(new VirtualMouseState
+            {
+                X = _deskItems[DeskItemId.FieldBooklet].X + 240,
+                Y = _deskItems[DeskItemId.FieldBooklet].Y + 10,
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            }, _deskItems[DeskItemId.FieldBooklet].X, _deskItems[DeskItemId.FieldBooklet].Y, _gameState, config);
+            if (_gameState.BookletActiveTab != 0)
+            {
+                throw new InvalidOperationException("[5.3] Notebook TO-DO tab was accessible on Days 1-5 before TerminalHackedUnlocked!");
+            }
+
+            _gameState.AdvanceToDay(6);
+            _gameState.TerminalHackedUnlocked = true;
+            (string day6Target, _) = ShipGenerator.EnsureDay6IntroTargetAssigned(_gameState);
+            _gameState.ActiveInterceptMissionIds.Add(EconomyEngine.Day6IntroMissionId);
+            _gameState.UpsertCovertTodo(EconomyEngine.Day6IntroMissionId, GameState.FormatCovertTodoShorthand(day6Target, "MNG-", isDelivery: false), 6);
+            _gameState.UpsertCovertTodo("slate_bus_mission_01", GameState.FormatCovertTodoShorthand("FTV-719-R", "FTV-", isDelivery: true), 6);
+            _gameState.MarkCovertTodoCompleted(EconomyEngine.Day6IntroMissionId);
+            _gameState.MarkCovertTodoFailed("slate_bus_mission_01");
+            if (_gameState.CovertTodos.Count != 2 ||
+                _gameState.CovertTodos[0].Status != CovertTodoStatus.Completed ||
+                _gameState.CovertTodos[1].Status != CovertTodoStatus.Failed)
+            {
+                throw new InvalidOperationException("[5.3] CovertTodos failed Done/Failed status tracking.");
+            }
+
+            _gameState.BookletActiveTab = 1;
+            _fieldBooklet.Draw(new VirtualMouseState(), 480, 260, _gameState, config, isTopmost: true);
+
+            // Switch to Day 18 NOTES tab & verify "day18_face_bribes" wraps cleanly across all Notes fonts
+            _gameState.AdvanceToDay(config.DayUnlockFaceBribes);
+            _gameState.BookletActiveTab = 0;
+            _fieldBooklet.SelectPageByTag("day18_face_bribes", _gameState, config);
+            FieldBookletPage day18Page = _fieldBooklet.CurrentPage(_gameState, config);
+            List<string> notesWrapped = UiText.WrapNotes(day18Page.BodyText, 11, FieldBookletWidget.OpenW - 36, maxLines: 9);
+            if (notesWrapped.Count == 0 || !string.Join(" ", notesWrapped).EndsWith(".", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("[5.3] day18_face_bribes failed clean wrapping in Notes handwriting font.");
+            }
+
+            // Cycle through every Notes font preset and draw to confirm zero GPU crashes or missing presets
+            if (FontManager.NotesPresetCount < 2 || FontManager.ActiveGpuFontCount <= 0)
+            {
+                throw new InvalidOperationException("[5.3] Expected >= 2 Notes handwriting font presets loaded in FontManager.");
+            }
+            for (int p = 0; p < FontManager.NotesPresetCount; p++)
+            {
+                FontManager.CycleNotesPreset(1);
+                _fieldBooklet.Draw(new VirtualMouseState(), 480, 260, _gameState, config, isTopmost: true);
+            }
+            FontManager.SetActiveNotesPreset(savedNotesPreset);
+            _fieldBooklet.IsOpen = false;
+        }
+        finally
+        {
+            pauseMenu.Close();
+            devDebug.Use3xPortraitInLayoutB = saved3xPortrait;
+            config.EnableDockingDrone = savedEnableDrone;
+            FontManager.SetActiveNotesPreset(savedNotesPreset);
+            FontManager.SetFontSizeOffset(prevFontOff);
+            SyncLayoutFromConfig();
+            OnExit();
+            _gameState.SuppressDiskPersistence = prevSuppress;
+        }
+    }
+
+    private void StageExactShipForSmokeTest(ShipSpec spec)
+    {
+        SmokeStageShipLoadedAndInspecting(enableSps: false);
+        _activeShip = spec;
+        _phase = EncounterPhase.InspectingSlateAndShip;
+        _slateTelemetry = DataSlateTelemetryState.Loaded;
+        _spsEnabled = false;
+        _spsProbeExtend = 0f;
+        _spsLoggedAnomalies.Clear();
+        _spsLockTarget = SpsAnomalyKind.None;
+        _spsLockProgress = 0f;
+        _bribeState = EncounterBribeState.None;
+        _bribeArmDelayTimer = 0f;
+        _protocolReviewModeActive = false;
+        _reviewFirstSelection = ReviewTarget.None;
+        _faultStage = FaultSequenceStage.None;
+        RebuildActiveShipTextures();
+        RebuildLivePortraitTexture();
+    }
+
+    private bool TryActivateBribePromptForSmoke(ShipSpec spec)
+    {
+        if (spec.Slate.BribeOfferScrip <= 0 || _gameState.BribeOfferedThisShift)
+            return false;
+        _gameState.BribeOfferedThisShift = true;
+        _bribeState = EncounterBribeState.OfferedPending;
+        _bribeArmDelayTimer = 0f;
+        return HasActiveEncryptedBribePromptBar;
+    }
+
+    private void ClickAcceptBribeForSmoke()
+    {
+        GetEncryptedBribeBarRects(out _, out Rectangle acceptRect, out _);
+        TryHandleEncryptedBribeBarClick(new VirtualMouseState
+        {
+            X = (int)(acceptRect.X + acceptRect.Width / 2f),
+            Y = (int)(acceptRect.Y + acceptRect.Height / 2f),
+            IsInsideViewport = true,
+            LeftPressed = true,
+            Scale = 1.0f
+        });
+        if (_bribeState != EncounterBribeState.Accepted)
+            throw new InvalidOperationException("[5.3] Failed to transition Encrypted Bribe prompt to Accepted.");
+    }
 }

@@ -31,6 +31,7 @@ public sealed class DebugOverlay
     private readonly Action? _onShowTutorialNow;
 
     private int _selectedJumpDay = 1;
+    private bool _nextDebugBrokenCamSpoofed;
 
     public bool IsVisible { get; set; }
     internal int SelectedJumpDay => _selectedJumpDay;
@@ -56,7 +57,9 @@ public sealed class DebugOverlay
     {
         int shiftSec = _config.GetShiftDurationSeconds(_gameState.Day);
         string shiftTag = $"{shiftSec}s/{shiftSec / 60}m{shiftSec % 60:D2}s";
-        return $"VM:{mouse.X},{mouse.Y} D{_gameState.Day:D2}({shiftTag}) {_gameState.PactScrip}SC W:{_gameState.ClericalWarningsThisShift}/2 S:{_gameState.SecurityStrikes}/{_config.MaxStrikesBeforeAudit}";
+        int maxStrikes = Math.Max(1, _config.MaxStrikesBeforeAudit);
+        int clampedStrikes = Math.Clamp(_gameState.SecurityStrikes, 0, maxStrikes);
+        return $"VM:{mouse.X},{mouse.Y} D{_gameState.Day:D2}({shiftTag}) {_gameState.PactScrip}SC W:{_gameState.ClericalWarningsThisShift}/2 S:{clampedStrikes}/{maxStrikes}";
     }
 
     public bool HandleInput(VirtualMouseState mouse)
@@ -294,8 +297,9 @@ public sealed class DebugOverlay
             // Row 9 (y = PanelY + 294): Quarters/Audit Playtest Shortcuts (+1 STRIKE, STOKER OVERLOAD, AM/PM -- ZERO PU)
             if (mouse.IsHit(PanelX + 8, PanelY + 294, 134, 20))
             {
-                _gameState.SecurityStrikes++;
-                if (_gameState.SecurityStrikes >= _config.MaxStrikesBeforeAudit)
+                int maxStrikes = Math.Max(1, _config.MaxStrikesBeforeAudit);
+                _gameState.SecurityStrikes = Math.Clamp(_gameState.SecurityStrikes + 1, 0, maxStrikes);
+                if (_gameState.SecurityStrikes >= maxStrikes)
                     _gameState.PendingThreeStrikeAudit = true;
                 _gameState.SaveToDisk();
                 AudioHooks.Play("citation_buzz");
@@ -710,10 +714,79 @@ public sealed class DebugOverlay
                 return true;
             }
 
+            // Right-Hand Sidebar Stage C & Notes Controls (sideX = PanelX + 468, sideW = 180)
+            int sideX = PanelX + 468;
+            int sideW = PanelW - 476;
+            if (mouse.IsHit(sideX, PanelY + 348, 24, 20))
+            {
+                FontManager.CycleNotesPreset(-1);
+                _config.NotesFontPreset = FontManager.ActiveNotesPresetName;
+                _config.TryPersistNotesFontPreset(_gameState.SuppressDiskPersistence);
+                AudioHooks.Play("terminal_key_tab");
+                return true;
+            }
+            if (mouse.IsHit(sideX + sideW - 24, PanelY + 348, 24, 20))
+            {
+                FontManager.CycleNotesPreset(1);
+                _config.NotesFontPreset = FontManager.ActiveNotesPresetName;
+                _config.TryPersistNotesFontPreset(_gameState.SuppressDiskPersistence);
+                AudioHooks.Play("terminal_key_tab");
+                return true;
+            }
+            if (mouse.IsHit(sideX, PanelY + 372, sideW, 20))
+            {
+                _config.EnableDockingDrone = !_config.EnableDockingDrone;
+                AudioHooks.Play("terminal_key_click");
+                return true;
+            }
+            if (mouse.IsHit(sideX, PanelY + 396, sideW, 20))
+            {
+                SpawnStageCShipFromDebug(DebugStageCSpawnKind.FaceImpostor);
+                return true;
+            }
+            if (mouse.IsHit(sideX, PanelY + 420, sideW, 20))
+            {
+                DebugStageCSpawnKind camKind = _nextDebugBrokenCamSpoofed
+                    ? DebugStageCSpawnKind.BrokenCameraSpoofed
+                    : DebugStageCSpawnKind.BrokenCameraGenuine;
+                _nextDebugBrokenCamSpoofed = !_nextDebugBrokenCamSpoofed;
+                SpawnStageCShipFromDebug(camKind);
+                return true;
+            }
+            if (mouse.IsHit(sideX, PanelY + 444, sideW, 20))
+            {
+                _gameState.BribeOfferedThisShift = false;
+                SpawnStageCShipFromDebug(DebugStageCSpawnKind.NormalBribe);
+                return true;
+            }
+            if (mouse.IsHit(sideX, PanelY + 468, sideW, 20))
+            {
+                _gameState.BribeOfferedThisShift = false;
+                SpawnStageCShipFromDebug(DebugStageCSpawnKind.InternalAffairsSting);
+                return true;
+            }
+
             return true;
         }
 
         return false;
+    }
+
+    private void SpawnStageCShipFromDebug(DebugStageCSpawnKind kind)
+    {
+        int faceBribeDay = Math.Clamp(_config.DayUnlockFaceBribes, 1, MaxJumpDay);
+        if (_screenManager.CurrentScreenId == ScreenId.MainMenu || _gameState.Day < faceBribeDay)
+        {
+            _selectedJumpDay = faceBribeDay;
+            JumpToDay(faceBribeDay);
+        }
+        else if (_screenManager.CurrentScreenId != ScreenId.Desk)
+        {
+            _screenManager.SwitchTo(ScreenId.Desk);
+        }
+
+        _devDebug.PendingStageCSpawns.Enqueue(kind);
+        AudioHooks.Play("terminal_key_confirm");
     }
 
     private void CycleFoodSwayTier()
@@ -823,6 +896,10 @@ public sealed class DebugOverlay
             {
                 _gameState.ActiveInterceptMissionIds.Add(Simulation.EconomyEngine.Day6IntroMissionId);
             }
+            _gameState.UpsertCovertTodo(
+                Simulation.EconomyEngine.Day6IntroMissionId,
+                GameState.FormatCovertTodoShorthand(_gameState.Day6IntroTargetReg, "MNG-", isDelivery: false),
+                6);
 
             bool hasBlankSlate =
                 _gameState.PocketItems.Any(i => !i.IsBurnt && i.ItemType == ContrabandPocketItem.TypeBlankDataSlate) ||
@@ -849,13 +926,15 @@ public sealed class DebugOverlay
     {
         EnsureSandboxedIfLeavingMainMenu();
         Data.CovertMissionDatabase db = Data.CovertMissionDatabase.Load();
-        Data.CovertMissionSpec? deliverySpec = db.Missions.FirstOrDefault(m => m.IsDeliveryMission);
+        Data.CovertMissionSpec? deliverySpec =
+            db.Missions.FirstOrDefault(m => m.MissionId.Equals("slate_bus_mission_01", StringComparison.OrdinalIgnoreCase)) ??
+            db.Missions.FirstOrDefault(m => m.IsDeliveryMission);
 
-        string missionId = deliverySpec?.MissionId ?? "ftc_relay_drop";
-        string targetPfx = deliverySpec?.TargetPrefix ?? "FTC-";
-        string targetReg = deliverySpec?.TargetRegistration ?? "FTC-418-C";
-        string targetName = deliverySpec?.TargetShipName ?? "SOLARIS DRIFT";
-        string label = deliverySpec?.SlatePayloadLabel ?? "SEALED RELAY SLATE #9";
+        string missionId = deliverySpec?.MissionId ?? "slate_bus_mission_01";
+        string targetPfx = deliverySpec?.TargetPrefix ?? "FTV-";
+        string targetReg = deliverySpec?.TargetRegistration ?? "FTV-719-R";
+        string targetName = deliverySpec?.TargetShipName ?? "CINDER LARK";
+        string label = deliverySpec?.SlatePayloadLabel ?? "COVERT SLATE [OP-01]";
         string desc = deliverySpec?.PayloadDescription ?? "Pre-loaded single-use subspace navigation override packet.";
 
         _gameState.TerminalHackedUnlocked = true;
@@ -865,6 +944,10 @@ public sealed class DebugOverlay
         _gameState.ActiveCovertTargetShipName = targetName;
         _gameState.ActiveCovertDeliveryDay = _gameState.Day;
         _gameState.DeliveredCovertMissionIds.Remove(missionId);
+        _gameState.UpsertCovertTodo(
+            missionId,
+            GameState.FormatCovertTodoShorthand(targetReg, targetPfx, isDelivery: true),
+            _gameState.Day);
 
         ContrabandPocketItem CreateMissionSlate(string tag) => new()
         {
@@ -886,17 +969,22 @@ public sealed class DebugOverlay
             _gameState.ServiceChuteItems.Add(CreateMissionSlate("dbg_chute_mission"));
         }
 
-        if (_screenManager.CurrentScreenId == ScreenId.Desk &&
-            !_gameState.PocketItems.Any(i => i.IsMissionSlate && !i.IsBurnt))
+        if (_screenManager.CurrentScreenId == ScreenId.Desk)
         {
-            if (_gameState.PocketItems.Count >= _gameState.PocketCapacity && _gameState.PocketCapacity < 3)
+            if (!_gameState.PocketItems.Any(i => i.IsMissionSlate && !i.IsBurnt))
             {
-                _gameState.PocketCapacity = Math.Min(3, _gameState.PocketItems.Count + 1);
+                if (_gameState.PocketItems.Count >= _gameState.PocketCapacity && _gameState.PocketCapacity < 3)
+                {
+                    _gameState.PocketCapacity = Math.Min(3, _gameState.PocketItems.Count + 1);
+                }
+                if (_gameState.PocketItems.Count < _gameState.PocketCapacity)
+                {
+                    _gameState.PocketItems.Add(CreateMissionSlate("dbg_pocket_mission"));
+                }
             }
-            if (_gameState.PocketItems.Count < _gameState.PocketCapacity)
-            {
-                _gameState.PocketItems.Add(CreateMissionSlate("dbg_pocket_mission"));
-            }
+
+            // Inject FTV-719-R as the very next ship in the active shift queue for immediate upload playtesting
+            _devDebug.PendingInjectMissionShipNext = true;
         }
 
         _gameState.SaveToDisk();
@@ -1181,6 +1269,20 @@ public sealed class DebugOverlay
                 lineIdx++;
             }
         }
+
+        UiText.Draw("STAGE C / NOTES (5.3):", sideX, PanelY + 332, 10, Palette.CrtAmberPrimary, denseRow: true);
+        DrawDebugButton(mouse, sideX, PanelY + 348, 24, 20, " <", Palette.CrtAmberPrimary);
+        DrawStepperReadout(sideX + 26, PanelY + 348, sideW - 52, 20, $"NOTES: {FontManager.ActiveNotesPresetName}", Palette.ClearanceTeal);
+        DrawDebugButton(mouse, sideX + sideW - 24, PanelY + 348, 24, 20, " >", Palette.CrtAmberPrimary);
+
+        DrawDebugToggleButton(mouse, sideX, PanelY + 372, sideW, 20,
+            _config.EnableDockingDrone ? "DOCK DRONE: ON" : "DOCK DRONE: OFF",
+            _config.EnableDockingDrone, Palette.ClearanceTeal);
+        DrawDebugButton(mouse, sideX, PanelY + 396, sideW, 20, "SPAWN FACE IMPOSTOR", Palette.AlertCrimson);
+        string camBtnLabel = _nextDebugBrokenCamSpoofed ? "SPAWN CAM (SPOOF)" : "SPAWN CAM (DEAD)";
+        DrawDebugButton(mouse, sideX, PanelY + 420, sideW, 20, camBtnLabel, Palette.CrtAmberPrimary);
+        DrawDebugButton(mouse, sideX, PanelY + 444, sideW, 20, "SPAWN BRIBE", Palette.ClearanceTeal);
+        DrawDebugButton(mouse, sideX, PanelY + 468, sideW, 20, "SPAWN IA STING", Palette.AlertCrimson);
 
         UiText.Draw(UiText.TruncateToWidth($"CPS: {_config.DialogueTypewriterCharsPerSec:0}/{_config.TalkingHeadCharsPerSec:0}", 10, sideW, denseRow: true), sideX, PanelY + 628, 10, Palette.CrtAmberDimmed, denseRow: true);
         UiText.Draw(UiText.TruncateToWidth("[F1/`] CLOSE DEBUG", 10, sideW, denseRow: true), sideX, PanelY + 646, 10, Palette.WeatheredGunmetalEdge, denseRow: true);

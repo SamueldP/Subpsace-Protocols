@@ -1122,12 +1122,14 @@ public sealed class QuartersScreen : IScreen
 
         if (_gameState.SecurityStrikesActive || _gameState.Day >= _config.DayUnlockWarpScanner)
         {
-            Color strkCol = _gameState.SecurityStrikes >= _config.MaxStrikesBeforeAudit
+            int maxStrikes = Math.Max(1, _config.MaxStrikesBeforeAudit);
+            int clampedStrikes = Math.Clamp(_gameState.SecurityStrikes, 0, maxStrikes);
+            Color strkCol = clampedStrikes >= maxStrikes
                 ? Palette.AlertCrimson
-                : (_gameState.SecurityStrikes > 0 ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
-            string strikesText = $"SECURITY STRIKES: {_gameState.SecurityStrikes}/{_config.MaxStrikesBeforeAudit}";
-            UiText.Draw(strikesText, sx, 11, 10, strkCol);
-            sx += Math.Max(188, UiText.MeasureWidth(strikesText, 10) + 18);
+                : (clampedStrikes > 0 ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
+            string strikesText = $"SECURITY STRIKES: {clampedStrikes}/{maxStrikes}";
+            UiText.Draw(strikesText, sx, 11, 10, strkCol, denseRow: true);
+            sx += Math.Max(188, UiText.MeasureWidth(strikesText, 10, denseRow: true) + 18);
         }
 
         string pocketText = $"POCKET: {_gameState.PocketItems.Count}/{_gameState.PocketCapacity}";

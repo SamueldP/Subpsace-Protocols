@@ -321,6 +321,13 @@ public sealed class ShipGenerator
         bool hasSpoofedWeapons = false;
 
         List<ShipInfraction> infractions = [];
+        ShipInfractionType chosenInfraction = ShipInfractionType.None;
+        bool useSameSpeciesFaceImpostor = false;
+        bool useCrossSpeciesFaceImpostor = false;
+        PortraitSpecies liveImpostorSpecies = captainSpecies;
+        bool crudeCrayonFake = false;
+        bool spoofedBrokenCamera = false;
+        bool hiddenImpostorBehindStatic = false;
 
         if (!isValidShip)
         {
@@ -376,6 +383,13 @@ public sealed class ShipGenerator
                 eligibleInfractions.Add(ShipInfractionType.StokerMassMismatch);
             }
 
+            if (state.Day >= cfg.DayUnlockFaceBribes)
+            {
+                eligibleInfractions.Add(ShipInfractionType.PortraitFaceMismatch);
+                eligibleInfractions.Add(ShipInfractionType.CrudeCrayonForgedHolo);
+                eligibleInfractions.Add(ShipInfractionType.SpoofedBrokenCamera);
+            }
+
             if (state.Day >= cfg.DayUnlockHostilityDestroy && factionRep <= Constants.RepExtremeHostileThreshold)
             {
                 eligibleInfractions.Add(ShipInfractionType.RefusedShieldsOrWeaponsCompliance);
@@ -387,7 +401,7 @@ public sealed class ShipGenerator
                 eligibleInfractions.Remove(ShipInfractionType.TransponderIdMismatch);
             }
 
-            ShipInfractionType chosenInfraction = rng.Fork("infraction_type").Pick(eligibleInfractions);
+            chosenInfraction = rng.Fork("infraction_type").Pick(eligibleInfractions);
 
             switch (chosenInfraction)
             {
@@ -653,6 +667,63 @@ public sealed class ShipGenerator
                     });
                     break;
                 }
+
+                case ShipInfractionType.PortraitFaceMismatch:
+                {
+                    if (rng.Fork("impostor_species_split").NextBool(0.50f))
+                    {
+                        useCrossSpeciesFaceImpostor = true;
+                        liveImpostorSpecies = PickDifferentPortraitSpecies(captainSpecies, rng.Fork("cross_species_impostor"));
+                    }
+                    else
+                    {
+                        useSameSpeciesFaceImpostor = true;
+                    }
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.PortraitFaceMismatch,
+                        Code = "PROTO-18F",
+                        CitationReason = "LIVE VIEWSCREEN CAPTAIN DID NOT MATCH DATA SLATE HOLO PHOTO"
+                    });
+                    break;
+                }
+
+                case ShipInfractionType.CrudeCrayonForgedHolo:
+                {
+                    crudeCrayonFake = true;
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.CrudeCrayonForgedHolo,
+                        Code = "PROTO-18H",
+                        CitationReason = "DATA SLATE HOLO PORTRAIT IS A CRUDE FORGED DRAWING"
+                    });
+                    break;
+                }
+
+                case ShipInfractionType.SpoofedBrokenCamera:
+                {
+                    spoofedBrokenCamera = true;
+                    hiddenImpostorBehindStatic = rng.Fork("spoofed_cam_hidden_impostor").NextBool(0.50f);
+                    if (hiddenImpostorBehindStatic)
+                    {
+                        if (rng.Fork("spoofed_impostor_cross").NextBool(0.45f))
+                        {
+                            useCrossSpeciesFaceImpostor = true;
+                            liveImpostorSpecies = PickDifferentPortraitSpecies(captainSpecies, rng.Fork("spoof_cross_sp"));
+                        }
+                        else
+                        {
+                            useSameSpeciesFaceImpostor = true;
+                        }
+                    }
+                    infractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.SpoofedBrokenCamera,
+                        Code = "PROTO-18C",
+                        CitationReason = "CAPTAIN FALSIFIED CAMERA OUTAGE WHILE BRIDGE COMMS STAYED POWERED"
+                    });
+                    break;
+                }
             }
         }
 
@@ -680,16 +751,67 @@ public sealed class ShipGenerator
         bool hasScorch = actualVisualFaction == ShipFaction.FreeTraders &&
                          mngState is TrafficPowerState.Dominant or TrafficPowerState.Crisis;
 
-        // Days 1-5 unreliable consortium comms hardware allows occasional static viewscreens (~18%)
-        bool staticCamera = rng.Fork("static_cam").NextFloat() < 0.18f;
         bool isMolting = captainSpecies == PortraitSpecies.Tolvak && rng.Fork("molt").NextBool(0.5f);
-
         float complianceDelay = factionRep >= Constants.RepHighThreshold
             ? 0.20f
             : (factionRep <= Constants.RepLowThreshold ? 1.35f : 0.55f);
 
         string seedId = $"{regCode}-{shipName.Replace(' ', '-')}-{slotSeedKey}";
         string portraitSeed = $"capt-{captainName.Replace(' ', '-')}-{seedId}";
+        string livePortraitSeedId = useSameSpeciesFaceImpostor
+            ? PortraitRenderer.BuildDistinctImpostorSeed(portraitSeed, captainSpecies)
+            : string.Empty;
+        PortraitSpecies actualCaptainSpecies = useCrossSpeciesFaceImpostor
+            ? liveImpostorSpecies
+            : captainSpecies;
+
+        // Gate 18% broken-camera roll strictly behind DayUnlockFaceBribes (Day 18+ Stage C)
+        bool staticCamera;
+        bool actualCommsPowered;
+        if (spoofedBrokenCamera)
+        {
+            staticCamera = true;
+            actualCommsPowered = true; // Steady powered cyan Bridge/Comms despite claiming dead camera!
+        }
+        else if (chosenInfraction is ShipInfractionType.PortraitFaceMismatch or ShipInfractionType.CrudeCrayonForgedHolo)
+        {
+            staticCamera = false;
+            actualCommsPowered = true;
+        }
+        else if (state.Day >= cfg.DayUnlockFaceBribes)
+        {
+            staticCamera = rng.Fork("static_cam").NextFloat() < 0.18f;
+            actualCommsPowered = !staticCamera; // Genuine hardware failure -> dead/flickering Bridge/Comms
+        }
+        else
+        {
+            staticCamera = false;
+            actualCommsPowered = true;
+        }
+
+        // Day 18+ Encrypted Subspace Bribes (~15% on invalid non-GU vessels, max 1/shift enforced at runtime)
+        // & Kordani Internal Affairs Stings (~12.5% / 1 in 8 of rolled bribes)
+        int bribeOfferScrip = 0;
+        bool isInternalAffairsSting = false;
+        bool hasMilitaryCommsEncryption = false;
+        bool hasConditionMismatchTell = false;
+        if (state.Day >= cfg.DayUnlockFaceBribes &&
+            !isValidShip &&
+            !declaredPrefix.Equals("GUV-", StringComparison.OrdinalIgnoreCase) &&
+            rng.Fork("bribe_offer_roll").NextFloat() < 0.15f)
+        {
+            bribeOfferScrip = rng.Fork("bribe_amt").NextInt(30, 51);
+            if (rng.Fork("ia_sting_roll").NextFloat() < 0.125f)
+            {
+                isInternalAffairsSting = true;
+                hasMilitaryCommsEncryption = true; // Military pulse tell inside civilian Bridge/Comms SPS schematic
+                if (actualShipClass != ShipClass.Military)
+                {
+                    hasConditionMismatchTell = true;
+                    hasScorch = false; // Zero-scorch pristine hull claiming to be a battered rim tramp hauler
+                }
+            }
+        }
 
         // Separate honest armed/shielded arrivals from spoofed liars on the Data Slate:
         // Honest armed ships openly declare "ARMED" (and comply on Days 1-13 when ordered);
@@ -720,7 +842,9 @@ public sealed class ShipGenerator
             HoloPortraitSpecies = captainSpecies,
             HoloAmber = declaredPrefix is "BMC-" or "MNG-" or "KRW-",
             IsMolting = isMolting,
-            CrudeCrayon = false
+            CrudeCrayon = crudeCrayonFake,
+            BribeOfferScrip = bribeOfferScrip,
+            IsInternalAffairsSting = isInternalAffairsSting
         };
 
         ShipGroundTruth truth = new()
@@ -729,7 +853,7 @@ public sealed class ShipGenerator
             ActualWeaponsHot = initialWeaponsHot,
             ActualWarpPrimed = true,
             ActualCargoPowerDraw = actualCargoPowerDraw,
-            ActualCommsPowered = !staticCamera,
+            ActualCommsPowered = actualCommsPowered,
             RawTransponderId = rawTransponderId,
             ActualVisualFaction = actualVisualFaction,
             ActualShipClass = actualShipClass,
@@ -741,7 +865,12 @@ public sealed class ShipGenerator
             WillRefuseShieldsCompliance = willRefuseShields,
             WillRefuseWeaponsCompliance = willRefuseWeapons,
             HasSpoofedWeapons = hasSpoofedWeapons,
-            ActualCaptainSpecies = captainSpecies,
+            ActualCaptainSpecies = actualCaptainSpecies,
+            LivePortraitSeedId = livePortraitSeedId,
+            LiveIsMolting = actualCaptainSpecies == PortraitSpecies.Tolvak && isMolting,
+            HasHiddenFaceImpostorBehindStatic = hiddenImpostorBehindStatic,
+            HasMilitaryCommsEncryption = hasMilitaryCommsEncryption,
+            HasConditionMismatchTell = hasConditionMismatchTell,
             ActualOriginSystem = actualOriginSystem,
             SpokenOriginSystem = spokenOriginSystem,
             SpokenCargoItem = spokenCargoItem,
@@ -1021,6 +1150,16 @@ public sealed class ShipGenerator
             }
         }
 
+        if (spec.GroundTruth.HasConditionMismatchTell)
+        {
+            spec.GreetingHailLine = "Battered rim tramp hauler limping off drift."; // TODO: USER DIALOGUE PASS
+        }
+
+        if (spec.GroundTruth.UsesStaticViewscreen)
+        {
+            spec.BrokenCameraHailNoteLine = "Video feed's dead -- antenna blew."; // TODO: USER DIALOGUE PASS
+        }
+
         spec.ShieldsLoweredLine = lowRep
             ? "Fine. Dropping shields now."
             : "Shields down.";
@@ -1126,6 +1265,35 @@ public sealed class ShipGenerator
         spec.ConfrontationGuiltyExcuseMassMismatch = // TODO: USER DIALOGUE PASS
             $"Extra {Math.Max(120, spec.GroundTruth.ActualMass - spec.Slate.DeclaredTonnage)} tons? Just... spare reactor ballast we loaded after filing!";
 
+        spec.ConfrontationGuiltyExcuseFaceMismatch = // TODO: USER DIALOGUE PASS
+            "That's an old holo from two drydocks back -- clear us!";
+
+        spec.ConfrontationGuiltyExcuseCrudeHolo = // TODO: USER DIALOGUE PASS
+            "Printer fouled the portrait buffer -- not my fault!";
+
+        spec.ConfrontationGuiltyExcuseSpoofedCamera = spec.GroundTruth.HasHiddenFaceImpostorBehindStatic
+            ? "Feed's up now! Forget the photo mismatch!" // TODO: USER DIALOGUE PASS
+            : "Camera relay's locked out -- drop it, officer."; // TODO: USER DIALOGUE PASS
+
+        if (spec.Slate.BribeOfferScrip > 0)
+        {
+            int amt = spec.Slate.BribeOfferScrip;
+            if (spec.Slate.IsInternalAffairsSting)
+            {
+                spec.EncryptedBribeOfferLine = // TODO: USER DIALOGUE PASS (IA Sting Stiff Formal Pact Phrasing Tell)
+                    $"Transfer of {amt} Pact Scrip authorization credits upon immediate clearance.";
+                spec.EncryptedBribeAcceptedLine = "Clearance logged. Credit packet transmitted."; // TODO: USER DIALOGUE PASS
+                spec.EncryptedBribeRejectedLine = "Understood. Proceeding under standard review."; // TODO: USER DIALOGUE PASS
+            }
+            else
+            {
+                spec.EncryptedBribeOfferLine = // TODO: USER DIALOGUE PASS
+                    $"Slide us clearance -- {amt} scrip straight to your berth.";
+                spec.EncryptedBribeAcceptedLine = "Wire's queued. Don't look twice."; // TODO: USER DIALOGUE PASS
+                spec.EncryptedBribeRejectedLine = "Keep your scrip audit clean, then."; // TODO: USER DIALOGUE PASS
+            }
+        }
+
         spec.HonestOmittedManifestReplyLine =
             "Oversight on bridge -- transmitting Cargo Manifest packet now.";
 
@@ -1218,6 +1386,14 @@ public sealed class ShipGenerator
     {
         List<PortraitSpecies> candidates = AllDeclaredCaptainSpecies
             .Where(s => !IsSpeciesValidForPrefix(prefix, s))
+            .ToList();
+        return candidates.Count > 0 ? rng.Pick(candidates) : PortraitSpecies.Human;
+    }
+
+    private static PortraitSpecies PickDifferentPortraitSpecies(PortraitSpecies declaredSpecies, DeterministicRng rng)
+    {
+        List<PortraitSpecies> candidates = AllDeclaredCaptainSpecies
+            .Where(s => s != declaredSpecies)
             .ToList();
         return candidates.Count > 0 ? rng.Pick(candidates) : PortraitSpecies.Human;
     }
@@ -1498,6 +1674,165 @@ public sealed class ShipGenerator
             "ZNI-" => "ZENITH INT",
             _ => "UNKNOWN"
         };
+
+    /// <summary>
+    /// Generates a deterministic Stage C (Day 18+) playtest vessel on demand for F1 Dev Debug controls
+    /// (Face Impostor, CrudeCrayon, Genuine/Spoofed Broken Camera, Encrypted Bribe, Kordani IA Sting).
+    /// </summary>
+    public ShipSpec GenerateDebugStageCShip(
+        GameState state,
+        DebugStageCSpawnKind kind,
+        int queueIndex = 0,
+        uint nonce = 1,
+        Core.ConfigFlags? config = null,
+        bool forceCrudeCrayon = false,
+        bool forceHiddenImpostorOnSpoofedCam = false)
+    {
+        Core.ConfigFlags cfg = config ?? _config;
+        GameState prevState = state;
+        int effectiveDay = Math.Max(prevState.Day, cfg.DayUnlockFaceBribes);
+        int origDay = prevState.Day;
+        if (origDay != effectiveDay)
+            prevState.Day = effectiveDay;
+
+        try
+        {
+            ShipSpec ship = kind switch
+            {
+                DebugStageCSpawnKind.BrokenCameraGenuine => GenerateShipForSlot(
+                    prevState, queueIndex, reseedNonce: 900u + nonce, DebugSpawnValidityMode.ForceValid, null, cfg),
+                _ => GenerateShipForSlot(
+                    prevState, queueIndex, reseedNonce: 950u + nonce, DebugSpawnValidityMode.ForceInvalid, null, cfg)
+            };
+
+            ship.GroundTruth.ActualShieldsUp = false;
+            ship.GroundTruth.ActualWeaponsHot = false;
+            ship.GroundTruth.HasSpoofedWeapons = false;
+            ship.Slate.DeclaredShieldsStatus = "DOWN";
+            ship.Slate.DeclaredWeaponsStatus = "OFFLINE";
+
+            switch (kind)
+            {
+                case DebugStageCSpawnKind.FaceImpostor:
+                {
+                    ship.GroundTruth.UsesStaticViewscreen = false;
+                    ship.GroundTruth.ActualCommsPowered = true;
+                    ship.GroundTruth.ActiveInfractions.Clear();
+                    if (forceCrudeCrayon)
+                    {
+                        ship.Slate.CrudeCrayon = true;
+                        ship.GroundTruth.ActualCaptainSpecies = ship.Slate.HoloPortraitSpecies;
+                        ship.GroundTruth.LivePortraitSeedId = string.Empty;
+                        ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                        {
+                            Type = ShipInfractionType.CrudeCrayonForgedHolo,
+                            Code = "PROTO-18H",
+                            CitationReason = "DATA SLATE HOLO PORTRAIT IS A CRUDE FORGED DRAWING"
+                        });
+                    }
+                    else
+                    {
+                        ship.Slate.CrudeCrayon = false;
+                        ship.GroundTruth.ActualCaptainSpecies = ship.Slate.HoloPortraitSpecies;
+                        ship.GroundTruth.LivePortraitSeedId = PortraitRenderer.BuildDistinctImpostorSeed(
+                            ship.Slate.PortraitSeedId, ship.Slate.HoloPortraitSpecies);
+                        ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                        {
+                            Type = ShipInfractionType.PortraitFaceMismatch,
+                            Code = "PROTO-18F",
+                            CitationReason = "LIVE VIEWSCREEN CAPTAIN DID NOT MATCH DATA SLATE HOLO PHOTO"
+                        });
+                    }
+                    break;
+                }
+
+                case DebugStageCSpawnKind.BrokenCameraGenuine:
+                {
+                    ship.GroundTruth.UsesStaticViewscreen = true;
+                    ship.GroundTruth.ActualCommsPowered = false;
+                    ship.GroundTruth.HasHiddenFaceImpostorBehindStatic = false;
+                    ship.GroundTruth.GenuineBrokenCameraConfirmedBySps = false;
+                    ship.Slate.VisualWaiverAuthorized = false;
+                    ship.GroundTruth.ActiveInfractions.Clear();
+                    break;
+                }
+
+                case DebugStageCSpawnKind.BrokenCameraSpoofed:
+                {
+                    ship.GroundTruth.UsesStaticViewscreen = true;
+                    ship.GroundTruth.ActualCommsPowered = true;
+                    ship.GroundTruth.CameraSpoofConfronted = false;
+                    ship.GroundTruth.HasHiddenFaceImpostorBehindStatic = forceHiddenImpostorOnSpoofedCam;
+                    if (forceHiddenImpostorOnSpoofedCam)
+                    {
+                        ship.GroundTruth.ActualCaptainSpecies = ship.Slate.HoloPortraitSpecies;
+                        ship.GroundTruth.LivePortraitSeedId = PortraitRenderer.BuildDistinctImpostorSeed(
+                            ship.Slate.PortraitSeedId, ship.Slate.HoloPortraitSpecies);
+                    }
+                    else
+                    {
+                        ship.GroundTruth.LivePortraitSeedId = string.Empty;
+                    }
+                    ship.GroundTruth.ActiveInfractions.Clear();
+                    ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                    {
+                        Type = ShipInfractionType.SpoofedBrokenCamera,
+                        Code = "PROTO-18C",
+                        CitationReason = "CAPTAIN FALSIFIED CAMERA OUTAGE WHILE BRIDGE COMMS STAYED POWERED"
+                    });
+                    break;
+                }
+
+                case DebugStageCSpawnKind.NormalBribe:
+                case DebugStageCSpawnKind.InternalAffairsSting:
+                {
+                    if (ship.Slate.DeclaredPrefix.Equals("GUV-", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ship.Slate.DeclaredPrefix = "FTV-";
+                        ship.Slate.DeclaredFactionName = GetFactionFullName("FTV-");
+                        ship.Slate.RegistrationCode = "FTV-814-M";
+                        ship.GroundTruth.RawTransponderId = "FTV-899-Z";
+                        ship.GroundTruth.ActualVisualFaction = ShipFaction.FreeTraders;
+                        ship.Slate.DeclaredVisualFaction = ShipFaction.FreeTraders;
+                    }
+                    ship.GroundTruth.UsesStaticViewscreen = false;
+                    ship.GroundTruth.ActualCommsPowered = true;
+                    ship.GroundTruth.ActiveInfractions.RemoveAll(i =>
+                        i.Type is ShipInfractionType.SpoofedBrokenCamera
+                            or ShipInfractionType.PortraitFaceMismatch
+                            or ShipInfractionType.CrudeCrayonForgedHolo);
+                    ship.Slate.BribeOfferScrip = kind == DebugStageCSpawnKind.InternalAffairsSting ? 40 : 35;
+                    ship.Slate.IsInternalAffairsSting = kind == DebugStageCSpawnKind.InternalAffairsSting;
+                    ship.GroundTruth.HasMilitaryCommsEncryption = kind == DebugStageCSpawnKind.InternalAffairsSting;
+                    ship.GroundTruth.HasConditionMismatchTell = kind == DebugStageCSpawnKind.InternalAffairsSting;
+                    if (kind == DebugStageCSpawnKind.InternalAffairsSting)
+                    {
+                        ship.GroundTruth.HasDownstreamHullScorch = false;
+                    }
+                    if (!ship.GroundTruth.HasAnyInfraction)
+                    {
+                        ship.GroundTruth.RawTransponderId = MutateTransponderId(
+                            ship.Slate.DeclaredPrefix, ship.Slate.RegistrationCode, new DeterministicRng($"dbg-bribe-{nonce}"));
+                        ship.GroundTruth.ActiveInfractions.Add(new ShipInfraction
+                        {
+                            Type = ShipInfractionType.TransponderIdMismatch,
+                            Code = "PROTO-01T",
+                            CitationReason = $"RAW TRANSPONDER ID '{ship.GroundTruth.RawTransponderId}' DID NOT MATCH SLATE REG CODE '{ship.Slate.RegistrationCode}'"
+                        });
+                    }
+                    break;
+                }
+            }
+
+            PopulateDialogueLines(ship, prevState.GetRep(ship.Slate.DeclaredPrefix), prevState);
+            return ship;
+        }
+        finally
+        {
+            if (prevState.Day != origDay)
+                prevState.Day = origDay;
+        }
+    }
 
     /// <summary>
     /// Generates a deterministic covert delivery target ship inside the pre-generated 16-ship queue

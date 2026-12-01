@@ -89,7 +89,10 @@ public static class Program
             Raylib.SetTextureFilter(defaultFont.Texture, TextureFilter.Point);
         }
 
-        FontManager.Initialize(config.UiFontPreset, headlessMode: !Raylib.IsWindowReady());
+        FontManager.Initialize(
+            config.UiFontPreset,
+            headlessMode: !Raylib.IsWindowReady(),
+            preferredNotesPreset: config.NotesFontPreset);
         FontManager.SetFontSizeOffset(config.UiFontSizeOffset);
         AudioHooks.Initialize(headlessMode: isSmokeTest);
         FactionDialoguePool.EnsureLoaded();
@@ -348,6 +351,16 @@ public static class Program
                         debugOverlay,
                         gameState,
                         config);
+                    RunBuild53VerificationSuite(
+                        screenManager,
+                        deskScreen,
+                        quartersScreen,
+                        tutorialOverlay,
+                        pauseMenu,
+                        debugOverlay,
+                        gameState,
+                        config,
+                        devDebug);
 
                     if (!string.IsNullOrWhiteSpace(dumpFramesDir))
                     {
@@ -736,6 +749,8 @@ public static class Program
                 for (int i = 0; i < 180; i++)
                 {
                     ShipSpec s = generator.GenerateShipForSlot(d89PoolState, i, reseedNonce: 9u, DebugSpawnValidityMode.ForceInvalid);
+                    if (s.GroundTruth.UsesStaticViewscreen)
+                        throw new InvalidOperationException($"Day {day} illegally rolled UsesStaticViewscreen before DayUnlockFaceBribes.");
                     ShipInfractionType t = s.GroundTruth.ActiveInfractions[0].Type;
                     seenD89.Add(t);
                     if (t is ShipInfractionType.PrefixHullSilhouetteMismatch
@@ -744,7 +759,10 @@ public static class Program
                         or ShipInfractionType.SpokenCargoDiscrepancy
                         or ShipInfractionType.CargoManifestDiscrepancy
                         or ShipInfractionType.WithheldIllicitCargoManifest
-                        or ShipInfractionType.StokerMassMismatch)
+                        or ShipInfractionType.StokerMassMismatch
+                        or ShipInfractionType.PortraitFaceMismatch
+                        or ShipInfractionType.CrudeCrayonForgedHolo
+                        or ShipInfractionType.SpoofedBrokenCamera)
                     {
                         throw new InvalidOperationException($"Day {day} generated disallowed infraction: {t}");
                     }
@@ -764,6 +782,8 @@ public static class Program
                 for (int i = 0; i < 180; i++)
                 {
                     ShipSpec s = generator.GenerateShipForSlot(d1011State, i, reseedNonce: 13u, DebugSpawnValidityMode.ForceInvalid);
+                    if (s.GroundTruth.UsesStaticViewscreen)
+                        throw new InvalidOperationException($"Day {day} illegally rolled UsesStaticViewscreen before DayUnlockFaceBribes.");
                     ShipInfractionType t = s.GroundTruth.ActiveInfractions[0].Type;
                     seenD1011.Add(t);
                     if (t is ShipInfractionType.UnexplainedCargoPowerDraw
@@ -771,7 +791,10 @@ public static class Program
                         or ShipInfractionType.SpokenCargoDiscrepancy
                         or ShipInfractionType.CargoManifestDiscrepancy
                         or ShipInfractionType.WithheldIllicitCargoManifest
-                        or ShipInfractionType.StokerMassMismatch)
+                        or ShipInfractionType.StokerMassMismatch
+                        or ShipInfractionType.PortraitFaceMismatch
+                        or ShipInfractionType.CrudeCrayonForgedHolo
+                        or ShipInfractionType.SpoofedBrokenCamera)
                     {
                         throw new InvalidOperationException($"Day {day} generated disallowed Day 12+ cargo infraction: {t}.");
                     }
@@ -787,9 +810,14 @@ public static class Program
                 for (int i = 0; i < 260; i++)
                 {
                     ShipSpec s = generator.GenerateShipForSlot(d12State, i, reseedNonce: 17u, DebugSpawnValidityMode.ForceInvalid);
+                    if (s.GroundTruth.UsesStaticViewscreen)
+                        throw new InvalidOperationException($"Day {day} illegally rolled UsesStaticViewscreen before DayUnlockFaceBribes.");
                     ShipInfractionType t = s.GroundTruth.ActiveInfractions[0].Type;
-                    if (t == ShipInfractionType.StokerMassMismatch)
-                        throw new InvalidOperationException($"Day {day} generated disallowed Day 15+ StokerMassMismatch.");
+                    if (t is ShipInfractionType.StokerMassMismatch
+                        or ShipInfractionType.PortraitFaceMismatch
+                        or ShipInfractionType.CrudeCrayonForgedHolo
+                        or ShipInfractionType.SpoofedBrokenCamera)
+                        throw new InvalidOperationException($"Day {day} generated disallowed Day 15+/18+ infraction: {t}.");
                     seenD12.Add(t);
                 }
                 if (day == 12 &&
@@ -800,29 +828,91 @@ public static class Program
                 }
             }
 
-            GameState d15PoolState = new() { Day = Constants.DefaultDayUnlockStoker, PactScrip = 90, SuppressDiskPersistence = true };
-            HashSet<ShipInfractionType> seenD15 = [];
-            bool sawSlagDenseOverweight = false;
-            for (int i = 0; i < 320; i++)
+            for (int day = 15; day <= 17; day++)
             {
-                ShipSpec s = generator.GenerateShipForSlot(d15PoolState, i, reseedNonce: 23u, DebugSpawnValidityMode.ForceInvalid);
-                foreach (ShipInfraction inf in s.GroundTruth.ActiveInfractions)
+                GameState d15PoolState = new() { Day = day, PactScrip = 90, SuppressDiskPersistence = true };
+                HashSet<ShipInfractionType> seenD15 = [];
+                bool sawSlagDenseOverweight = false;
+                for (int i = 0; i < 320; i++)
                 {
-                    seenD15.Add(inf.Type);
-                }
-                if (string.Equals(s.GroundTruth.WaferCargoManifestItem, "Raw Slag Isotope", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (s.GroundTruth.ActualMass <= s.Slate.DeclaredTonnage ||
-                        !s.GroundTruth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.StokerMassMismatch))
+                    ShipSpec s = generator.GenerateShipForSlot(d15PoolState, i, reseedNonce: 23u, DebugSpawnValidityMode.ForceInvalid);
+                    if (s.GroundTruth.UsesStaticViewscreen)
+                        throw new InvalidOperationException($"Day {day} illegally rolled UsesStaticViewscreen before DayUnlockFaceBribes.");
+                    foreach (ShipInfraction inf in s.GroundTruth.ActiveInfractions)
                     {
-                        throw new InvalidOperationException("Day 15+ Raw Slag Isotope (DenseMass) failed to roll overweight physical mass.");
+                        if (inf.Type is ShipInfractionType.PortraitFaceMismatch
+                            or ShipInfractionType.CrudeCrayonForgedHolo
+                            or ShipInfractionType.SpoofedBrokenCamera)
+                        {
+                            throw new InvalidOperationException($"Day {day} generated disallowed Day 18+ infraction: {inf.Type}.");
+                        }
+                        seenD15.Add(inf.Type);
                     }
-                    sawSlagDenseOverweight = true;
+                    if (day == Constants.DefaultDayUnlockStoker &&
+                        string.Equals(s.GroundTruth.WaferCargoManifestItem, "Raw Slag Isotope", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (s.GroundTruth.ActualMass <= s.Slate.DeclaredTonnage ||
+                            !s.GroundTruth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.StokerMassMismatch))
+                        {
+                            throw new InvalidOperationException("Day 15+ Raw Slag Isotope (DenseMass) failed to roll overweight physical mass.");
+                        }
+                        sawSlagDenseOverweight = true;
+                    }
+                }
+                if (day == Constants.DefaultDayUnlockStoker &&
+                    (!seenD15.Contains(ShipInfractionType.StokerMassMismatch) || !sawSlagDenseOverweight))
+                {
+                    throw new InvalidOperationException("Day 15 must unlock StokerMassMismatch and pair Raw Slag Isotope with overweight physical mass.");
                 }
             }
-            if (!seenD15.Contains(ShipInfractionType.StokerMassMismatch) || !sawSlagDenseOverweight)
+
+            // Day 18+ Stage C verification: Face Match, CrudeCrayon Fake, Broken Cam (Genuine vs Spoofed), Bribes & IA Stings
+            GameState d18PoolState = new() { Day = Constants.DefaultDayUnlockFaceBribes, PactScrip = 120, SuppressDiskPersistence = true };
+            HashSet<ShipInfractionType> seenD18 = [];
+            bool sawGenuineStaticCam = false;
+            bool sawSpoofedStaticCam = false;
+            bool sawBribe = false;
+            bool sawSting = false;
+            for (int i = 0; i < 420; i++)
             {
-                throw new InvalidOperationException("Day 15 must unlock StokerMassMismatch and pair Raw Slag Isotope with overweight physical mass.");
+                ShipSpec s = generator.GenerateShipForSlot(d18PoolState, i, reseedNonce: 31u, DebugSpawnValidityMode.ForceInvalid);
+                foreach (ShipInfraction inf in s.GroundTruth.ActiveInfractions)
+                    seenD18.Add(inf.Type);
+                if (s.GroundTruth.UsesStaticViewscreen)
+                {
+                    if (s.GroundTruth.ActualCommsPowered) sawSpoofedStaticCam = true;
+                    else sawGenuineStaticCam = true;
+                }
+                if (s.Slate.BribeOfferScrip > 0)
+                {
+                    sawBribe = true;
+                    if (string.Equals(s.Slate.DeclaredPrefix, "GUV-", StringComparison.OrdinalIgnoreCase) ||
+                        s.Slate.BribeOfferScrip < 30 || s.Slate.BribeOfferScrip > 50)
+                    {
+                        throw new InvalidOperationException($"Day 18 invalid bribe generated (prefix={s.Slate.DeclaredPrefix}, scrip={s.Slate.BribeOfferScrip}).");
+                    }
+                    if (s.Slate.IsInternalAffairsSting) sawSting = true;
+                }
+
+                // Also test mixed Auto pool for genuine broken cameras & stings
+                ShipSpec autoSpec = generator.GenerateShipForSlot(d18PoolState, i + 500, reseedNonce: 47u, DebugSpawnValidityMode.Auto);
+                if (autoSpec.GroundTruth.UsesStaticViewscreen && !autoSpec.GroundTruth.ActualCommsPowered)
+                    sawGenuineStaticCam = true;
+                if (autoSpec.Slate.BribeOfferScrip > 0)
+                {
+                    sawBribe = true;
+                    if (autoSpec.Slate.IsInternalAffairsSting) sawSting = true;
+                }
+            }
+            if (!seenD18.Contains(ShipInfractionType.PortraitFaceMismatch) ||
+                !seenD18.Contains(ShipInfractionType.CrudeCrayonForgedHolo) ||
+                !seenD18.Contains(ShipInfractionType.SpoofedBrokenCamera) ||
+                !sawGenuineStaticCam || !sawSpoofedStaticCam || !sawBribe || !sawSting)
+            {
+                throw new InvalidOperationException(
+                    $"Day 18 Stage C coverage incomplete (face={seenD18.Contains(ShipInfractionType.PortraitFaceMismatch)}, " +
+                    $"crayon={seenD18.Contains(ShipInfractionType.CrudeCrayonForgedHolo)}, spoofInf={seenD18.Contains(ShipInfractionType.SpoofedBrokenCamera)}, " +
+                    $"genCam={sawGenuineStaticCam}, spoofCam={sawSpoofedStaticCam}, bribe={sawBribe}, sting={sawSting}).");
             }
         }
 
@@ -5156,6 +5246,47 @@ public static class Program
         finally
         {
             quartersScreen.SmokeCloseSubOverlays();
+            debugOverlay.IsVisible = false;
+            pauseMenu.Close();
+            tutorialOverlay.ForceCloseSilent();
+            GameState.SaveDirectoryOverride = savedSaveDirOverride;
+            screenManager.UnloadAllScreens();
+            AudioHooks.Initialize(headlessMode: true);
+            AudioHooks.ClearEventHistory();
+            gameState.SuppressDiskPersistence = prevSuppress;
+            if (Directory.Exists(tempSaveDir))
+            {
+                try { Directory.Delete(tempSaveDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static void RunBuild53VerificationSuite(
+        ScreenManager screenManager,
+        DeskScreen deskScreen,
+        QuartersScreen quartersScreen,
+        TutorialOverlay tutorialOverlay,
+        PauseMenuOverlay pauseMenu,
+        DebugOverlay debugOverlay,
+        GameState gameState,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = gameState.SuppressDiskPersistence;
+        string? savedSaveDirOverride = GameState.SaveDirectoryOverride;
+        string tempSaveDir = Path.Combine(Path.GetTempPath(), $"subspace_b53_verify_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempSaveDir);
+        GameState.SaveDirectoryOverride = tempSaveDir;
+        gameState.SuppressDiskPersistence = true;
+
+        try
+        {
+            tutorialOverlay.ForceCloseSilent();
+            deskScreen.SmokeVerifyBuild53Features(screenManager, debugOverlay, quartersScreen, pauseMenu, config, devDebug);
+            Console.WriteLine("[SMOKE 5.3] PASS: Build 5.2 polish, Day 18 Face Match (2x/3x/CrudeCrayon), Broken Cam SPS Waiver vs Spoofed Comms, Bribes/IA Stings & Clock-Out confiscation, Notebook TO-DO tab & handwriting font verified.");
+        }
+        finally
+        {
             debugOverlay.IsVisible = false;
             pauseMenu.Close();
             tutorialOverlay.ForceCloseSilent();

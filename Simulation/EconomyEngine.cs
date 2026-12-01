@@ -60,6 +60,27 @@ public sealed class EconomyEngine
             state.NextDayPowerBrownout = false;
         }
 
+        // Internal Affairs Sting Penalty (accepted sting bribe during shift -> confiscate payout, [AUDIT_FLAG], +2 Strikes clamped to /3)
+        int bribesAccepted = state.ShiftBribesAcceptedScrip;
+        bool stingCaught = state.StingCaughtThisShift;
+        int stingConfiscated = 0;
+        if (stingCaught)
+        {
+            stingConfiscated = Math.Max(0, state.PendingStingConfiscationScrip);
+            state.PactScrip = Math.Max(0, state.PactScrip - stingConfiscated);
+            state.AddSecurityLog("[AUDIT_FLAG]", $"KDF-IA STING CONFISCATION (-{stingConfiscated} SC, +2 STRIKES)", isSuspicious: true);
+            state.SecurityStrikesActive = true;
+            int maxStrikes = Math.Max(1, config.MaxStrikesBeforeAudit);
+            state.SecurityStrikes = Math.Clamp(state.SecurityStrikes + 2, 0, maxStrikes);
+            if (state.SecurityStrikes >= maxStrikes)
+            {
+                state.PendingThreeStrikeAudit = true;
+            }
+            state.StingCaughtThisShift = false;
+            state.PendingStingConfiscationScrip = 0;
+        }
+        state.ShiftBribesAcceptedScrip = 0;
+
         int leaseCost = Math.Max(0, config.BerthLeaseCost);
         bool leasePaid;
         bool leaseDeferred = false;
@@ -112,7 +133,10 @@ public sealed class EconomyEngine
             DebtForeclosureTriggered = foreclosure,
             MissedLeaseCountAfter = state.MissedBerthLeaseCount,
             ResultingNetScrip = state.PactScrip,
-            PendingStokerSabotageAudit = state.PendingStokerBerthSearch
+            PendingStokerSabotageAudit = state.PendingStokerBerthSearch,
+            BribesAcceptedScrip = bribesAccepted,
+            InternalAffairsStingCaught = stingCaught,
+            StingConfiscatedScrip = stingConfiscated
         };
 
         state.LastShiftSummary = summary;
@@ -252,6 +276,9 @@ public sealed class EconomyEngine
             state.ActiveInterceptMissionIds.Add(Day6IntroMissionId);
         }
 
+        string d6Shorthand = GameState.FormatCovertTodoShorthand(state.Day6IntroTargetReg, "MNG-", isDelivery: false);
+        state.UpsertCovertTodo(Day6IntroMissionId, d6Shorthand, state.Day);
+
         state.SaveToDisk();
     }
 
@@ -347,6 +374,10 @@ public sealed class EconomyEngine
             });
 
             state.Deck4UsedEver = true;
+            state.UpsertCovertTodo(
+                spec.MissionId,
+                GameState.FormatCovertTodoShorthand(spec.TargetRegistration, spec.TargetPrefix, isDelivery: true),
+                state.Day);
             RefreshMorningRosterForActiveContracts(state, config);
             state.SaveToDisk();
             return (true, $"ACCEPTED: SEALED {spec.SlatePayloadLabel} DROPS IN 0500 CHUTE TOMORROW.");
@@ -361,6 +392,10 @@ public sealed class EconomyEngine
 
             state.ActiveInterceptMissionIds.Add(spec.MissionId);
             state.Deck4UsedEver = true;
+            state.UpsertCovertTodo(
+                spec.MissionId,
+                GameState.FormatCovertTodoShorthand(spec.TargetRegistration, spec.TargetPrefix, isDelivery: false),
+                state.Day);
             RefreshMorningRosterForActiveContracts(state, config);
             state.SaveToDisk();
             return (true, $"INTERCEPT ACCEPTED ({spec.TargetPrefix}) -- BRING BLANK SLATE TO BOOTH 04.");
@@ -534,6 +569,10 @@ public sealed class EconomyEngine
                     state.ServiceChuteItems.Add(missionSlate);
                 }
 
+                state.UpsertCovertTodo(
+                    spec.MissionId,
+                    GameState.FormatCovertTodoShorthand(spec.TargetRegistration, spec.TargetPrefix, isDelivery: true),
+                    state.Day);
                 RefreshMorningRosterForActiveContracts(state, config);
             }
         }
@@ -667,8 +706,36 @@ public sealed class EconomyEngine
             state.NextDayPowerBrownout = false;
         }
 
-        // 4. Advance Day counter to next Morning Quarters WITHOUT charging Berth Lease a second time
+        // 3.5 Mark missed or expired covert tasks as Failed before advancing to the next morning
         int nextDay = state.Day + 1;
+        if (!string.IsNullOrWhiteSpace(state.ActiveCovertMissionId) &&
+            nextDay > state.ActiveCovertDeliveryDay &&
+            !state.DeliveredCovertMissionIds.Contains(state.ActiveCovertMissionId, StringComparer.OrdinalIgnoreCase))
+        {
+            state.MarkCovertTodoFailed(state.ActiveCovertMissionId);
+            state.ActiveCovertMissionId = string.Empty;
+        }
+
+        if (state.Day == 6 &&
+            state.ActiveInterceptMissionIds.Contains(Day6IntroMissionId, StringComparer.OrdinalIgnoreCase))
+        {
+            bool hasUnburntCopiedSlate = state.PocketItems.Any(i =>
+                    !i.IsBurnt &&
+                    i.ItemType == ContrabandPocketItem.TypeCopiedDataSlate &&
+                    string.Equals(i.TargetShipRegistration, state.Day6IntroTargetReg, StringComparison.OrdinalIgnoreCase)) ||
+                state.VentStashItems.Any(i =>
+                    !i.IsBurnt &&
+                    i.ItemType == ContrabandPocketItem.TypeCopiedDataSlate &&
+                    string.Equals(i.TargetShipRegistration, state.Day6IntroTargetReg, StringComparison.OrdinalIgnoreCase));
+            if (!hasUnburntCopiedSlate)
+            {
+                state.MarkCovertTodoFailed(Day6IntroMissionId);
+                state.ActiveInterceptMissionIds.RemoveAll(id =>
+                    string.Equals(id, Day6IntroMissionId, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        // 4. Advance Day counter to next Morning Quarters WITHOUT charging Berth Lease a second time
         state.AdvanceToDay(nextDay);
         state.QuartersPhase = QuartersPhase.Morning;
 

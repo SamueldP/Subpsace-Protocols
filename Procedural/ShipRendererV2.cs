@@ -3627,8 +3627,11 @@ public static class ShipRendererV2
         {
             if (!commsOnline)
             {
-                if ((x % 2) == 0)
-                    SetHullClipped(buf, hullMask, x, midY, "#475569");
+                // Genuine broken comms array: dead dark conduit with rare erratic static spark on pulse
+                if (pulseBright && (x == r.X + 3 || x == r.Right - 4))
+                    SetHullClipped(buf, hullMask, x, midY, "#64748b");
+                else if ((x % 2) == 0)
+                    SetHullClipped(buf, hullMask, x, midY, "#334155");
                 continue;
             }
 

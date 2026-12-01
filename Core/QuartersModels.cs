@@ -41,6 +41,9 @@ public sealed class ShiftLedgerSummary
     public int MissedLeaseCountAfter { get; set; } = 0;
     public int ResultingNetScrip { get; set; } = 0;
     public bool PendingStokerSabotageAudit { get; set; } = false;
+    public int BribesAcceptedScrip { get; set; } = 0;
+    public bool InternalAffairsStingCaught { get; set; } = false;
+    public int StingConfiscatedScrip { get; set; } = 0;
 
     public ShiftLedgerSummary Clone() => new()
     {
@@ -61,7 +64,10 @@ public sealed class ShiftLedgerSummary
         DebtForeclosureTriggered = DebtForeclosureTriggered,
         MissedLeaseCountAfter = MissedLeaseCountAfter,
         ResultingNetScrip = ResultingNetScrip,
-        PendingStokerSabotageAudit = PendingStokerSabotageAudit
+        PendingStokerSabotageAudit = PendingStokerSabotageAudit,
+        BribesAcceptedScrip = BribesAcceptedScrip,
+        InternalAffairsStingCaught = InternalAffairsStingCaught,
+        StingConfiscatedScrip = StingConfiscatedScrip
     };
 }
 

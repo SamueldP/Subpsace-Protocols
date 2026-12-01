@@ -18,6 +18,9 @@
   "uiFontPreset": "PixelOperatorMono-Bold",
   "uiFontSizeOffset": 0,
 
+  // Active Notebook Handwriting Font Preset (assets/fonts/notes stem, "Segoe Print", "Ink Free", or "Match UI Font")
+  "notesFontPreset": "PatrickHand-Regular",
+
   // Non-blocking CRT Comms Dialogue typewriter streaming speed (chars/sec at 1.0x AnimSpeedMultiplier)
   "dialogueTypewriterCharsPerSec": 65,
 

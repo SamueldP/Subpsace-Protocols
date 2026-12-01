@@ -125,6 +125,44 @@ internal readonly struct PortraitTraitProfile
 /// </summary>
 public static class PortraitRenderer
 {
+    /// <summary>
+    /// Selects a deterministic impostor SeedId within the same species whose major structural traits
+    /// (head geometry, hair/facial hair, eyes/crests) clearly differ from the reference seed.
+    /// </summary>
+    public static string BuildDistinctImpostorSeed(string referenceSeedId, PortraitSpecies species)
+    {
+        _ = species;
+        PortraitTraitProfile orig = PortraitTraitProfile.Roll(new DeterministicRng($"portrait-{referenceSeedId}"));
+        string bestCandidate = $"{referenceSeedId}-impostor-1";
+        int bestScore = -1;
+
+        for (int i = 1; i <= 24; i++)
+        {
+            string candidate = $"{referenceSeedId}-impostor-{i}";
+            PortraitTraitProfile alt = PortraitTraitProfile.Roll(new DeterministicRng($"portrait-{candidate}"));
+            int score = 0;
+            if (alt.HairArchetype != orig.HairArchetype) score += 2;
+            if (alt.FacialHairVariant != orig.FacialHairVariant) score += 2;
+            if (alt.SpeciesSubVariantA != orig.SpeciesSubVariantA) score += 2;
+            if (alt.SpeciesSubVariantB != orig.SpeciesSubVariantB) score += 1;
+            if (Math.Abs(alt.HeadRxDelta - orig.HeadRxDelta) >= 2) score += 1;
+            if (Math.Abs(alt.JawWidthDelta - orig.JawWidthDelta) >= 2) score += 1;
+            if (alt.EyeVariant != orig.EyeVariant) score += 1;
+            if (alt.UniformArchetype != orig.UniformArchetype) score += 1;
+
+            if (score >= 6)
+                return candidate;
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestCandidate = candidate;
+            }
+        }
+
+        return bestCandidate;
+    }
+
     private static readonly string[][] HairRamps =
     [
         ["#090a0f", "#141824", "#222938", "#333d52"], // Jet Black

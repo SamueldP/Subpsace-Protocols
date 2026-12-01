@@ -8,6 +8,15 @@ public enum DebugBrownoutForceMode
     ForceOff = 3
 }
 
+public enum DebugStageCSpawnKind
+{
+    FaceImpostor = 0,
+    BrokenCameraGenuine = 1,
+    BrokenCameraSpoofed = 2,
+    NormalBribe = 3,
+    InternalAffairsSting = 4
+}
+
 /// <summary>
 /// Runtime dev-only playtesting flags and live tuners toggled from the F1 / Backtick Debug Overlay.
 /// Kept strictly separate from persisted GameState.
@@ -70,6 +79,8 @@ public sealed class DevDebugState
     public bool PendingForceEmptyWaferHopper { get; set; } = false;
     public bool PendingResetStokerStrain { get; set; } = false;
     public bool PendingForceStokerOverload { get; set; } = false;
+    public bool PendingInjectMissionShipNext { get; set; } = false;
+    public Queue<DebugStageCSpawnKind> PendingStageCSpawns { get; } = new();
 
     // Live Day 15 Stellar Stoker & Brownout debug telemetry / overrides
     public DebugBrownoutForceMode BrownoutForceMode { get; set; } = DebugBrownoutForceMode.Auto;

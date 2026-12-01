@@ -417,6 +417,18 @@ public sealed partial class DeskScreen
                 if (_activeShip == targetShip)
                 {
                     _portraitStaticFlickerTimer = 0.28f;
+                    if (violationType == ShipInfractionType.SpoofedBrokenCamera &&
+                        targetShip.GroundTruth.UsesStaticViewscreen &&
+                        targetShip.GroundTruth.HasHiddenFaceImpostorBehindStatic)
+                    {
+                        targetShip.GroundTruth.UsesStaticViewscreen = false;
+                        targetShip.GroundTruth.CameraSpoofConfronted = true;
+                        RebuildLivePortraitTexture();
+                    }
+                    else if (violationType == ShipInfractionType.SpoofedBrokenCamera)
+                    {
+                        targetShip.GroundTruth.CameraSpoofConfronted = true;
+                    }
                 }
             });
 
@@ -526,6 +538,21 @@ public sealed partial class DeskScreen
                     : _activeShip.ConfrontationGuiltyExcuseMassMismatch;
                 break;
 
+            case ShipInfractionType.PortraitFaceMismatch:
+                officerPrompt = "Live viewscreen feed does not match your slate holo photo."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationGuiltyExcuseFaceMismatch;
+                break;
+
+            case ShipInfractionType.CrudeCrayonForgedHolo:
+                officerPrompt = "Your slate holo-portrait is forged."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationGuiltyExcuseCrudeHolo;
+                break;
+
+            case ShipInfractionType.SpoofedBrokenCamera:
+                officerPrompt = "Demand video feed."; // TODO: USER DIALOGUE PASS
+                captainExcuse = _activeShip.ConfrontationGuiltyExcuseSpoofedCamera;
+                break;
+
             default:
                 officerPrompt = "Protocol discrepancy verified on your vessel.";
                 captainExcuse = _activeShip.RefusalLine;
@@ -563,6 +590,9 @@ public sealed partial class DeskScreen
             ReviewTarget.WaferWriterModule => IsWaferWriterOperational,
             ReviewTarget.DataSlateMass => IsStokerOperational,
             ReviewTarget.StokerMeasuredMassLed => IsStokerOperational && _stokerMassAnchoredForShip,
+            ReviewTarget.ViewscreenPortrait => IsFaceBribesUnlocked,
+            ReviewTarget.DataSlateHoloPortrait => IsFaceBribesUnlocked,
+            ReviewTarget.SpsMiniScreenCommsSpoof => IsFaceBribesUnlocked,
             _ => false
         };
 
@@ -606,6 +636,13 @@ public sealed partial class DeskScreen
             return true;
         }
 
+        // Single-clicking [!] SPOOFED COMMS directly confronts Viewscreen Portrait -> "Demand video feed."
+        if (hitTarget == ReviewTarget.SpsMiniScreenCommsSpoof && _reviewFirstSelection == ReviewTarget.None)
+        {
+            EvaluateProtocolReviewPair(ReviewTarget.SpsMiniScreenCommsSpoof, ReviewTarget.ViewscreenPortrait);
+            return true;
+        }
+
         if (_reviewFirstSelection == ReviewTarget.None)
         {
             _reviewFirstSelection = hitTarget;
@@ -640,6 +677,13 @@ public sealed partial class DeskScreen
             mouse.IsHit(_layout.FeedBox.X, _layout.FeedBox.Y, _layout.FeedBox.W, _layout.FeedBox.H))
         {
             return ReviewTarget.VisualSignalTransponderId;
+        }
+
+        if (IsReviewTargetUnlocked(ReviewTarget.ViewscreenPortrait) &&
+            IsShipInspectableForReview &&
+            mouse.IsHit(GetLivePortraitDestRect()))
+        {
+            return ReviewTarget.ViewscreenPortrait;
         }
 
         // Clickable Captain Auto-Interrogation Statement inside CRT Comms Log (scroll-aware hitbox)
@@ -689,9 +733,12 @@ public sealed partial class DeskScreen
                 if (entry.IsCooled)
                     continue;
 
-                ReviewTarget rowTarget = entry.Kind == SpsAnomalyKind.HotWeaponMount
-                    ? ReviewTarget.SpsMiniScreenHotWeapons
-                    : ReviewTarget.SpsMiniScreenCargoPower;
+                ReviewTarget rowTarget = entry.Kind switch
+                {
+                    SpsAnomalyKind.HotWeaponMount => ReviewTarget.SpsMiniScreenHotWeapons,
+                    SpsAnomalyKind.SpoofedComms => ReviewTarget.SpsMiniScreenCommsSpoof,
+                    _ => ReviewTarget.SpsMiniScreenCargoPower
+                };
                 if (!IsReviewTargetUnlocked(rowTarget))
                     continue;
 
@@ -751,6 +798,12 @@ public sealed partial class DeskScreen
 
             if (id == DeskItemId.DataSlate && IsShipInspectableForReview && IsSlateReadableForReview)
             {
+                if (IsReviewTargetUnlocked(ReviewTarget.DataSlateHoloPortrait) &&
+                    mouse.IsHit(GetDataSlateHoloPortraitRect()))
+                {
+                    return ReviewTarget.DataSlateHoloPortrait;
+                }
+
                 int rightHotW = item.Width - 78; // 106px
 
                 if (_gameState.Day == 1)
@@ -878,6 +931,87 @@ public sealed partial class DeskScreen
             t is ReviewTarget.ReferenceManualPrefixEntry or ReviewTarget.ReferenceManualSpeciesEntry;
 
         ShipGroundTruth truth = _activeShip.GroundTruth;
+
+        // 0b. Day 18+ Spoofed Broken Camera: SPS Mini-Screen [!] SPOOFED COMMS vs. Viewscreen Portrait (or SPS Lens Conduit)
+        if (IsFaceBribesUnlocked &&
+            (IsPair(ReviewTarget.SpsMiniScreenCommsSpoof, ReviewTarget.ViewscreenPortrait) ||
+             IsPair(ReviewTarget.SpsMiniScreenCommsSpoof, ReviewTarget.SpsLensConduit) ||
+             (IsPair(ReviewTarget.ViewscreenPortrait, ReviewTarget.SpsLensConduit) && truth.UsesStaticViewscreen)))
+        {
+            if (truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.SpoofedBrokenCamera) ||
+                (truth.UsesStaticViewscreen && truth.ActualCommsPowered))
+            {
+                foreach (SpsAnomalyEntry entry in _spsLoggedAnomalies)
+                {
+                    if (entry.Kind == SpsAnomalyKind.SpoofedComms && !entry.IsCooled)
+                    {
+                        entry.WasVerified = true;
+                    }
+                }
+
+                TryTriggerOrReportDuplicateFault(
+                    ShipInfractionType.SpoofedBrokenCamera,
+                    "SPOOFED CAMERA: BRIDGE COMMS POWERED ON SPS",
+                    ReviewTarget.SpsMiniScreenCommsSpoof,
+                    ReviewTarget.ViewscreenPortrait);
+            }
+            else
+            {
+                LogNoDiscrepancyDetected(a, b);
+            }
+            return;
+        }
+
+        // 0c. Day 18+ Mandatory Viewscreen Face Match (Live Viewscreen Portrait vs. Data Slate 64x64 Holo Photo)
+        if (IsFaceBribesUnlocked &&
+            IsPair(ReviewTarget.ViewscreenPortrait, ReviewTarget.DataSlateHoloPortrait))
+        {
+            if (truth.UsesStaticViewscreen)
+            {
+                if (truth.ActualCommsPowered &&
+                    _spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.SpoofedComms && !e.IsCooled))
+                {
+                    TryTriggerOrReportDuplicateFault(
+                        ShipInfractionType.SpoofedBrokenCamera,
+                        "SPOOFED CAMERA: BRIDGE COMMS POWERED ON SPS",
+                        ReviewTarget.SpsMiniScreenCommsSpoof,
+                        ReviewTarget.ViewscreenPortrait);
+                }
+                else
+                {
+                    _protocolReviewModeActive = false;
+                    _reviewFirstSelection = ReviewTarget.None;
+                    _reviewStatusNote = "STATIC FEED -- SWEEP SPS.";
+                    AddSystemLogLine("[REVIEW] VIDEO FEED STATIC -- SWEEP BRIDGE/COMMS ARRAY ON SPS.", CommsTextTone.AmberPrimary);
+                    AudioHooks.Play("terminal_key_click");
+                }
+                return;
+            }
+
+            if (_activeShip.Slate.CrudeCrayon ||
+                truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.CrudeCrayonForgedHolo))
+            {
+                TryTriggerOrReportDuplicateFault(
+                    ShipInfractionType.CrudeCrayonForgedHolo,
+                    "FORGED SLATE HOLO PHOTO (CRUDE DRAWING)",
+                    a, b);
+            }
+            else if (truth.ActualCaptainSpecies != _activeShip.Slate.HoloPortraitSpecies ||
+                     (!string.IsNullOrWhiteSpace(truth.LivePortraitSeedId) &&
+                      !string.Equals(truth.LivePortraitSeedId, _activeShip.Slate.PortraitSeedId, StringComparison.Ordinal)) ||
+                     truth.ActiveInfractions.Any(inf => inf.Type == ShipInfractionType.PortraitFaceMismatch))
+            {
+                TryTriggerOrReportDuplicateFault(
+                    ShipInfractionType.PortraitFaceMismatch,
+                    "FACE IMPOSTOR: LIVE FEED vs SLATE HOLO PHOTO",
+                    a, b);
+            }
+            else
+            {
+                LogNoDiscrepancyDetected(a, b);
+            }
+            return;
+        }
 
         // 0a. Day 15+ Stellar Stoker MEASURED LED vs. Data Slate MASS (or Cargo Manifest Wafer / Data Slate Cargo)
         if (IsPair(ReviewTarget.StokerMeasuredMassLed, ReviewTarget.DataSlateMass) ||
@@ -1307,8 +1441,73 @@ public sealed partial class DeskScreen
             ReviewTarget.WaferWriterModule => "WAFER WRITER DEMUX",
             ReviewTarget.DataSlateMass => "SLATE DECLARED MASS",
             ReviewTarget.StokerMeasuredMassLed => "STOKER MEASURED LED",
+            ReviewTarget.ViewscreenPortrait => "VIEWSCREEN FEED",
+            ReviewTarget.DataSlateHoloPortrait => "SLATE HOLO PHOTO",
+            ReviewTarget.SpsMiniScreenCommsSpoof => "SPS LOG: SPOOFED COMMS",
             _ => "NONE"
         };
+
+    private void GetEncryptedBribeBarRects(out Rectangle barRect, out Rectangle acceptBtn, out Rectangle rejectBtn)
+    {
+        DeskRect tr = _layout.Transcript;
+        int bx = tr.X + 4;
+        int by = tr.Bottom - 25;
+        int bw = tr.W - ScrollbarW - 8;
+        const int bh = 22;
+        barRect = new Rectangle(bx, by, bw, bh);
+
+        const int btnW = 66;
+        const int btnH = 16;
+        int btnY = by + 3;
+        rejectBtn = new Rectangle(bx + bw - btnW - 4, btnY, btnW, btnH);
+        acceptBtn = new Rectangle(rejectBtn.X - btnW - 4, btnY, btnW, btnH);
+    }
+
+    private bool TryHandleEncryptedBribeBarClick(VirtualMouseState mouse)
+    {
+        if (!HasActiveEncryptedBribePromptBar || _protocolReviewModeActive || _bribeArmDelayTimer > 0f || _activeShip == null)
+            return false;
+
+        GetEncryptedBribeBarRects(out Rectangle barRect, out Rectangle acceptBtn, out Rectangle rejectBtn);
+        if (!mouse.IsHit(barRect))
+            return false;
+
+        if (_bribeState == EncounterBribeState.OfferedPending)
+        {
+            if (mouse.IsHit(acceptBtn))
+            {
+                _bribeState = EncounterBribeState.Accepted;
+                AudioHooks.Play("terminal_key_confirm");
+                AddSystemLogLine($"[ENC-CH] BRIBE ARMED: +{_activeShip.Slate.BribeOfferScrip} SC ON GRANT ACCESS.", CommsTextTone.AmberPrimary);
+                if (!string.IsNullOrWhiteSpace(_activeShip.EncryptedBribeAcceptedLine))
+                {
+                    EnqueueCaptainLine($"CAPT: \"{_activeShip.EncryptedBribeAcceptedLine}\"", CommsTextTone.AmberDimmed, suppressAutoReceivingLag: true);
+                }
+                return true;
+            }
+
+            if (mouse.IsHit(rejectBtn))
+            {
+                _bribeState = EncounterBribeState.Rejected;
+                AudioHooks.Play("terminal_key_click");
+                AddSystemLogLine("[ENC-CH] ENCRYPTED BRIBE REJECTED.", CommsTextTone.ClearanceTeal);
+                if (!string.IsNullOrWhiteSpace(_activeShip.EncryptedBribeRejectedLine))
+                {
+                    EnqueueCaptainLine($"CAPT: \"{_activeShip.EncryptedBribeRejectedLine}\"", CommsTextTone.AmberDimmed, suppressAutoReceivingLag: true);
+                }
+                return true;
+            }
+        }
+        else if (_bribeState == EncounterBribeState.Accepted && mouse.IsHit(rejectBtn))
+        {
+            _bribeState = EncounterBribeState.Rejected;
+            AudioHooks.Play("terminal_key_click");
+            AddSystemLogLine("[ENC-CH] BRIBE CANCELED -- STANDARD PROTOCOL REVIEW.", CommsTextTone.ClearanceTeal);
+            return true;
+        }
+
+        return false;
+    }
 
     // =========================================================================
     // Thematic CRT Dialogue Transcript Scrolling & Click-to-Finish (w = 16 amber pixel scrollbar)
@@ -1397,7 +1596,10 @@ public sealed partial class DeskScreen
     private void DrawCrtCommsDialogueLog(VirtualMouseState mouse)
     {
         DeskRect tr = _layout.Transcript;
-        int visibleRows = _layout.TranscriptVisibleRows;
+        bool bribeBarVisible = HasActiveEncryptedBribePromptBar;
+        int visibleRows = bribeBarVisible
+            ? Math.Max(3, _layout.TranscriptVisibleRows - 2)
+            : _layout.TranscriptVisibleRows;
         bool faultLocked = HasActiveProtocolFaultTrace;
 
         Raylib.DrawRectangle(tr.X, tr.Y, tr.W, tr.H, Palette.DeepSpaceVoid);
@@ -1487,6 +1689,62 @@ public sealed partial class DeskScreen
         }
 
         DrawThematicCrtScrollbar(mouse, wrapped.Count, maxTop, visibleRows);
+
+        if (bribeBarVisible && _activeShip != null)
+        {
+            GetEncryptedBribeBarRects(out Rectangle barRect, out Rectangle acceptBtn, out Rectangle rejectBtn);
+            int bx = (int)barRect.X;
+            int by = (int)barRect.Y;
+            int bw = (int)barRect.Width;
+            int bh = (int)barRect.Height;
+            bool armed = _bribeState == EncounterBribeState.Accepted;
+
+            Raylib.DrawRectangle(bx, by, bw, bh, armed ? new Color(36, 26, 12, 245) : Palette.OutlineVoid);
+            Raylib.DrawRectangleLines(bx, by, bw, bh, armed ? Palette.CrtAmberPrimary : Palette.OxidizedBronzeWorn);
+
+            int textMaxW = (int)acceptBtn.X - bx - 8;
+            string bribeLabel = armed
+                ? $"BRIBE ARMED (+{_activeShip.Slate.BribeOfferScrip} SC)"
+                : $"ENC BRIBE: +{_activeShip.Slate.BribeOfferScrip} SC";
+            UiText.Draw(
+                UiText.TruncateToWidth(bribeLabel, 10, Math.Max(40, textMaxW), denseRow: true),
+                bx + 6, by + 6, 10, Palette.CrtAmberPrimary, denseRow: true);
+
+            if (!armed)
+            {
+                bool accHov = !_protocolReviewModeActive && _bribeArmDelayTimer <= 0f && mouse.IsHit(acceptBtn);
+                Raylib.DrawRectangle((int)acceptBtn.X, (int)acceptBtn.Y, (int)acceptBtn.Width, (int)acceptBtn.Height,
+                    accHov ? Palette.OxidizedBronzeShadow : Palette.WeatheredGunmetalMid);
+                Raylib.DrawRectangleLines((int)acceptBtn.X, (int)acceptBtn.Y, (int)acceptBtn.Width, (int)acceptBtn.Height,
+                    accHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal);
+                const string accTxt = "[ACCEPT]";
+                int aw = UiText.MeasureWidth(accTxt, 10, denseRow: true);
+                UiText.Draw(accTxt, (int)acceptBtn.X + ((int)acceptBtn.Width - aw) / 2, (int)acceptBtn.Y + 3, 10,
+                    accHov ? Palette.CrtAmberPrimary : Palette.ClearanceTeal, denseRow: true);
+
+                bool rejHov = !_protocolReviewModeActive && _bribeArmDelayTimer <= 0f && mouse.IsHit(rejectBtn);
+                Raylib.DrawRectangle((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                    rejHov ? Palette.BrownDwarfGlowDeep : Palette.WeatheredGunmetalMid);
+                Raylib.DrawRectangleLines((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                    rejHov ? Palette.AlertCrimson : Palette.WeatheredGunmetalEdge);
+                const string rejTxt = "[REJECT]";
+                int rw = UiText.MeasureWidth(rejTxt, 10, denseRow: true);
+                UiText.Draw(rejTxt, (int)rejectBtn.X + ((int)rejectBtn.Width - rw) / 2, (int)rejectBtn.Y + 3, 10,
+                    rejHov ? Palette.AlertCrimson : Palette.CrtAmberDimmed, denseRow: true);
+            }
+            else
+            {
+                bool canHov = !_protocolReviewModeActive && mouse.IsHit(rejectBtn);
+                Raylib.DrawRectangle((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                    canHov ? Palette.BrownDwarfGlowDeep : Palette.WeatheredGunmetalMid);
+                Raylib.DrawRectangleLines((int)rejectBtn.X, (int)rejectBtn.Y, (int)rejectBtn.Width, (int)rejectBtn.Height,
+                    canHov ? Palette.AlertCrimson : Palette.CrtAmberPrimary);
+                const string canTxt = "[CANCEL]";
+                int cw = UiText.MeasureWidth(canTxt, 10, denseRow: true);
+                UiText.Draw(canTxt, (int)rejectBtn.X + ((int)rejectBtn.Width - cw) / 2, (int)rejectBtn.Y + 3, 10,
+                    canHov ? Palette.AlertCrimson : Palette.CrtAmberPrimary, denseRow: true);
+            }
+        }
 
         float crtCollapseT = Math.Clamp((ClockOutPowerDownProgress - 0.06f) / 0.28f, 0f, 1f);
         if (crtCollapseT > 0.001f)
@@ -1637,14 +1895,24 @@ public sealed partial class DeskScreen
                 return strip.IsVisible;
             case ReviewTarget.SpsMiniScreenHotWeapons:
             case ReviewTarget.SpsMiniScreenCargoPower:
+            case ReviewTarget.SpsMiniScreenCommsSpoof:
             {
-                SpsAnomalyKind kind = target == ReviewTarget.SpsMiniScreenHotWeapons
-                    ? SpsAnomalyKind.HotWeaponMount
-                    : SpsAnomalyKind.VioletCargoPower;
+                SpsAnomalyKind kind = target switch
+                {
+                    ReviewTarget.SpsMiniScreenHotWeapons => SpsAnomalyKind.HotWeaponMount,
+                    ReviewTarget.SpsMiniScreenCommsSpoof => SpsAnomalyKind.SpoofedComms,
+                    _ => SpsAnomalyKind.VioletCargoPower
+                };
                 int rowIdx = Math.Max(0, _spsLoggedAnomalies.FindIndex(e => e.Kind == kind && !e.IsCooled));
                 rect = new Rectangle(SpsMiniX + 4, SpsMiniY + 24 + rowIdx * 36, SpsMiniW - 8, 30);
                 return true;
             }
+            case ReviewTarget.ViewscreenPortrait:
+                rect = GetLivePortraitDestRect();
+                return true;
+            case ReviewTarget.DataSlateHoloPortrait:
+                rect = GetDataSlateHoloPortraitRect();
+                return true;
             case ReviewTarget.DataSlatePrefix:
                 rect = _gameState.Day == 1
                     ? new Rectangle(sx + 73, sy + 22, rightHotW, 30)

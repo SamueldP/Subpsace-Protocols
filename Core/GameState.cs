@@ -3,6 +3,29 @@ using System.Text.Json.Serialization;
 
 namespace SubspaceProtocols.Core;
 
+public enum CovertTodoStatus
+{
+    Active = 0,
+    Completed = 1,
+    Failed = 2
+}
+
+public sealed class CovertTodoEntry
+{
+    public string TaskId { get; set; } = string.Empty;
+    public string ShorthandText { get; set; } = string.Empty;
+    public CovertTodoStatus Status { get; set; } = CovertTodoStatus.Active;
+    public int DayAdded { get; set; } = 1;
+
+    public CovertTodoEntry Clone() => new()
+    {
+        TaskId = TaskId,
+        ShorthandText = ShorthandText,
+        Status = Status,
+        DayAdded = DayAdded
+    };
+}
+
 public enum HungerTier
 {
     LowNoFood = 0,           // Dry Ration Bricks (10 SC) / No Food 2+ days -- Max SPS cursor sway
@@ -235,6 +258,9 @@ public sealed class GameState
     public QuartersPhase QuartersPhase { get; set; } = QuartersPhase.Morning;
     public int ShipsProcessedToday { get; set; } = 0;
     public bool BribeOfferedThisShift { get; set; } = false;
+    public int ShiftBribesAcceptedScrip { get; set; } = 0;
+    public bool StingCaughtThisShift { get; set; } = false;
+    public int PendingStingConfiscationScrip { get; set; } = 0;
     public int ShiftStartScrip { get; set; } = 45;
     public int ShiftGrossPayEarned { get; set; } = 0;
     public int ShiftClericalFinesPaid { get; set; } = 0;
@@ -367,9 +393,13 @@ public sealed class GameState
     // 11. Reusable Playtest Tutorial Event Hook Tracker (persisted per save, reset on New Game)
     public TutorialFlags TutorialFlags { get; set; } = new();
 
-    // 11b. Synchronized "884-D — MY NOTES" Field Booklet Page & Seen-Page Count
+    // 11b. Synchronized "884-D — MY NOTES" Field Booklet Tabs, Page & Covert "TO-DO" Shorthand List
     public int ActiveBookletPageIndex { get; set; } = 0;
     public int SeenBookletPageCount { get; set; } = 0;
+    public int BookletActiveTab { get; set; } = 0;
+    public int BookletTodoPageIndex { get; set; } = 0;
+    public bool HasUnreadBookletTodo { get; set; } = false;
+    public List<CovertTodoEntry> CovertTodos { get; set; } = [];
 
     // 12. Persisted Campaign Encounter History Log (all 28 days, atomic inside save_slot_X.json)
     [JsonPropertyName("encounterHistory")]
@@ -558,6 +588,74 @@ public sealed class GameState
 
         TutorialFlags ??= new TutorialFlags();
         EncounterHistory ??= [];
+        CovertTodos ??= [];
+    }
+
+    public static string FormatCovertTodoShorthand(string? targetReg, string? targetPrefix, bool isDelivery)
+    {
+        string target = !string.IsNullOrWhiteSpace(targetReg)
+            ? targetReg.Trim()
+            : (!string.IsNullOrWhiteSpace(targetPrefix)
+                ? $"{targetPrefix.Trim().TrimEnd('-')} vessel"
+                : "contact vessel");
+        string action = isDelivery ? "drop slate" : "copy";
+        return $"{target} \u2014 {action}";
+    }
+
+    public void UpsertCovertTodo(string taskId, string shorthandText, int dayAdded)
+    {
+        if (string.IsNullOrWhiteSpace(taskId) || string.IsNullOrWhiteSpace(shorthandText))
+            return;
+
+        CovertTodos ??= [];
+        CovertTodoEntry? existing = CovertTodos.FirstOrDefault(
+            t => t.TaskId.Equals(taskId, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            if (existing.Status == CovertTodoStatus.Active)
+            {
+                existing.ShorthandText = shorthandText;
+            }
+            return;
+        }
+
+        CovertTodos.Add(new CovertTodoEntry
+        {
+            TaskId = taskId,
+            ShorthandText = shorthandText,
+            Status = CovertTodoStatus.Active,
+            DayAdded = Math.Max(1, dayAdded)
+        });
+        if (BookletActiveTab != 1)
+        {
+            HasUnreadBookletTodo = true;
+        }
+    }
+
+    public void MarkCovertTodoCompleted(string? taskId)
+    {
+        if (string.IsNullOrWhiteSpace(taskId) || CovertTodos == null)
+            return;
+
+        CovertTodoEntry? entry = CovertTodos.FirstOrDefault(
+            t => t.TaskId.Equals(taskId, StringComparison.OrdinalIgnoreCase));
+        if (entry != null)
+        {
+            entry.Status = CovertTodoStatus.Completed;
+        }
+    }
+
+    public void MarkCovertTodoFailed(string? taskId)
+    {
+        if (string.IsNullOrWhiteSpace(taskId) || CovertTodos == null)
+            return;
+
+        CovertTodoEntry? entry = CovertTodos.FirstOrDefault(
+            t => t.TaskId.Equals(taskId, StringComparison.OrdinalIgnoreCase));
+        if (entry != null && entry.Status != CovertTodoStatus.Completed)
+        {
+            entry.Status = CovertTodoStatus.Failed;
+        }
     }
 
     public int GetRep(string prefix) =>
@@ -598,6 +696,9 @@ public sealed class GameState
         QuartersPhase = QuartersPhase.Morning;
         ShipsProcessedToday = 0;
         BribeOfferedThisShift = false;
+        ShiftBribesAcceptedScrip = 0;
+        StingCaughtThisShift = false;
+        PendingStingConfiscationScrip = 0;
         ShiftStartScrip = 45;
         ShiftGrossPayEarned = 0;
         ShiftClericalFinesPaid = 0;
@@ -680,6 +781,10 @@ public sealed class GameState
         TutorialFlags = new TutorialFlags();
         ActiveBookletPageIndex = 0;
         SeenBookletPageCount = 0;
+        BookletActiveTab = 0;
+        BookletTodoPageIndex = 0;
+        HasUnreadBookletTodo = false;
+        CovertTodos.Clear();
 
         RepScore.Clear();
         PowerScore.Clear();
@@ -703,6 +808,9 @@ public sealed class GameState
         QuartersPhase = src.QuartersPhase;
         ShipsProcessedToday = src.ShipsProcessedToday;
         BribeOfferedThisShift = src.BribeOfferedThisShift;
+        ShiftBribesAcceptedScrip = src.ShiftBribesAcceptedScrip;
+        StingCaughtThisShift = src.StingCaughtThisShift;
+        PendingStingConfiscationScrip = src.PendingStingConfiscationScrip;
         ShiftStartScrip = src.ShiftStartScrip;
         ShiftGrossPayEarned = src.ShiftGrossPayEarned;
         ShiftClericalFinesPaid = src.ShiftClericalFinesPaid;
@@ -793,6 +901,10 @@ public sealed class GameState
         TutorialFlags = (src.TutorialFlags ?? new TutorialFlags()).Clone();
         ActiveBookletPageIndex = Math.Max(0, src.ActiveBookletPageIndex);
         SeenBookletPageCount = Math.Max(0, src.SeenBookletPageCount);
+        BookletActiveTab = Math.Clamp(src.BookletActiveTab, 0, 1);
+        BookletTodoPageIndex = Math.Max(0, src.BookletTodoPageIndex);
+        HasUnreadBookletTodo = src.HasUnreadBookletTodo;
+        CovertTodos = src.CovertTodos?.Select(t => t.Clone()).ToList() ?? [];
 
         RepScore = new Dictionary<string, int>(src.RepScore, StringComparer.OrdinalIgnoreCase);
         PowerScore = new Dictionary<string, int>(src.PowerScore, StringComparer.OrdinalIgnoreCase);
@@ -821,6 +933,9 @@ public sealed class GameState
         ShiftGrossPayEarned = 0;
         ShiftClericalFinesPaid = 0;
         BribeOfferedThisShift = false;
+        ShiftBribesAcceptedScrip = 0;
+        StingCaughtThisShift = false;
+        PendingStingConfiscationScrip = 0;
         TonightRationOrder = NightlyRationOrder.None;
 
         SecurityStrikesActive = Day >= Constants.DefaultDayUnlockWarpScanner;
@@ -892,11 +1007,17 @@ public sealed class GameState
             (Day == Constants.DefaultDayUnlockManualPart1 && t == "day8_manual") ||
             (Day == Constants.DefaultDayUnlockManualHulls && t == "day10_hulls") ||
             (Day == Constants.DefaultDayUnlockWaferCargo && t == "day12_cargo") ||
-            (Day == Constants.DefaultDayUnlockStoker && t == "day15_stoker"));
+            (Day == Constants.DefaultDayUnlockStoker && t == "day15_stoker") ||
+            (Day == Constants.DefaultDayUnlockFaceBribes && t == "day18_face_bribes"));
 
         if (Day >= 7)
         {
             TerminalHackedUnlocked = true;
+        }
+        if (!TerminalHackedUnlocked)
+        {
+            BookletActiveTab = 0;
+            HasUnreadBookletTodo = false;
         }
 
         SaveToDisk();
