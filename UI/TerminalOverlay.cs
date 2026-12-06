@@ -36,7 +36,7 @@ public sealed class TerminalOverlay
     [
         (88, 196, "MESSAGES", false),
         (292, 196, "FORUM", false),
-        (496, 196, "PACT REQ", false),
+        (496, 196, "SUPPLIES", false),
         (716, 212, "CRYPTOGRAPHY", true),
         (936, 200, "DECK 4", true)
     ];
@@ -550,6 +550,23 @@ public sealed class TerminalOverlay
                 _activeTab = 3;
                 AudioHooks.Play("terminal_key_tab");
                 return;
+            }
+        }
+        else if (selectedMail != null && !selectedMail.IsEncrypted && selectedMail.HasPendingDecision)
+        {
+            for (int i = 0; i < selectedMail.ReplyChoices.Count; i++)
+            {
+                if (TryGetDecisionButtonRect(selectedMail.ReplyChoices.Count, i, out int bx, out int by, out int bw, out int bh) &&
+                    mouse.IsHit(bx, by, bw, bh))
+                {
+                    TerminalEmailChoice choice = selectedMail.ReplyChoices[i];
+                    var (applied, confirmation) = _economy.ApplyEmailDecisionChoice(
+                        _gameState, selectedMail.EmailId, choice.ChoiceId, isPassiveDefault: false, _config);
+                    SetStatus(confirmation, isError: !applied);
+                    RefreshForumThreads();
+                    AudioHooks.Play(applied ? "terminal_key_confirm" : "terminal_error");
+                    return;
+                }
             }
         }
     }
@@ -1198,7 +1215,10 @@ public sealed class TerminalOverlay
             }
 
             List<string> bodyLines = WrapMultilineText(StripAuthoringTodoTags(activeMail.Body), 10, ReaderW - 48);
-            int visibleRows = (activeMail.IsEncrypted && _gameState.TerminalHackedUnlocked) ? 21 : 26;
+            bool showDecryptFooter = activeMail.IsEncrypted && _gameState.TerminalHackedUnlocked;
+            bool showDecisionFooter = !activeMail.IsEncrypted && activeMail.ReplyChoices.Count > 0;
+            bool showDecisionGrid = showDecisionFooter && activeMail.HasPendingDecision && activeMail.ReplyChoices.Count >= 4;
+            int visibleRows = showDecisionGrid ? 19 : (showDecryptFooter || showDecisionFooter ? 21 : 26);
             int maxScroll = Math.Max(0, bodyLines.Count - visibleRows);
             _readerScroll = Math.Clamp(_readerScroll, 0, maxScroll);
 
@@ -1222,10 +1242,39 @@ public sealed class TerminalOverlay
                 UiText.Draw(ln, ReaderX + 16, textY + i * 15, 10, col);
             }
 
-            if (activeMail.IsEncrypted && _gameState.TerminalHackedUnlocked)
+            if (showDecryptFooter)
             {
                 DrawActionButton(mouse, ReaderX + 16, ReaderY + ReaderH - 48, 320, 32,
                     "OPEN [CRYPTO / LOGS] TO DECRYPT (0 SC)", Palette.CrtAmberPrimary, true);
+            }
+            else if (showDecisionFooter)
+            {
+                if (activeMail.HasPendingDecision)
+                {
+                    int headerY = showDecisionGrid ? ReaderY + ReaderH - 102 : ReaderY + ReaderH - 68;
+                    UiText.Draw("TRANSMIT REPLY (LOCKS ON SEND):", ReaderX + 16, headerY, 10, Palette.CrtAmberDimmed, denseRow: true);
+                    for (int i = 0; i < activeMail.ReplyChoices.Count; i++)
+                    {
+                        if (!TryGetDecisionButtonRect(activeMail.ReplyChoices.Count, i, out int bx, out int by, out int bw, out int bh))
+                            continue;
+                        TerminalEmailChoice choice = activeMail.ReplyChoices[i];
+                        string btnLabel = UiText.TruncateToWidth(StripAuthoringTodoTags(choice.ButtonLabel), 10, bw - 12, denseRow: true);
+                        DrawActionButton(mouse, bx, by, bw, bh, btnLabel, Palette.ClearanceTeal, true, denseRow: true);
+                    }
+                }
+                else
+                {
+                    string sentLine = string.IsNullOrWhiteSpace(activeMail.SentReplySummary)
+                        ? $"REPLY SENT: {activeMail.SelectedReplyChoiceId}"
+                        : $"REPLY SENT: {StripAuthoringTodoTags(activeMail.SentReplySummary)}";
+                    int barX = ReaderX + 16;
+                    int barY = ReaderY + ReaderH - 48;
+                    int barW = ReaderW - 44;
+                    Raylib.DrawRectangle(barX, barY, barW, 32, new Color(14, 22, 18, 255));
+                    Raylib.DrawRectangleLines(barX, barY, barW, 32, Palette.CrtAmberDimmed);
+                    UiText.Draw(UiText.TruncateToWidth(sentLine, 10, barW - 16, denseRow: true),
+                        barX + 8, barY + 10, 10, Palette.ClearanceTeal, denseRow: true);
+                }
             }
         }
         else
@@ -1353,8 +1402,40 @@ public sealed class TerminalOverlay
     }
 
     // =========================================================================
-    // TAB 2 RENDER: PACT REQ (Pure Flat-SC Brengop SKU Ledger)
+    // TAB 2 RENDER: SUPPLIES (Pure Flat-SC Brengop SKU Ledger)
     // =========================================================================
+    public static string GetHungerScannerStatusReadout(GameState state, out Color statusColor)
+    {
+        bool fedForSteadyHands;
+        bool severeHunger;
+
+        if (state.QuartersPhase == QuartersPhase.Evening)
+        {
+            fedForSteadyHands = state.TonightRationOrder switch
+            {
+                NightlyRationOrder.HighTierRations => true,
+                NightlyRationOrder.NutrientPaste => true,
+                NightlyRationOrder.DryRationBricks => state.ConsecutiveDryOrNoFoodDays == 0,
+                _ => false
+            };
+            severeHunger = !fedForSteadyHands && state.ConsecutiveDryOrNoFoodDays >= 1;
+        }
+        else
+        {
+            fedForSteadyHands = state.CurrentHungerTier != HungerTier.LowNoFood && state.DaysWithoutFood == 0;
+            severeHunger = state.CurrentHungerTier == HungerTier.LowNoFood || state.DaysWithoutFood >= 2;
+        }
+
+        if (fedForSteadyHands)
+        {
+            statusColor = Palette.ClearanceTeal;
+            return "STATUS: FED \u2014 STEADY HANDS";
+        }
+
+        statusColor = severeHunger ? Palette.AlertCrimson : Palette.CrtAmberPrimary;
+        return "STATUS: HUNGRY \u2014 SHAKY SCANNER TOMORROW";
+    }
+
     private void DrawPactReqTab(VirtualMouseState mouse)
     {
         Color bg = new(18, 17, 11, 255);
@@ -1368,9 +1449,9 @@ public sealed class TerminalOverlay
 
         Raylib.DrawRectangle(ViewX + 8, ViewY + 8, ViewW - 16, 44, headerBg);
         Raylib.DrawRectangleLines(ViewX + 8, ViewY + 8, ViewW - 16, 44, bmcMuted);
-        UiText.Draw("BRENGOP MERCANTILE CONSORTIUM // OFFICIAL REQUISITION", ViewX + 20, ViewY + 16, 10, bmcYellow);
+        UiText.Draw("BRENGOP MERCANTILE CONSORTIUM // SUPPLIES & RATIONS", ViewX + 20, ViewY + 16, 10, bmcYellow);
         string phaseTag = _gameState.QuartersPhase == QuartersPhase.Evening
-            ? "EVENING REQUISITION WINDOW OPEN  |  FLAT PACT SCRIP (SC) BILLING  |  RATIONS DISPENSE ON REPLICATOR"
+            ? "EVENING ORDER WINDOW OPEN  |  PAID IN PACT SCRIP  |  RATIONS DISPENSE ON REPLICATOR"
             : "MORNING SHIFT WINDOW  |  NIGHTLY RATIONS ORDERABLE IN EVENING QUARTERS";
         UiText.Draw(phaseTag, ViewX + 20, ViewY + 34, 10, bmcMuted);
 
@@ -1379,7 +1460,7 @@ public sealed class TerminalOverlay
 
         DrawPactSkuRow(PactRowX, 168, PactRowW, 46, bmcBrass, bmcYellow,
             "SKU-014  DRY RATION BRICKS",
-            $"{_config.DryRationBricksCost} SC  --  AUTOMATIC OVERNIGHT (2+ CONSECUTIVE DAYS -> MAX SPS CURSOR SWAY)");
+            $"{_config.DryRationBricksCost} SC  --  CHEAP FILLER (2+ CONSECUTIVE DAYS -> HEAVY HAND SHAKE ON SCANNER)");
         string r1Btn = _gameState.TonightRationOrder == NightlyRationOrder.DryRationBricks
             ? "[DISPENSED TONIGHT]"
             : (isEvening ? $"ORDER ({_config.DryRationBricksCost} SC)" : "[EVENING ONLY]");
@@ -1389,7 +1470,7 @@ public sealed class TerminalOverlay
 
         DrawPactSkuRow(PactRowX, 222, PactRowW, 46, bmcBrass, bmcYellow,
             "SKU-029  NUTRIENT PASTE (STANDARD)",
-            $"{_config.NutrientPasteCost} SC  --  BASELINE FOCUS (MEDIUM SPS SWAY; DISPENSES ON REPLICATOR)");
+            $"{_config.NutrientPasteCost} SC  --  BALANCED MEAL (MILD SCANNER SWAY; DISPENSES ON REPLICATOR)");
         string r2Btn = _gameState.TonightRationOrder == NightlyRationOrder.NutrientPaste
             ? "[DISPENSED TONIGHT]"
             : (isEvening ? $"ORDER ({_config.NutrientPasteCost} SC)" : "[EVENING ONLY]");
@@ -1399,7 +1480,7 @@ public sealed class TerminalOverlay
 
         DrawPactSkuRow(PactRowX, 276, PactRowW, 46, bmcBrass, bmcYellow,
             "SKU-088  HIGH-TIER RATIONS",
-            $"{_config.HighTierRationsCost} SC  --  ZERO SPS CURSOR SWAY NEXT SHIFT (DISPENSES ON REPLICATOR)");
+            $"{_config.HighTierRationsCost} SC  --  STEADY HANDS (ZERO SHAKY SCANNER AIM NEXT SHIFT)");
         string r3Btn = _gameState.TonightRationOrder == NightlyRationOrder.HighTierRations
             ? "[DISPENSED TONIGHT]"
             : (isEvening ? $"ORDER ({_config.HighTierRationsCost} SC)" : "[EVENING ONLY]");
@@ -1410,22 +1491,30 @@ public sealed class TerminalOverlay
         const int summaryY = 344;
         Raylib.DrawRectangle(PactRowX, summaryY, PactRowW, 116, new Color(24, 22, 13, 255));
         Raylib.DrawRectangleLines(PactRowX, summaryY, PactRowW, 116, bmcBrass);
-        UiText.Draw("DIETARY FOCUS & REQUISITION ADVISORY", PactRowX + 14, summaryY + 14, 10, bmcYellow);
+        UiText.Draw("REST & HULL SCANNER AIM ADVISORY", PactRowX + 14, summaryY + 14, 10, bmcYellow);
+
+        string hungerStatus = GetHungerScannerStatusReadout(_gameState, out Color hungerStatusCol);
+        int hsW = Math.Min(420, UiText.MeasureWidth(hungerStatus, 10, denseRow: true) + 20);
+        int hsX = PactRowX + PactRowW - hsW - 14;
+        Raylib.DrawRectangle(hsX, summaryY + 10, hsW, 22, Palette.OutlineVoid);
+        Raylib.DrawRectangleLines(hsX, summaryY + 10, hsW, 22, hungerStatusCol);
+        UiText.Draw(UiText.TruncateToWidth(hungerStatus, 10, hsW - 12, denseRow: true), hsX + 10, summaryY + 16, 10, hungerStatusCol, denseRow: true);
+
         string currentSwayDesc = _gameState.CurrentHungerTier switch
         {
-            HungerTier.HighTierRations => "CURRENT SWAY TIER: HIGH-TIER RATIONS (0 SPS CURSOR SWAY)",
-            HungerTier.MediumNutrientPaste => "CURRENT SWAY TIER: NUTRIENT PASTE (MEDIUM SPS CURSOR SWAY)",
-            _ => "CURRENT SWAY TIER: DRY / UNFED 2+ DAYS (MAX SPS CURSOR SWAY)"
+            HungerTier.HighTierRations => "CURRENT AIM: STEADY HANDS (ZERO SCANNER SHAKE)",
+            HungerTier.MediumNutrientPaste => "CURRENT AIM: STANDARD FOCUS (MILD SCANNER SHAKE)",
+            _ => "CURRENT AIM: EXHAUSTED / UNSTEADY HANDS (HEAVY SCANNER SHAKE)"
         };
         UiText.Draw(currentSwayDesc, PactRowX + 14, summaryY + 38, 10, Palette.ClearanceTeal);
-        UiText.Draw("FOOD RATIONS ARE THE SOLE DRIVER OF NEXT-SHIFT SPS PROBE STABILITY.",
+        UiText.Draw("ORDERING RATIONS BEFORE SLEEP PREVENTS UNSTEADY HANDS ON THE HULL SCANNER.",
             PactRowX + 14, summaryY + 58, 10, bmcMuted);
-        UiText.Draw($"NIGHTLY BERTH LEASE (-{_config.BerthLeaseCost} SC) IS AUTO-SETTLED AT CLOCK-OUT.",
+        UiText.Draw($"NIGHTLY RENT ({_config.BerthLeaseCost} SCRIP) DEDUCTS AUTOMATICALLY AT SHIFT END.",
             PactRowX + 14, summaryY + 78, 10, bmcMuted);
 
         Raylib.DrawRectangle(ViewX + 8, ViewY + ViewH - 36, ViewW - 16, 28, new Color(28, 25, 12, 255));
         Raylib.DrawRectangleLines(ViewX + 8, ViewY + ViewH - 36, ViewW - 16, 28, bmcBrass);
-        const string disc = "ALL DEDUCTIONS FINAL. BERTH LEASE AUTO-SETTLED AT CLOCK-OUT.";
+        const string disc = "ALL DEDUCTIONS FINAL. RENT DEDUCTS AUTOMATICALLY AT SHIFT END.";
         int dw = UiText.MeasureWidth(disc, 10);
         UiText.Draw(disc, ViewX + (ViewW - dw) / 2, ViewY + ViewH - 27, 10, bmcYellow);
     }
@@ -1856,7 +1945,8 @@ public sealed class TerminalOverlay
         int h,
         string label,
         Color accent,
-        bool enabled)
+        bool enabled,
+        bool denseRow = false)
     {
         bool hov = !_hackGlitchActive && enabled && mouse.IsHit(x, y, w, h);
         Color bg = !enabled ? new Color(14, 16, 20, 255) : (hov ? Palette.OxidizedBronzeShadow : Palette.WeatheredGunmetalMid);
@@ -1864,8 +1954,70 @@ public sealed class TerminalOverlay
         Color fg = !enabled ? Palette.WeatheredGunmetalEdge : (hov ? Palette.CrtAmberPrimary : accent);
         Raylib.DrawRectangle(x, y, w, h, bg);
         Raylib.DrawRectangleLines(x, y, w, h, border);
-        int tw = UiText.MeasureWidth(label, 10);
-        UiText.Draw(label, x + Math.Max(6, (w - tw) / 2), y + (h - 10) / 2, 10, fg);
+        int tw = UiText.MeasureWidth(label, 10, denseRow);
+        UiText.Draw(label, x + Math.Max(6, (w - tw) / 2), y + (h - 10) / 2, 10, fg, denseRow);
+    }
+
+    private static bool TryGetDecisionButtonRect(int choiceCount, int index, out int bx, out int by, out int bw, out int bh)
+    {
+        bx = 0;
+        by = 0;
+        bw = 0;
+        bh = 0;
+        if (choiceCount <= 0 || index < 0 || index >= choiceCount)
+            return false;
+
+        int areaX = ReaderX + 16;
+        int areaW = ReaderW - 44; // 692px cleanly left of the scrollbar at ReaderX + ReaderW - 18
+        const int gap = 8;
+
+        if (choiceCount >= 4)
+        {
+            int cols = 2;
+            int col = index % cols;
+            int row = index / cols;
+            bw = (areaW - gap) / cols;
+            bh = 32;
+            bx = areaX + col * (bw + gap);
+            by = (ReaderY + ReaderH - 82) + row * (bh + 6);
+            return true;
+        }
+
+        bw = (areaW - (choiceCount - 1) * gap) / choiceCount;
+        bh = 34;
+        bx = areaX + index * (bw + gap);
+        by = ReaderY + ReaderH - 48;
+        return true;
+    }
+
+    internal bool SmokeSelectEmailById(string emailId)
+    {
+        TerminalEmail? match = _gameState.Emails.FirstOrDefault(e =>
+            string.Equals(e.EmailId, emailId, StringComparison.OrdinalIgnoreCase));
+        if (match == null)
+            return false;
+        _activeTab = 0;
+        _selectedEmailId = match.EmailId;
+        match.IsRead = true;
+        _readerScroll = 0;
+        return true;
+    }
+
+    internal bool SmokeGetDecisionButtonCenter(string emailId, string choiceId, out int cx, out int cy)
+    {
+        cx = 0;
+        cy = 0;
+        TerminalEmail? match = _gameState.Emails.FirstOrDefault(e =>
+            string.Equals(e.EmailId, emailId, StringComparison.OrdinalIgnoreCase));
+        if (match == null)
+            return false;
+        int idx = match.ReplyChoices.FindIndex(c =>
+            string.Equals(c.ChoiceId, choiceId, StringComparison.OrdinalIgnoreCase));
+        if (idx < 0 || !TryGetDecisionButtonRect(match.ReplyChoices.Count, idx, out int bx, out int by, out int bw, out int bh))
+            return false;
+        cx = bx + bw / 2;
+        cy = by + bh / 2;
+        return true;
     }
 
     private static void DrawPixelScrollButtons(
@@ -1915,7 +2067,7 @@ public sealed class TerminalOverlay
     }
 
     private static readonly Regex AuthoringTodoTagRegex = new(
-        @"\s*\[TODO(?::[^\]]*)?\]",
+        @"\s*\[(?:TODO|DRAFT)(?::[^\]]*)?\]",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     internal static string StripAuthoringTodoTags(string? text)
@@ -1923,8 +2075,11 @@ public sealed class TerminalOverlay
         if (string.IsNullOrEmpty(text))
             return string.Empty;
 
-        if (!text.Contains("[TODO", StringComparison.OrdinalIgnoreCase))
+        if (!text.Contains("[TODO", StringComparison.OrdinalIgnoreCase) &&
+            !text.Contains("[DRAFT", StringComparison.OrdinalIgnoreCase))
+        {
             return text;
+        }
 
         return AuthoringTodoTagRegex.Replace(text, string.Empty).TrimEnd();
     }

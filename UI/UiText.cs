@@ -98,6 +98,90 @@ public static class UiText
         return lines;
     }
 
+    public static void DrawMemoSlate(string text, int x, int y, Color color)
+    {
+        FontManager.DrawMemoSlateText(text, x, y, color);
+    }
+
+    public static int MeasureMemoSlateWidth(string text)
+    {
+        return FontManager.MeasureMemoSlateWidth(text);
+    }
+
+    public static string TruncateMemoSlateToWidth(string text, int maxPixelWidth)
+    {
+        if (string.IsNullOrEmpty(text) || maxPixelWidth <= 0)
+            return string.Empty;
+
+        if (MeasureMemoSlateWidth(text) <= maxPixelWidth)
+            return text;
+
+        int lo = 0;
+        int hi = text.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (MeasureMemoSlateWidth(text[..mid]) <= maxPixelWidth)
+                lo = mid;
+            else
+                hi = mid - 1;
+        }
+
+        return text[..lo];
+    }
+
+    public static List<string> WrapMemoSlate(string text, int maxPixelWidth, int maxLines = int.MaxValue)
+    {
+        List<string> lines = [];
+        if (string.IsNullOrWhiteSpace(text) || maxLines <= 0 || maxPixelWidth <= 0)
+            return lines;
+
+        string normalized = text.Replace("\r\n", "\n");
+        string[] paragraphs = normalized.Split('\n');
+
+        for (int p = 0; p < paragraphs.Length; p++)
+        {
+            string[] words = paragraphs[p].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string current = string.Empty;
+
+            for (int i = 0; i < words.Length; i++)
+            {
+                string word = words[i];
+                string candidate = current.Length == 0 ? word : $"{current} {word}";
+
+                if (MeasureMemoSlateWidth(candidate) <= maxPixelWidth)
+                {
+                    current = candidate;
+                }
+                else if (current.Length == 0)
+                {
+                    lines.Add(TruncateMemoSlateToWidth(word, maxPixelWidth));
+                    if (lines.Count >= maxLines)
+                        return lines;
+                }
+                else
+                {
+                    lines.Add(TruncateMemoSlateToWidth(current, maxPixelWidth));
+                    if (lines.Count >= maxLines)
+                        return lines;
+
+                    current = MeasureMemoSlateWidth(word) <= maxPixelWidth
+                        ? word
+                        : TruncateMemoSlateToWidth(word, maxPixelWidth);
+                }
+            }
+
+            if (current.Length > 0 && lines.Count < maxLines)
+            {
+                lines.Add(TruncateMemoSlateToWidth(current, maxPixelWidth));
+                if (lines.Count >= maxLines)
+                    return lines;
+            }
+        }
+
+        return lines;
+    }
+
     public static void DrawNotes(string text, int x, int y, int fontSize, Color color)
     {
         FontManager.DrawNotesText(text, x, y, fontSize, color);

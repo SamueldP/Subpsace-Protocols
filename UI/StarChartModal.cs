@@ -26,6 +26,9 @@ public sealed class StarChartModal
     public const int CloseBtnY = ModalY + 4;           // 52
     public const int CloseBtnW = 28;
     public const int CloseBtnH = 24;
+    public const string HeaderTitleText = "VOID GATE 3 // SECTOR ASTROGATION & TRADE CORRIDOR CHART";
+    public const string HeaderPromptText = "SELECT SYSTEM OR ROUTE";
+    public const string HeaderEscText = "[ESC] CLOSE";
 
     // Inner 16:9 Map Viewport: 928x522 (58*16 by 58*9, exact 16:9 aspect ratio centered in upper modal)
     public const int MapX = 176;
@@ -318,13 +321,19 @@ public sealed class StarChartModal
         // 3. Top Header Bar (80, 48, 1120, 32)
         Raylib.DrawRectangle(ModalX + 2, ModalY + 2, ModalW - 4, HeaderH - 2, new Color(16, 28, 34, 255));
         Raylib.DrawLine(ModalX + 2, ModalY + HeaderH, ModalX + ModalW - 2, ModalY + HeaderH, Palette.WeatheredGunmetalEdge);
-        UiText.Draw("VOID GATE 3 // SECTOR ASTROGATION & TRADE CORRIDOR CHART", ModalX + 14, ModalY + 11, 10, Palette.ClearanceTeal);
-        UiText.Draw("CLICK INNER SYSTEM OR TRADE ROUTE FOR TELEMETRY  |  [ESC] CLOSE", ModalX + 684, ModalY + 11, 10, Palette.CrtAmberDimmed);
 
-        bool closeHov = mouse.IsHit(CloseBtnX, CloseBtnY, CloseBtnW, CloseBtnH);
-        Raylib.DrawRectangle(CloseBtnX, CloseBtnY, CloseBtnW, CloseBtnH, closeHov ? Palette.AlertCrimson : Palette.WeatheredGunmetalMid);
-        Raylib.DrawRectangleLines(CloseBtnX, CloseBtnY, CloseBtnW, CloseBtnH, Palette.AlertCrimson);
-        UiText.Draw("X", CloseBtnX + 10, CloseBtnY + 7, 10, closeHov ? Palette.OutlineVoid : Palette.AlertCrimson);
+        var (titleRect, promptRect, escRect, closeRect) = GetHeaderLayoutRects();
+        string clippedTitle = UiText.TruncateToWidth(HeaderTitleText, 10, titleRect.W, denseRow: true);
+        UiText.Draw(clippedTitle, titleRect.X, titleRect.Y, 10, Palette.ClearanceTeal, denseRow: true);
+        UiText.Draw(HeaderPromptText, promptRect.X, promptRect.Y, 10, Palette.CrtAmberDimmed, denseRow: true);
+        Raylib.DrawLine(escRect.X - 10, ModalY + 8, escRect.X - 10, ModalY + HeaderH - 8, Palette.WeatheredGunmetalEdge);
+        UiText.Draw(HeaderEscText, escRect.X, escRect.Y, 10, Palette.CrtAmberDimmed, denseRow: true);
+
+        bool closeHov = mouse.IsHit(closeRect.X, closeRect.Y, closeRect.W, closeRect.H);
+        Raylib.DrawRectangle(closeRect.X, closeRect.Y, closeRect.W, closeRect.H, closeHov ? Palette.AlertCrimson : Palette.WeatheredGunmetalMid);
+        Raylib.DrawRectangleLines(closeRect.X, closeRect.Y, closeRect.W, closeRect.H, Palette.AlertCrimson);
+        int xw = UiText.MeasureWidth("X", 10, denseRow: true);
+        UiText.Draw("X", closeRect.X + Math.Max(4, (closeRect.W - xw) / 2), closeRect.Y + 7, 10, closeHov ? Palette.OutlineVoid : Palette.AlertCrimson, denseRow: true);
 
         // 4. Side Astrogation Frame Trim flanking the 16:9 Map Viewport
         DrawSideAstrogationTrim();
@@ -347,6 +356,23 @@ public sealed class StarChartModal
 
         // 6. Bottom Info Readout Bar (96, 614, 1088, 50)
         DrawBottomInfoReadoutBar();
+    }
+
+    internal static (DeskRect TitleRect, DeskRect PromptRect, DeskRect EscRect, DeskRect CloseBtnRect) GetHeaderLayoutRects()
+    {
+        int escW = UiText.MeasureWidth(HeaderEscText, 10, denseRow: true);
+        int escX = CloseBtnX - 12 - escW;
+        int promptW = UiText.MeasureWidth(HeaderPromptText, 10, denseRow: true);
+        int promptX = escX - 20 - promptW;
+        int titleX = ModalX + 14;
+        int maxTitleW = Math.Max(120, promptX - 16 - titleX);
+        int actualTitleW = Math.Min(maxTitleW, UiText.MeasureWidth(HeaderTitleText, 10, denseRow: true));
+        return (
+            new DeskRect(titleX, ModalY + 11, actualTitleW, 12),
+            new DeskRect(promptX, ModalY + 11, promptW, 12),
+            new DeskRect(escX, ModalY + 11, escW, 12),
+            new DeskRect(CloseBtnX, CloseBtnY, CloseBtnW, CloseBtnH)
+        );
     }
 
     private static void DrawSideAstrogationTrim()

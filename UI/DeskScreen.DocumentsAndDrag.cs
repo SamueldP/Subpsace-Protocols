@@ -1928,8 +1928,7 @@ public sealed partial class DeskScreen
             {
                 _emptyHopperReminderLoggedForHeldWafer = true;
                 AddSystemLogLine("[WAFER WRITER] HOPPER EMPTY (0/3) -- PRINT HELD. WIPE A WAFER IN TOP SLOT.", CommsTextTone.AlertCrimson);
-                // TODO: USER DIALOGUE PASS — Empty Hopper Reminder line
-                AddSystemLogLine("NOTE: \"Oh yes, don't forget to wipe the wafers clean\u2014we only gave you enough for what you need.\"", CommsTextTone.AmberPrimary);
+                AddSystemLogLine("NOTE: \"Wipe the wafers clean\u2014we only gave you enough for what you need.\"", CommsTextTone.AmberPrimary); // [AI-DRAFT] USER DIALOGUE PASS
             }
             return;
         }
@@ -2070,8 +2069,7 @@ public sealed partial class DeskScreen
         _reTransmitWipedWaferElapsed = 0f;
         AudioHooks.Play("terminal_key_confirm");
         EnqueueOfficerLine("Re-transmit auxiliary certificates.", CommsTextTone.ClearanceTeal);
-        // TODO: USER DIALOGUE PASS
-        EnqueueCaptainLine(
+        EnqueueCaptainLine( // [AI-DRAFT] USER DIALOGUE PASS
             "CAPT: \"Already sent them. Sending again.\"",
             CommsTextTone.AmberPrimary,
             preDelaySeconds: 0.16f,

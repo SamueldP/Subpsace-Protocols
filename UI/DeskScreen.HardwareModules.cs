@@ -219,7 +219,7 @@ public sealed partial class DeskScreen
                 {
                     _activeShip.GroundTruth.GenuineBrokenCameraConfirmedBySps = true;
                     AudioHooks.Play("terminal_key_confirm");
-                    AddSystemLogLine("[SPS] BRIDGE COMMS ARRAY DEAD -- [VISUAL WAIVER] READY.", CommsTextTone.ClearanceTeal);
+                    AddSystemLogLine("[SCANNER] BRIDGE COMMS ARRAY DEAD -- [VISUAL WAIVER] READY.", CommsTextTone.ClearanceTeal);
                 }
             }
             else if (!_spsLoggedAnomalies.Any(e => e.Kind == SpsAnomalyKind.SpoofedComms && !e.IsCooled))
@@ -1222,14 +1222,14 @@ public sealed partial class DeskScreen
         if (!IsSpsUnlocked)
         {
             // Day 1: Recessed inactive bay with subtle low-contrast [PLAYTEST] stencil
-            DrawInactiveHardwareBay(SpsColX, SpsColFullY, SpsColW, SpsColFullH, "SPS SCANNER", "DAY 02");
+            DrawInactiveHardwareBay(SpsColX, SpsColFullY, SpsColW, SpsColFullH, "HULL SCANNER", "DAY 02");
             return;
         }
 
         bool spsPoweredOff = ClockOutPowerDownProgress >= 0.36f;
         bool lockedByPreShift = _preShiftStage != PreShiftStage.None || _shiftController.IsPreShiftSequenceActive || spsPoweredOff;
 
-        // Top: SPS Toggle Button (568, 40, 104, 60)
+        // Top: Hull Scanner Toggle Button (568, 40, 104, 60)
         bool spsHover = !lockedByPreShift && mouse.IsHit(SpsToggleX, SpsToggleY, SpsToggleW, SpsToggleH);
         Color btnBg = lockedByPreShift
             ? Palette.OutlineVoid
@@ -1246,17 +1246,17 @@ public sealed partial class DeskScreen
         Color ledCol = (!spsPoweredOff && _spsEnabled) ? Palette.SpsCommsActive : new Color(26, 30, 36, 255);
         Raylib.DrawRectangle(SpsToggleX + 12, SpsToggleY + 9, SpsToggleW - 24, 5, ledCol);
 
-        const string spsTitle = "SPS PROBE";
-        int tw = UiText.MeasureWidth(spsTitle, 10);
+        string spsTitle = UiText.TruncateToWidth("HULL SCANNER", 10, SpsToggleW - 6, denseRow: true);
+        int tw = UiText.MeasureWidth(spsTitle, 10, denseRow: true);
         UiText.Draw(spsTitle, SpsToggleX + (SpsToggleW - tw) / 2, SpsToggleY + 22, 10,
-            spsPoweredOff ? Palette.WeatheredGunmetalEdge : (_spsEnabled ? Palette.SpsShieldArcIce : Palette.CrtAmberPrimary));
+            spsPoweredOff ? Palette.WeatheredGunmetalEdge : (_spsEnabled ? Palette.SpsShieldArcIce : Palette.CrtAmberPrimary), denseRow: true);
 
         string spsState = spsPoweredOff ? "[ OFFLINE ]" : (_spsEnabled ? "[ ACTIVE ]" : "[ STANDBY ]");
-        int sw = UiText.MeasureWidth(spsState, 10);
+        int sw = UiText.MeasureWidth(spsState, 10, denseRow: true);
         UiText.Draw(spsState, SpsToggleX + (SpsToggleW - sw) / 2, SpsToggleY + 38, 10,
-            spsPoweredOff ? Palette.WeatheredGunmetalEdge : (_spsEnabled ? Palette.SpsCommsActive : Palette.CrtAmberDimmed));
+            spsPoweredOff ? Palette.WeatheredGunmetalEdge : (_spsEnabled ? Palette.SpsCommsActive : Palette.CrtAmberDimmed), denseRow: true);
 
-        // Bottom: SPS Anomaly Mini-Screen (568, 108, 104, 148)
+        // Bottom: Hull Scanner Anomaly Mini-Screen (568, 108, 104, 148)
         // Diagnostic log on Day 2; strictly selectable Protocol Review evidence on Day 3+ (never a command trigger!)
         bool hasLogged = _spsLoggedAnomalies.Count > 0;
         bool hasActiveAnomaly = _spsLoggedAnomalies.Any(e => !e.IsCooled);
@@ -1280,9 +1280,9 @@ public sealed partial class DeskScreen
 
         Raylib.DrawRectangle(SpsMiniX + 1, SpsMiniY + 1, SpsMiniW - 2, 16, Palette.OutlineVoid);
         Raylib.DrawLine(SpsMiniX + 1, SpsMiniY + 17, SpsMiniX + SpsMiniW - 1, SpsMiniY + 17, Palette.WeatheredGunmetalEdge);
-        const string logHeader = "SPS LOG";
-        UiText.Draw(logHeader, SpsMiniX + (SpsMiniW - UiText.MeasureWidth(logHeader, 10)) / 2, SpsMiniY + 4, 10,
-            spsPoweredOff ? Palette.WeatheredGunmetalEdge : (_spsEnabled || hasLogged ? Palette.SpsCommsActive : Palette.CrtAmberDimmed));
+        const string logHeader = "SCAN LOG";
+        UiText.Draw(logHeader, SpsMiniX + (SpsMiniW - UiText.MeasureWidth(logHeader, 10, denseRow: true)) / 2, SpsMiniY + 4, 10,
+            spsPoweredOff ? Palette.WeatheredGunmetalEdge : (_spsEnabled || hasLogged ? Palette.SpsCommsActive : Palette.CrtAmberDimmed), denseRow: true);
 
         if (spsPoweredOff)
         {
@@ -1605,7 +1605,7 @@ public sealed partial class DeskScreen
             {
                 Raylib.DrawRectangle(wbX, wbY, wbW, wbH, new Color(18, 16, 14, 210));
                 Raylib.DrawRectangleLines(wbX, wbY, wbW, wbH, Palette.WeatheredGunmetalEdge);
-                string reqTxt = UiText.TruncateToWidth("CAM DEAD - SPS AUDIT", 10, wbW - 6, denseRow: true);
+                string reqTxt = UiText.TruncateToWidth("CAM DEAD - SCAN COMMS", 10, wbW - 6, denseRow: true);
                 int rtw = UiText.MeasureWidth(reqTxt, 10, denseRow: true);
                 UiText.Draw(reqTxt, wbX + (wbW - rtw) / 2, wbY + 4, 10, Palette.CrtAmberDimmed, denseRow: true);
             }

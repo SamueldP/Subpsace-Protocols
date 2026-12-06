@@ -26,6 +26,7 @@ public sealed class DecisionEvaluationResult
     public string HeaderText { get; init; } = string.Empty;
     public string ViolationReason { get; init; } = string.Empty;
     public string PenaltyText { get; init; } = string.Empty;
+    public string? StoryOutcomeNote { get; init; } = null;
 }
 
 public readonly record struct StokerCalibrationResult(
@@ -165,6 +166,7 @@ public sealed class ValidationEngine
                 worldSim.ModifyReputation(state, prefix, -10);
                 worldSim.ModifyReputation(state, "KDF-", +3);
                 worldSim.ModifyGalacticPower(state, prefix, -2);
+                string? destroyStoryNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int destroyStoryBonus);
                 RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
                 state.SaveToDisk();
                 AudioHooks.Play("clearance_verified_chime");
@@ -177,12 +179,13 @@ public sealed class ValidationEngine
                     IsAccurate = true,
                     IsCitation = false,
                     IsSecurityStrike = false,
-                    ScripDelta = basePay,
+                    ScripDelta = basePay + destroyStoryBonus,
                     WarningNumber = state.ClericalWarningsThisShift,
                     TotalSecurityStrikes = state.SecurityStrikes,
                     HeaderText = "VG-3 POINT DEFENSE // HOSTILE THREAT NEUTRALIZED",
                     ViolationReason = $"JUSTIFIED DESTRUCTION OF HOSTILE VESSEL {reg} ({ship.Slate.ShipName}).",
-                    PenaltyText = $"DEFENSE BOUNTY: +{basePay} SC (TOTAL: {state.PactScrip} SC)"
+                    PenaltyText = $"DEFENSE BOUNTY: +{basePay} SC (TOTAL: {state.PactScrip} SC)",
+                    StoryOutcomeNote = destroyStoryNote
                 };
             }
 
@@ -199,6 +202,7 @@ public sealed class ValidationEngine
             worldSim.ModifyReputation(state, prefix, -10);
             worldSim.ModifyReputation(state, "BMC-", -4);
             worldSim.ModifyGalacticPower(state, prefix, -2);
+            string? unlawStoryNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int unlawStoryBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
             state.SaveToDisk();
             AudioHooks.Play("citation_buzz");
@@ -212,12 +216,13 @@ public sealed class ValidationEngine
                 IsAccurate = false,
                 IsCitation = true,
                 IsSecurityStrike = true,
-                ScripDelta = -deducted,
+                ScripDelta = unlawStoryBonus - deducted,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = "KORDANI SECURITY COMMAND // UNLAWFUL DESTRUCTION",
                 ViolationReason = $"DESTROY OVERRIDE FIRED ON NON-HOSTILE VESSEL {reg} ({ship.Slate.ShipName})",
-                PenaltyText = $"KORDANI STRIKES +2 ({clampedUnlawfulStrikes}/{strikeCap}) | FINE: -{unlawfulFine} SC"
+                PenaltyText = $"KORDANI STRIKES +2 ({clampedUnlawfulStrikes}/{strikeCap}) | FINE: -{unlawfulFine} SC",
+                StoryOutcomeNote = unlawStoryNote
             };
         }
 
@@ -235,6 +240,7 @@ public sealed class ValidationEngine
             AddSecurityStrike(state, 1, config);
             worldSim.ModifyReputation(state, prefix, -4);
             worldSim.ModifyReputation(state, "KDF-", -2);
+            string? breachStoryNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int breachStoryBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
             state.SaveToDisk();
             AudioHooks.Play("detain_alarm");
@@ -248,12 +254,13 @@ public sealed class ValidationEngine
                 IsAccurate = false,
                 IsCitation = true,
                 IsSecurityStrike = true,
-                ScripDelta = -deducted,
+                ScripDelta = breachStoryBonus - deducted,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = "KORDANI SECURITY COMMAND // VG-3 GATE BREACH",
                 ViolationReason = $"HOSTILE VESSEL {reg} BREACHED PERIMETER BEFORE DESTROY OVERRIDE",
-                PenaltyText = $"KORDANI STRIKE +1 ({clampedBreachStrikes}/{strikeCap}) | FINE: -{breachFine} SC"
+                PenaltyText = $"KORDANI STRIKE +1 ({clampedBreachStrikes}/{strikeCap}) | FINE: -{breachFine} SC",
+                StoryOutcomeNote = breachStoryNote
             };
         }
 
@@ -371,6 +378,7 @@ public sealed class ValidationEngine
             state.PactScrip += basePay;
             worldSim.ModifyReputation(state, prefix, +1);
             worldSim.ModifyGalacticPower(state, prefix, +1);
+            string? accClearNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int accClearBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
             state.SaveToDisk();
 
@@ -384,12 +392,13 @@ public sealed class ValidationEngine
                 IsAccurate = true,
                 IsCitation = false,
                 IsSecurityStrike = false,
-                ScripDelta = basePay,
+                ScripDelta = basePay + accClearBonus,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = "PACT PORT AUTHORITY // DOCKING CLEARANCE VERIFIED",
                 ViolationReason = $"VESSEL {reg} ({ship.Slate.ShipName}) PROCESSED ACCURATELY.",
-                PenaltyText = $"CREDITED: +{basePay} SC (TOTAL: {state.PactScrip} SC)"
+                PenaltyText = $"CREDITED: +{basePay} SC (TOTAL: {state.PactScrip} SC)",
+                StoryOutcomeNote = accClearNote
             };
         }
 
@@ -401,6 +410,7 @@ public sealed class ValidationEngine
             state.PactScrip += basePay;
             worldSim.ModifyReputation(state, prefix, -2);
             worldSim.ModifyGalacticPower(state, prefix, -1);
+            string? accDetNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int accDetBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
             state.SaveToDisk();
 
@@ -414,12 +424,13 @@ public sealed class ValidationEngine
                 IsAccurate = true,
                 IsCitation = false,
                 IsSecurityStrike = false,
-                ScripDelta = basePay,
+                ScripDelta = basePay + accDetBonus,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = "PACT PORT AUTHORITY // VIOLATION DETAINMENT CONFIRMED",
                 ViolationReason = $"VESSEL {reg} ({ship.Slate.ShipName}) DETAINED ACCURATELY.",
-                PenaltyText = $"CREDITED: +{basePay} SC (TOTAL: {state.PactScrip} SC)"
+                PenaltyText = $"CREDITED: +{basePay} SC (TOTAL: {state.PactScrip} SC)",
+                StoryOutcomeNote = accDetNote
             };
         }
 
@@ -430,6 +441,7 @@ public sealed class ValidationEngine
             worldSim.ModifyGalacticPower(state, prefix, -1);
 
             int fine = ApplyClericalMistake(state);
+            string? unvDetNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int unvDetBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
             state.SaveToDisk();
             AudioHooks.Play("citation_buzz");
@@ -446,12 +458,13 @@ public sealed class ValidationEngine
                 IsAccurate = false,
                 IsCitation = true,
                 IsSecurityStrike = false,
-                ScripDelta = -fine,
+                ScripDelta = unvDetBonus - fine,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = "BRENGOP MERCANTILE OPS // CLERICAL WARNING",
                 ViolationReason = UnverifiedDetentionReason,
-                PenaltyText = penaltyLine
+                PenaltyText = penaltyLine,
+                StoryOutcomeNote = unvDetNote
             };
         }
 
@@ -475,6 +488,7 @@ public sealed class ValidationEngine
             }
 
             int fine = ApplyClericalMistake(state);
+            string? wrgDetNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int wrgDetBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe: false);
             state.SaveToDisk();
             AudioHooks.Play("citation_buzz");
@@ -497,14 +511,15 @@ public sealed class ValidationEngine
                 IsAccurate = false,
                 IsCitation = true,
                 IsSecurityStrike = addStrike,
-                ScripDelta = -fine,
+                ScripDelta = wrgDetBonus - fine,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = addStrike
                     ? "KORDANI SECURITY COMMAND // SECURITY STRIKE ISSUED"
                     : "BRENGOP MERCANTILE OPS // PROTOCOL CITATION",
                 ViolationReason = "UNJUSTIFIED DETAINMENT -- VESSEL WAS COMPLIANT",
-                PenaltyText = penaltyLine
+                PenaltyText = penaltyLine,
+                StoryOutcomeNote = wrgDetNote
             };
         }
 
@@ -568,6 +583,7 @@ public sealed class ValidationEngine
             }
 
             int fine = ApplyClericalMistake(state);
+            string? invClrNote = CampaignDirector.ApplyEncounterStoryOutcome(state, ship, decision, worldSim, out int invClrBonus);
             RecordShipEncounterOnce(state, ship, decision, tookBribe);
             state.SaveToDisk();
             AudioHooks.Play("citation_buzz");
@@ -625,14 +641,15 @@ public sealed class ValidationEngine
                 IsAccurate = false,
                 IsCitation = true,
                 IsSecurityStrike = addStrike,
-                ScripDelta = bribePayout - fine,
+                ScripDelta = bribePayout + invClrBonus - fine,
                 WarningNumber = state.ClericalWarningsThisShift,
                 TotalSecurityStrikes = state.SecurityStrikes,
                 HeaderText = addStrike
                     ? "KORDANI SECURITY COMMAND // SECURITY STRIKE ISSUED"
                     : "BRENGOP MERCANTILE OPS // PROTOCOL CITATION",
                 ViolationReason = $"CLEARED INVALID VESSEL -- {reason}",
-                PenaltyText = penaltyLine
+                PenaltyText = penaltyLine,
+                StoryOutcomeNote = invClrNote
             };
         }
     }

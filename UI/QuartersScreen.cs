@@ -175,6 +175,8 @@ public sealed class QuartersScreen : IScreen
     public float SleepTransitionElapsed => _sleepTransitionElapsed;
     public bool IsPhysicalTerminalUnreadLedActive => _gameState.UnreadMessageCount > 0;
     public string ActiveNudgeText => _nudgeText;
+    public string GetHungerScannerStatusReadout(out Color statusColor) =>
+        TerminalOverlay.GetHungerScannerStatusReadout(_gameState, out statusColor);
     public bool IsDoorGatedByDay1Email =>
         _gameState.Day == 1 &&
         _gameState.QuartersPhase == QuartersPhase.Morning &&
@@ -275,6 +277,9 @@ public sealed class QuartersScreen : IScreen
                 }
             }
         }
+
+        _economy.DeliverScheduledEmailsForPhase(_gameState, _gameState.Day, _gameState.QuartersPhase, _config);
+        _terminalOverlay.RefreshForumThreads();
     }
 
     public void OnExit()
@@ -605,7 +610,14 @@ public sealed class QuartersScreen : IScreen
                 }
 
                 AudioHooks.Play("bulkhead_door_lock");
-                _screenManager.RouteViaCorridor(ScreenId.Desk);
+                if (_config.EnableMorningCorridor)
+                {
+                    _screenManager.RouteViaCorridor(ScreenId.Desk);
+                }
+                else
+                {
+                    _screenManager.SwitchTo(ScreenId.Desk);
+                }
             }
             else
             {
@@ -1040,9 +1052,24 @@ public sealed class QuartersScreen : IScreen
         string? bottomCaption = !string.IsNullOrEmpty(_nudgeText)
             ? _nudgeText
             : (IsDay1EveningRationCueActive
-                ? "Long first shift. Better order rations on the terminal before sleeping."
+                ? "Long first shift. Order rations in SUPPLIES on your terminal before sleeping."
                 : null);
         Color bottomCol = !string.IsNullOrEmpty(_nudgeText) ? _nudgeColor : Palette.CrtAmberPrimary;
+
+        // Clear colour-coded Hunger -> Scanner Aim status readout beside the Sleep Bed / Replicator
+        if (!IsAnySubOverlayOpen && _gameState.QuartersPhase == QuartersPhase.Evening)
+        {
+            string hungerStatus = GetHungerScannerStatusReadout(out Color hungerCol);
+            const int badgeX = 744;
+            const int badgeY = 362;
+            const int badgeW = 352;
+            const int badgeH = 26;
+            Raylib.DrawRectangle(badgeX, badgeY, badgeW, badgeH, new Color(10, 14, 20, 236));
+            Raylib.DrawRectangleLines(badgeX, badgeY, badgeW, badgeH, hungerCol);
+            string clipped = UiText.TruncateToWidth(hungerStatus, 10, badgeW - 16, denseRow: true);
+            int hw = UiText.MeasureWidth(clipped, 10, denseRow: true);
+            UiText.Draw(clipped, badgeX + (badgeW - hw) / 2, badgeY + 8, 10, hungerCol, denseRow: true);
+        }
 
         if (!string.IsNullOrEmpty(bottomCaption) && !IsAnySubOverlayOpen)
         {
@@ -2256,6 +2283,10 @@ public sealed class QuartersScreen : IScreen
             audit.WasCaught ? Palette.AlertCrimson : Palette.ClearanceTeal);
     }
 
+    internal bool SmokeIsShowingCampaignEnding => _showingCampaignEndingScreen;
+    internal CampaignEndingResolution? SmokeActiveCampaignEnding => _activeCampaignEnding;
+    internal TerminalOverlay SmokeTerminalOverlay => _terminalOverlay;
+
     private void DrawFailureEndingScreen(VirtualMouseState mouse)
     {
         bool isDetainment = _gameState.EndingFlags.TryGetValue("Fail_SecurityDetainment", out bool sec) && sec;
@@ -2270,11 +2301,11 @@ public sealed class QuartersScreen : IScreen
         UiText.Draw(title, 280 + (720 - tw) / 2, 184, 20, Palette.AlertCrimson);
 
         string body1 = isDetainment
-            ? "KORDANI SECURITY TROOPERS BREACHED BERTH 04 AIRLOCK AFTER SEIZING CONTRABAND / LOGS."
-            : "TWO MISSED NIGHTS OF BERTH LEASE TRIGGERED BRENGOP MERCANTILE FORECLOSURE.";
+            ? "KORDANI SECURITY TROOPERS BREACHED BERTH 04 AIRLOCK AFTER SEIZING CONTRABAND / LOGS." // [AI-DRAFT] USER DIALOGUE PASS
+            : "TWO MISSED NIGHTS OF BERTH LEASE TRIGGERED BRENGOP MERCANTILE FORECLOSURE."; // [AI-DRAFT] USER DIALOGUE PASS
         string body2 = isDetainment
-            ? "PORT OFFICER CREDENTIALS REVOKED. TRANSFERRED TO KORR-VATH DETENTION BLOCK."
-            : "PORT OFFICER BADGE STRIPPED. PERMANENTLY REASSIGNED TO LOWER REACTOR DECKS.";
+            ? "PORT OFFICER CREDENTIALS REVOKED. TRANSFERRED TO KORR-VATH DETENTION BLOCK." // [AI-DRAFT] USER DIALOGUE PASS
+            : "PORT OFFICER BADGE STRIPPED. PERMANENTLY REASSIGNED TO LOWER REACTOR DECKS."; // [AI-DRAFT] USER DIALOGUE PASS
 
         UiText.Draw(body1, 280 + (720 - UiText.MeasureWidth(body1, 10)) / 2, 268, 10, Palette.CrtAmberPrimary);
         UiText.Draw(body2, 280 + (720 - UiText.MeasureWidth(body2, 10)) / 2, 294, 10, Palette.CrtAmberDimmed);
@@ -2305,20 +2336,20 @@ public sealed class QuartersScreen : IScreen
 
         Raylib.DrawLine(240, 218, 1040, 218, Palette.OxidizedBronzeWorn);
 
-        int lineY = 238;
-        int maxLines = Math.Min(5, ending.SummaryLines.Count);
+        int lineY = 230;
+        int maxLines = Math.Min(6, ending.SummaryLines.Count);
         for (int i = 0; i < maxLines; i++)
         {
             List<string> wrapped = WrapEndingSummaryLine(ending.SummaryLines[i], 10, 800, maxLines: 2);
             foreach (string wLine in wrapped)
             {
-                if (lineY > 390)
+                if (lineY > 418)
                     break;
                 int lw = UiText.MeasureWidth(wLine, 10);
                 UiText.Draw(wLine, 200 + (880 - lw) / 2, lineY, 10, Palette.CrtAmberPrimary);
-                lineY += 18;
+                lineY += 15;
             }
-            lineY += 8;
+            lineY += 5;
         }
 
         string stats = $"DAY 28 COMPLETE  |  FINAL SCRIP: {ending.PactScripFinal} SC  |  STRIKES: {ending.SecurityStrikesFinal}/{_config.MaxStrikesBeforeAudit}  |  KILLS: {ending.JustifiedDestructions}  |  BREACHES: {ending.GateBreaches}";

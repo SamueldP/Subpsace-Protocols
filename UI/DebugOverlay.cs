@@ -1,6 +1,7 @@
 using Raylib_cs;
 using SubspaceProtocols.Core;
 using SubspaceProtocols.Procedural;
+using SubspaceProtocols.Simulation;
 
 namespace SubspaceProtocols.UI;
 
@@ -901,7 +902,78 @@ public sealed class DebugOverlay
             return true;
         }
 
+        // Build 5.5 Morning Corridor Walk Toggle (new row in Column 3)
+        if (mouse.IsHit(colX, PanelY + 462, colW, 20))
+        {
+            _config.EnableMorningCorridor = !_config.EnableMorningCorridor;
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
+        // Build 6.0 Story Debug Controls (appended below PanelY + 486 without shifting existing controls)
+        int halfW = (colW - 4) / 2;
+        if (mouse.IsHit(colX, PanelY + 542, halfW, 20))
+        {
+            ApplyStoryPathDebug(LockedFactionPath.GuvExtraction);
+            return true;
+        }
+        if (mouse.IsHit(colX + halfW + 4, PanelY + 542, halfW, 20))
+        {
+            ApplyStoryPathDebug(LockedFactionPath.KdfIronCollar);
+            return true;
+        }
+        if (mouse.IsHit(colX, PanelY + 566, halfW, 20))
+        {
+            ApplyStoryPathDebug(LockedFactionPath.BmcBuyout);
+            return true;
+        }
+        if (mouse.IsHit(colX + halfW + 4, PanelY + 566, halfW, 20))
+        {
+            ApplyStoryPathDebug(LockedFactionPath.Unaligned);
+            return true;
+        }
+        if (mouse.IsHit(colX, PanelY + 590, colW, 20))
+        {
+            _gameState.OrlaVanceStatus = _gameState.OrlaVanceStatus switch
+            {
+                OrlaVanceStatus.Active => OrlaVanceStatus.Helped,
+                OrlaVanceStatus.Helped => OrlaVanceStatus.Detained,
+                OrlaVanceStatus.Detained => OrlaVanceStatus.Destroyed,
+                _ => OrlaVanceStatus.Active
+            };
+            _gameState.SaveToDisk();
+            if (_screenManager.CurrentScreenId == ScreenId.Quarters)
+                _screenManager.SwitchTo(ScreenId.Quarters);
+            AudioHooks.Play("terminal_key_click");
+            return true;
+        }
+
         return false;
+    }
+
+    private void ApplyStoryPathDebug(LockedFactionPath path)
+    {
+        CampaignDirector.SetLockedPathForDebug(_gameState, path, _config);
+        CampaignDirector.DeliverCampaignEmailsForPhase(_gameState, _gameState.Day, _gameState.QuartersPhase, _config);
+        if (_screenManager.CurrentScreenId == ScreenId.Quarters)
+            _screenManager.SwitchTo(ScreenId.Quarters);
+        AudioHooks.Play("terminal_key_confirm");
+    }
+
+    internal static (int X, int Y) SmokeStoryButtonCenter(string id)
+    {
+        const int colX = StageDColX;
+        const int colW = StageDColW;
+        const int halfW = (colW - 4) / 2;
+        return id switch
+        {
+            "LOCK:GUV" => (colX + halfW / 2, PanelY + 542 + 10),
+            "LOCK:KDF" => (colX + halfW + 4 + halfW / 2, PanelY + 542 + 10),
+            "LOCK:BMC" => (colX + halfW / 2, PanelY + 566 + 10),
+            "LOCK:NONE" => (colX + halfW + 4 + halfW / 2, PanelY + 566 + 10),
+            "ORLA:CYCLE" => (colX + colW / 2, PanelY + 590 + 10),
+            _ => (0, 0)
+        };
     }
 
     private void SpawnStageDShipFromDebug(DebugStageDSpawnKind kind)
@@ -1528,6 +1600,43 @@ public sealed class DebugOverlay
             colX, PanelY + 420, 10, Palette.ClearanceTeal, denseRow: true);
         UiText.Draw(UiText.TruncateToWidth($"UNLAW: {_gameState.UnlawfulDestructionCount} | DONE: {(_gameState.CampaignCompleted ? "YES" : "NO")}", 10, colW, denseRow: true),
             colX, PanelY + 436, 10, _gameState.UnlawfulDestructionCount > 0 ? Palette.AlertCrimson : Palette.CrtAmberDimmed, denseRow: true);
+
+        DrawDebugToggleButton(
+            mouse,
+            colX,
+            PanelY + 462,
+            colW,
+            20,
+            _config.EnableMorningCorridor ? "CORRIDOR WALK: ON" : "CORRIDOR WALK: OFF",
+            _config.EnableMorningCorridor,
+            Palette.ClearanceTeal);
+
+        // Build 6.0 Story Debug Controls
+        UiText.Draw("STORY / 6.0:", colX, PanelY + 492, 10, Palette.CrtAmberDimmed, denseRow: true);
+        string trustLine = $"TRUST G:{_gameState.GuvTrust} K:{_gameState.KdfTrust} B:{_gameState.BmcTrust}";
+        UiText.Draw(UiText.TruncateToWidth(trustLine, 10, colW, denseRow: true),
+            colX, PanelY + 508, 10, Palette.CrtAmberPrimary, denseRow: true);
+        string shortPath = _gameState.LockedFactionPath switch
+        {
+            LockedFactionPath.GuvExtraction => "GUV",
+            LockedFactionPath.KdfIronCollar => "KDF",
+            LockedFactionPath.BmcBuyout => "BMC",
+            _ => "NONE"
+        };
+        string pathLine = $"PATH:{shortPath} | ORLA:{_gameState.OrlaVanceStatus.ToString().ToUpperInvariant()}";
+        UiText.Draw(UiText.TruncateToWidth(pathLine, 10, colW, denseRow: true),
+            colX, PanelY + 524, 10, Palette.ClearanceTeal, denseRow: true);
+
+        int halfW = (colW - 4) / 2;
+        DrawDebugToggleButton(mouse, colX, PanelY + 542, halfW, 20, "LOCK:GUV",
+            _gameState.LockedFactionPath == LockedFactionPath.GuvExtraction, Palette.ClearanceTeal);
+        DrawDebugToggleButton(mouse, colX + halfW + 4, PanelY + 542, halfW, 20, "LOCK:KDF",
+            _gameState.LockedFactionPath == LockedFactionPath.KdfIronCollar, Palette.AlertCrimson);
+        DrawDebugToggleButton(mouse, colX, PanelY + 566, halfW, 20, "LOCK:BMC",
+            _gameState.LockedFactionPath == LockedFactionPath.BmcBuyout, Palette.CrtAmberPrimary);
+        DrawDebugToggleButton(mouse, colX + halfW + 4, PanelY + 566, halfW, 20, "LOCK:NONE",
+            _gameState.LockedFactionPath == LockedFactionPath.Unaligned, Palette.CrtAmberDimmed);
+        DrawDebugButton(mouse, colX, PanelY + 590, colW, 20, $"ORLA:CYCLE ({_gameState.OrlaVanceStatus.ToString().ToUpperInvariant()})", Palette.CrtAmberPrimary);
     }
 
     private static void DrawDebugToggleButton(VirtualMouseState mouse, int x, int y, int w, int h, string label, bool active, Color activeCol)

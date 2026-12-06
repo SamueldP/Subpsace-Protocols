@@ -4,6 +4,7 @@
   "enableDockingDrone": false,
   "enableDebugMenu": true,
   "enableDenyTurnBack": false,
+  "enableMorningCorridor": true,
 
   // Booth 04 Layout Mode (LayoutA_B1Baseline | LayoutB_B1Bubbles | LayoutC_VerticalSpine | LayoutD_B1SplitComms)
   "deskLayoutMode": "LayoutA_B1Baseline",
@@ -18,8 +19,8 @@
   "uiFontPreset": "PixelOperatorMono-Bold",
   "uiFontSizeOffset": 0,
 
-  // Active Notebook Handwriting Font Preset (assets/fonts/notes stem, "Segoe Print", "Ink Free", or "Match UI Font")
-  "notesFontPreset": "PatrickHand-Regular",
+  // Active Pocket Memo Slate Font Preset (unified PixelOperatorMono-Bold)
+  "notesFontPreset": "PixelOperatorMono-Bold",
 
   // Non-blocking CRT Comms Dialogue typewriter streaming speed (chars/sec at 1.0x AnimSpeedMultiplier)
   "dialogueTypewriterCharsPerSec": 65,

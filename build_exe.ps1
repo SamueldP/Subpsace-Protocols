@@ -35,6 +35,41 @@ if ((Test-Path $AppIconJpg) -and ((-not (Test-Path $AppIconPng)) -or ((Get-Item 
     $srcBmp.Dispose()
 }
 
+# Ensure crisp lossless PNGs exist for generated Main Menu wallpaper & 5-card Intro artwork
+Add-Type -AssemblyName System.Drawing
+$GeneratedImageJobs = @(
+    @{ Src = "assets\generated images\titleimage.jpeg"; Dst = "assets\images\ui\main_menu_banner.png"; Step = 1 },
+    @{ Src = "assets\generated images\card1.jpg";       Dst = "assets\images\intro\card_01.png";      Step = 4 },
+    @{ Src = "assets\generated images\card2.jpg";       Dst = "assets\images\intro\card_02.png";      Step = 4 },
+    @{ Src = "assets\generated images\card3.jpg";       Dst = "assets\images\intro\card_03.png";      Step = 4 },
+    @{ Src = "assets\generated images\card 4.jpg";      Dst = "assets\images\intro\card_04.png";      Step = 4 }
+)
+foreach ($job in $GeneratedImageJobs) {
+    $srcFull = Join-Path $ProjectRoot $job.Src
+    $dstFull = Join-Path $ProjectRoot $job.Dst
+    if ((Test-Path $srcFull) -and ((-not (Test-Path $dstFull)) -or ((Get-Item $srcFull).LastWriteTimeUtc -gt (Get-Item $dstFull).LastWriteTimeUtc))) {
+        $dstDir = Split-Path -Parent $dstFull
+        if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }
+        $srcImg = New-Object System.Drawing.Bitmap($srcFull)
+        $step = [int]$job.Step
+        $w = [int]($srcImg.Width / $step)
+        $h = [int]($srcImg.Height / $step)
+        $dstImg = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $half = [int]($step / 2)
+        for ($y = 0; $y -lt $h; $y++) {
+            $sy = $y * $step + $half
+            for ($x = 0; $x -lt $w; $x++) {
+                $sx = $x * $step + $half
+                $px = $srcImg.GetPixel($sx, $sy)
+                $dstImg.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(255, $px.R, $px.G, $px.B))
+            }
+        }
+        $dstImg.Save($dstFull, [System.Drawing.Imaging.ImageFormat]::Png)
+        $dstImg.Dispose()
+        $srcImg.Dispose()
+    }
+}
+
 Write-Host "[1/3] Publishing standalone win-x64 single-file executable..." -ForegroundColor Cyan
 & $DotnetExe publish "$ProjectRoot\SubspaceProtocols.csproj" `
     -c Release `
@@ -98,9 +133,17 @@ $RequiredReleaseFiles = @(
     (Join-Path $TargetDataDir "cargo_catalog.json"),
     (Join-Path $TargetDataDir "sector_map.json"),
     (Join-Path $TargetDataDir "voice_profiles.json"),
+    (Join-Path $TargetDataDir "corridor_posters.json"),
+    (Join-Path $TargetDataDir "corridor_barks.json"),
+    (Join-Path $TargetDataDir "corridor_sprites.json"),
     (Join-Path $TargetDataDir "dialogue\faction_pools.json"),
     (Join-Path $TargetAssetsDir "images\app_icon.jpg"),
     (Join-Path $TargetAssetsDir "images\app_icon.png"),
+    (Join-Path $TargetAssetsDir "images\ui\main_menu_banner.png"),
+    (Join-Path $TargetAssetsDir "images\intro\card_01.png"),
+    (Join-Path $TargetAssetsDir "images\intro\card_02.png"),
+    (Join-Path $TargetAssetsDir "images\intro\card_03.png"),
+    (Join-Path $TargetAssetsDir "images\intro\card_04.png"),
     (Join-Path $TargetAssetsDir "fonts\README.txt"),
     (Join-Path $TargetAssetsDir "audio\comms\README.txt")
 )

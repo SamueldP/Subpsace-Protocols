@@ -93,6 +93,9 @@ public sealed class ConfigFlags
     [JsonPropertyName("enableDenyTurnBack")]
     public bool EnableDenyTurnBack { get; set; } = false;
 
+    [JsonPropertyName("enableMorningCorridor")]
+    public bool EnableMorningCorridor { get; set; } = true;
+
     // Booth 04 Layout Mode (LayoutA_B1Baseline / LayoutB_B1Bubbles / LayoutC_VerticalSpine / LayoutD_B1SplitComms)
     private DeskLayoutMode _deskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;
     private bool _hasExplicitDeskLayoutMode;
@@ -138,9 +141,9 @@ public sealed class ConfigFlags
     [JsonPropertyName("uiFontSizeOffset")]
     public int UiFontSizeOffset { get; set; } = 0;
 
-    // Dedicated Notebook ("884-D — MY NOTES") Handwriting Font Preset
+    // Dedicated Pocket Memo Slate ("884-D — MY NOTES") Font Preset (unified PixelOperatorMono-Bold)
     [JsonPropertyName("notesFontPreset")]
-    public string NotesFontPreset { get; set; } = "PatrickHand-Regular";
+    public string NotesFontPreset { get; set; } = "PixelOperatorMono-Bold";
 
     // Deliberate Non-Blocking CRT Comms Dialogue Typewriter Speed (chars/sec at 1.0x AnimationSpeedMultiplier)
     [JsonPropertyName("dialogueTypewriterCharsPerSec")]
@@ -481,6 +484,11 @@ public sealed class ConfigFlags
                 ? "ConsolasBold"
                 : loaded.UiFontPreset.Trim();
             loaded.UiFontSizeOffset = Math.Clamp(loaded.UiFontSizeOffset, -2, 3);
+            if (string.IsNullOrWhiteSpace(loaded.NotesFontPreset) ||
+                loaded.NotesFontPreset.Equals("PatrickHand-Regular", StringComparison.OrdinalIgnoreCase))
+            {
+                loaded.NotesFontPreset = "PixelOperatorMono-Bold";
+            }
             loaded.IndependentPassageFundTarget = Math.Clamp(loaded.IndependentPassageFundTarget, 100, 10000);
             loaded.ShieldsUpBaseChance = Math.Clamp(loaded.ShieldsUpBaseChance, 0.0f, 1.0f);
             loaded.InvalidShipRateEarly = Math.Clamp(loaded.InvalidShipRateEarly, 0.0f, 1.0f);
@@ -648,7 +656,7 @@ public sealed class ConfigFlags
         try
         {
             string json = File.ReadAllText(configPath);
-            string presetValue = string.IsNullOrWhiteSpace(NotesFontPreset) ? "PatrickHand-Regular" : NotesFontPreset.Trim();
+            string presetValue = string.IsNullOrWhiteSpace(NotesFontPreset) ? "PixelOperatorMono-Bold" : NotesFontPreset.Trim();
             string escapedPreset = presetValue.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
             Regex rx = new("(\"notesFontPreset\"\\s*:\\s*\")([^\"]*)(\")", RegexOptions.IgnoreCase);

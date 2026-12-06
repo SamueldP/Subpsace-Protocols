@@ -1212,7 +1212,8 @@ public sealed partial class DeskScreen : IScreen
                 _gameState.Day2SuspectDetained,
                 _gameState.Day2SuspectRegistration,
                 _gameState.Day2SuspectDeclaredOrigin,
-                _config);
+                _config,
+                _gameState);
             for (int d = 0; d < directiveLines.Length; d++)
             {
                 AddSystemLogLine(directiveLines[d], d == 0 ? CommsTextTone.AmberPrimary : CommsTextTone.AmberDimmed);
@@ -2553,8 +2554,7 @@ public sealed partial class DeskScreen : IScreen
             {
                 _gameState.Day12CargoIntroShown = true;
                 _gameState.SaveToDisk();
-                // TODO: USER DIALOGUE PASS — First-time Day 12 Cargo Manifest Cert-Wafer unlock intro flavour text
-                AddSystemLogLine("[WAFER DEMUX] Ceramic Cargo Manifest wafers now print per arrival. Wipe used wafers in top slot (3 blanks).", CommsTextTone.ClearanceTeal);
+                AddSystemLogLine("[WAFER DEMUX] Cargo Manifest wafers print on arrival. Wipe spent blanks in top slot (3 max).", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
             }
 
             if (_activeShip.GroundTruth.CargoManifestInitiallyOmitted && !_activeShip.GroundTruth.CargoManifestTransmitted)
@@ -2574,8 +2574,7 @@ public sealed partial class DeskScreen : IScreen
             {
                 _gameState.Day21BioIntroShown = true;
                 _gameState.SaveToDisk();
-                // TODO: USER DIALOGUE PASS — First-time Day 21 Bio-Quarantine unlock notice
-                AddSystemLogLine("[BIO-QUARANTINE] Outbreak hulls print green Bio-Clearance wafers. Probe SPS for green contamination.", CommsTextTone.ClearanceTeal);
+                AddSystemLogLine("[BIO-QUARANTINE] Outbreak hulls print green Bio wafers. Sweep Hull Scanner for bio signatures.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
             }
 
             if (_activeShip.GroundTruth.BioClearanceInitiallyOmitted && !_activeShip.GroundTruth.BioClearanceTransmitted)
@@ -2593,8 +2592,7 @@ public sealed partial class DeskScreen : IScreen
         {
             _gameState.Day22DestroyIntroShown = true;
             _gameState.SaveToDisk();
-            // TODO: USER DIALOGUE PASS — First-time Day 22 Destroy Override arming notice
-            AddSystemLogLine("[VG-3 POINT DEFENSE] Destroy Override unlatched. Lift safety guard to fire on hostile refusals.", CommsTextTone.AmberPrimary);
+            AddSystemLogLine("[VG-3 POINT DEFENSE] Destroy Override unlatched. Lift safety guard to fire on hostile refusals.", CommsTextTone.AmberPrimary); // [AI-DRAFT] USER DIALOGUE PASS
         }
 
         // Day 24+ Brengop Transit Pass -> 3rd Cert-Wafer auto-print (zero faction exemptions)
@@ -2604,8 +2602,7 @@ public sealed partial class DeskScreen : IScreen
             {
                 _gameState.Day24TransitIntroShown = true;
                 _gameState.SaveToDisk();
-                // TODO: USER DIALOGUE PASS — First-time Day 24 Brengop Transit Pass unlock notice
-                AddSystemLogLine("[TRANSIT PASS] Every vessel (KDF/BMC/DIP included) prints a brass Transit Pass wafer.", CommsTextTone.ClearanceTeal);
+                AddSystemLogLine("[TRANSIT PASS] All arrivals (KDF/BMC/DIP included) now print a brass Brengop Transit Pass.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
             }
 
             if (_activeShip.GroundTruth.TransitPassInitiallyOmitted && !_activeShip.GroundTruth.TransitPassTransmitted)
@@ -2764,6 +2761,10 @@ public sealed partial class DeskScreen : IScreen
                 _gameState.ActiveCovertTargetReg = string.Empty;
             }
             _gameState.CovertTasksCompleted++;
+            if (_gameState.ChuteReportedToVorst)
+                _gameState.KdfTrust++;
+            else
+                _gameState.GuvTrust++;
 
             // Apply covert mission payout & confirmation message from /data/covert_missions.json
             CovertMissionDatabase db = CovertMissionDatabase.Load();
@@ -3206,6 +3207,11 @@ public sealed partial class DeskScreen : IScreen
                 _ => $"[DETAINED] Vessel {result.RegistrationCode} detained (+{result.ScripDelta} SC)."
             };
             AddSystemLogLine(quietLog, _pendingDecision == PlayerDecision.Destroy ? CommsTextTone.ClearanceTeal : CommsTextTone.AmberDimmed);
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.StoryOutcomeNote))
+        {
+            AddSystemLogLine($"[CHANNEL] {result.StoryOutcomeNote}", CommsTextTone.ClearanceTeal);
         }
 
         if (IsStokerOperational && _pendingDecision == PlayerDecision.GrantAccess)

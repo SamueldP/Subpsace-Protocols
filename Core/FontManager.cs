@@ -174,6 +174,21 @@ public static class FontManager
         NotesPresetNameView.Clear();
         HashSet<string> seenNotes = new(StringComparer.OrdinalIgnoreCase);
 
+        string pixelMonoBoldPath = Path.Combine(customFontsDir, "PixelOperatorMono-Bold.ttf");
+        if (File.Exists(pixelMonoBoldPath) && seenNotes.Add("PixelOperatorMono-Bold"))
+        {
+            var pxProfile = ResolvePixelFontProfile("PixelOperatorMono-Bold");
+            NotesPresets.Add(new FontPreset(
+                "PixelOperatorMono-Bold",
+                pixelMonoBoldPath,
+                IsCustom: true,
+                ScaleMultiplier: pxProfile.ScaleMultiplier,
+                IsPixelFont: pxProfile.IsPixelFont,
+                NativePixelSize: pxProfile.NativePixelSize,
+                VerticalDrawOffset: pxProfile.VerticalDrawOffset));
+            NotesPresetNameView.Add("PixelOperatorMono-Bold");
+        }
+
         string notesDir = Path.Combine(customFontsDir, "notes");
         if (Directory.Exists(notesDir))
         {
@@ -250,9 +265,13 @@ public static class FontManager
                 return idx;
         }
 
-        int patrickIdx = FindNotesPresetIndex("PatrickHand-Regular");
-        if (patrickIdx >= 0)
-            return patrickIdx;
+        int pixelOpBoldIdx = FindNotesPresetIndex("PixelOperatorMono-Bold");
+        if (pixelOpBoldIdx >= 0)
+            return pixelOpBoldIdx;
+
+        int matchIdx = FindNotesPresetIndex("Match UI Font");
+        if (matchIdx >= 0)
+            return matchIdx;
 
         for (int i = 0; i < NotesPresets.Count; i++)
         {
@@ -260,16 +279,16 @@ public static class FontManager
                 return i;
         }
 
+        int patrickIdx = FindNotesPresetIndex("PatrickHand-Regular");
+        if (patrickIdx >= 0)
+            return patrickIdx;
+
         int segoeIdx = FindNotesPresetIndex("Segoe Print");
         if (segoeIdx >= 0)
             return segoeIdx;
 
         int inkIdx = FindNotesPresetIndex("Ink Free");
-        if (inkIdx >= 0)
-            return inkIdx;
-
-        int matchIdx = FindNotesPresetIndex("Match UI Font");
-        return matchIdx >= 0 ? matchIdx : 0;
+        return inkIdx >= 0 ? inkIdx : 0;
     }
 
     private static int FindNotesPresetIndex(string presetName)
@@ -528,6 +547,11 @@ public static class FontManager
     public static int ResolveEffectiveNotesPixelSize(int requestedFontSize)
     {
         FontPreset notesPreset = GetActiveNotesPreset();
+        if (notesPreset.IsPixelFont && notesPreset.NativePixelSize > 0)
+        {
+            return notesPreset.NativePixelSize;
+        }
+
         bool compactSystemScript = notesPreset.Name.Equals("Segoe Print", StringComparison.OrdinalIgnoreCase)
             || notesPreset.Name.Equals("Ink Free", StringComparison.OrdinalIgnoreCase);
         // Handwriting scripts read cleanly at ~15-17px base on 10px UI metrics
@@ -538,6 +562,50 @@ public static class FontManager
     }
 
     private const float HandwritingNotesSpacing = 0.70f;
+
+    public static void DrawMemoSlateText(string text, int x, int y, Color color)
+    {
+        if (string.IsNullOrEmpty(text) || !Raylib.IsWindowReady())
+            return;
+
+        int snapX = (int)MathF.Round(x);
+        int snapY = (int)MathF.Round(y);
+        int idx = FindNotesPresetIndex("PixelOperatorMono-Bold");
+        FontPreset? pixelPreset = idx >= 0 ? NotesPresets[idx] : null;
+        if (_isHeadlessMode || pixelPreset == null || string.IsNullOrEmpty(pixelPreset.FilePath))
+        {
+            DrawDefaultFont(text, snapX, snapY, 16, color);
+            return;
+        }
+
+        if (!TryGetOrLoadNotesBucketFont(pixelPreset.FilePath, 16, isPixelFont: true, out Font font))
+        {
+            DrawDefaultFont(text, snapX, snapY, 16, color);
+            return;
+        }
+
+        Raylib.DrawTextEx(font, text, new Vector2(snapX, snapY + pixelPreset.VerticalDrawOffset), 16, 0f, color);
+    }
+
+    public static int MeasureMemoSlateWidth(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+
+        int idx = FindNotesPresetIndex("PixelOperatorMono-Bold");
+        FontPreset? pixelPreset = idx >= 0 ? NotesPresets[idx] : null;
+        if (!Raylib.IsWindowReady())
+            return Math.Max(0, text.Length * 8);
+
+        if (_isHeadlessMode || pixelPreset == null || string.IsNullOrEmpty(pixelPreset.FilePath))
+            return MeasureDefaultFontWidth(text, 16);
+
+        if (!TryGetOrLoadNotesBucketFont(pixelPreset.FilePath, 16, isPixelFont: true, out Font font))
+            return MeasureDefaultFontWidth(text, 16);
+
+        Vector2 measured = Raylib.MeasureTextEx(font, text, 16, 0f);
+        return Math.Max(0, (int)MathF.Ceiling(measured.X));
+    }
 
     public static void DrawNotesText(string text, int x, int y, int fontSize, Color color)
     {
@@ -568,7 +636,7 @@ public static class FontManager
         }
 
         float spacing = notesPreset.IsPixelFont ? 0f : HandwritingNotesSpacing;
-        int drawY = snapY - 2;
+        int drawY = notesPreset.IsPixelFont ? snapY + notesPreset.VerticalDrawOffset : snapY - 2;
         Raylib.DrawTextEx(font, text, new Vector2(snapX, drawY), effectivePx, spacing, color);
     }
 

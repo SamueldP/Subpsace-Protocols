@@ -107,7 +107,7 @@ public static class Program
         DebugOverlay debugOverlay = new(screenManager, gameState, config, devDebug, openContextRules);
 
         IntroScreen introScreen = new(screenManager, devDebug);
-        CorridorScreen corridorScreen = new(screenManager, gameState);
+        CorridorScreen corridorScreen = new(screenManager, gameState, config);
         screenManager.RegisterScreen(ScreenId.MainMenu, new MainMenuScreen(screenManager, gameState, config, devDebug));
         screenManager.RegisterScreen(ScreenId.Intro, introScreen);
         screenManager.RegisterScreen(ScreenId.Corridor, corridorScreen);
@@ -164,16 +164,20 @@ public static class Program
             // 2. If Quarters 5-Tab Terminal / Modal / Chute / Vent popup OR Desk Unlock-Day Modal Note is open, ESC closes it first!
             // 3. Otherwise ESC toggles the in-game Pause Menu on Desk, Ledger, Corridor, Evening/Morning Quarters (never closing app)
             bool tutorialConsumed = !pauseMenu.IsOpen && tutorialOverlay.HandleInput(mouse);
-            bool quartersEscapeConsumed = !tutorialConsumed && !pauseMenu.IsOpen &&
+            bool corridorEscapeConsumed = !tutorialConsumed && !pauseMenu.IsOpen &&
+                                          screenManager.CurrentScreenId == ScreenId.Corridor &&
+                                          Raylib.IsKeyPressed(KeyboardKey.Escape) &&
+                                          corridorScreen.TryConsumeEscape();
+            bool quartersEscapeConsumed = !tutorialConsumed && !corridorEscapeConsumed && !pauseMenu.IsOpen &&
                                           screenManager.CurrentScreenId == ScreenId.Quarters &&
                                           Raylib.IsKeyPressed(KeyboardKey.Escape) &&
                                           quartersScreen.TryConsumeEscape();
-            bool deskEscapeConsumed = !tutorialConsumed && !quartersEscapeConsumed && !pauseMenu.IsOpen &&
+            bool deskEscapeConsumed = !tutorialConsumed && !corridorEscapeConsumed && !quartersEscapeConsumed && !pauseMenu.IsOpen &&
                                       screenManager.CurrentScreenId == ScreenId.Desk &&
                                       Raylib.IsKeyPressed(KeyboardKey.Escape) &&
                                       deskScreen.TryConsumeEscape();
-            bool paused = !tutorialConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && pauseMenu.HandleInput(mouse);
-            bool debugConsumed = !paused && !tutorialConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && debugOverlay.HandleInput(mouse);
+            bool paused = !tutorialConsumed && !corridorEscapeConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && pauseMenu.HandleInput(mouse);
+            bool debugConsumed = !paused && !tutorialConsumed && !corridorEscapeConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && debugOverlay.HandleInput(mouse);
 
             VirtualMouseState screenMouse = (paused || tutorialConsumed || debugConsumed)
                 ? mouse with { IsInsideViewport = false, LeftPressed = false, LeftDown = false, LeftReleased = false, RightPressed = false, WheelMove = 0f }
@@ -386,6 +390,28 @@ public static class Program
                         gameState,
                         config,
                         devDebug);
+                    RunBuild55VerificationSuite(
+                        virtualCanvas,
+                        screenManager,
+                        deskScreen,
+                        quartersScreen,
+                        corridorScreen,
+                        tutorialOverlay,
+                        pauseMenu,
+                        debugOverlay,
+                        gameState,
+                        config,
+                        devDebug);
+                    RunBuild60VerificationSuite(
+                        virtualCanvas,
+                        screenManager,
+                        deskScreen,
+                        quartersScreen,
+                        tutorialOverlay,
+                        pauseMenu,
+                        debugOverlay,
+                        gameState,
+                        config);
 
                     if (!string.IsNullOrWhiteSpace(dumpFramesDir))
                     {
@@ -1477,7 +1503,7 @@ public static class Program
         if (TerminalOverlay.TabSpecs.Length != 5 ||
             TerminalOverlay.TabSpecs[0].Label != "MESSAGES" || TerminalOverlay.TabSpecs[0].IsUnofficial ||
             TerminalOverlay.TabSpecs[1].Label != "FORUM" || TerminalOverlay.TabSpecs[1].IsUnofficial ||
-            TerminalOverlay.TabSpecs[2].Label != "PACT REQ" || TerminalOverlay.TabSpecs[2].IsUnofficial ||
+            TerminalOverlay.TabSpecs[2].Label != "SUPPLIES" || TerminalOverlay.TabSpecs[2].IsUnofficial ||
             TerminalOverlay.TabSpecs[3].Label != "CRYPTOGRAPHY" || !TerminalOverlay.TabSpecs[3].IsUnofficial ||
             TerminalOverlay.TabSpecs[4].Label != "DECK 4" || !TerminalOverlay.TabSpecs[4].IsUnofficial)
         {
@@ -1814,15 +1840,15 @@ public static class Program
         }
 
         // 2. Verify b134 encloses exact 7 clickable nodes (VG-3 + 6 named neighbors) and 9 clickable connecting trade routes
-        (string Id, string Name, string ExpectedFaction)[] expectedClickableNodes =
+        (string Id, string Name, string ExpectedFaction, string ExpectedTag)[] expectedClickableNodes =
         [
-            ("n11", "VG-3", "[TODO]"),
-            ("n15", "Gharok", "Krushvak"),
-            ("n16", "Veridia", "GU"),
-            ("n17", "Oruun-4", "Independent"),
-            ("n19", "Ash", "Unclaimed"),
-            ("n20", "Korr-Vath", "Kordani"),
-            ("n21", "Dul-Krag", "Brengop")
+            ("n11", "VG-3", "Bulwark Pact", "Brown Dwarf Stoker Gate"),
+            ("n15", "Gharok", "Krushvak", "Heavy-World Frontier Hub"),
+            ("n16", "Veridia", "GU", "Union Consular Border Hub"),
+            ("n17", "Oruun-4", "Independent", "Orun & Guild Ore Belt"),
+            ("n19", "Ash", "Unclaimed", "Restricted Ion War-Zone"),
+            ("n20", "Korr-Vath", "Kordani", "Forward Fleet Garrison"),
+            ("n21", "Dul-Krag", "Brengop", "Deep-Core Foundry Vaults")
         ];
 
         if (map.ClickableNodes.Count != expectedClickableNodes.Length)
@@ -1830,28 +1856,39 @@ public static class Program
             throw new InvalidOperationException($"Expected {expectedClickableNodes.Length} clickable nodes enclosed by b134, got {map.ClickableNodes.Count}.");
         }
 
-        foreach (var (id, name, expectedFaction) in expectedClickableNodes)
+        foreach (var (id, name, expectedFaction, expectedTag) in expectedClickableNodes)
         {
             if (!map.NodesById.TryGetValue(id, out SectorMapNode? node) ||
                 !node.IsClickable ||
                 !node.Name.Equals(name, StringComparison.Ordinal) ||
                 !node.EffectiveFaction.Equals(expectedFaction, StringComparison.Ordinal) ||
-                !node.EffectiveTag.Equals("[TODO]", StringComparison.Ordinal))
+                !node.EffectiveTag.Equals(expectedTag, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException($"Clickable node verification failed for {id} ({name}).");
             }
         }
 
-        string[] expectedClickableRoutes = ["r47", "r48", "r49", "r50", "r51", "r52", "r64", "r111", "r112"];
+        (string Id, string ExpectedExport)[] expectedClickableRoutes =
+        [
+            ("r47", "Hull Plating & Alloy Forgings"),
+            ("r48", "Medical Cultures & Sensor Relays"),
+            ("r49", "Refined Ore & Core Silicate"),
+            ("r50", "Sealed Munitions & Coolant Rods"),
+            ("r51", "None (Quarantined Drift Vector)"),
+            ("r52", "Ration Bricks & Ceramic Wafers"),
+            ("r64", "Escort Fuel & Hydro-Grain"),
+            ("r111", "Patrol Stipends & Reactor Bearings"),
+            ("r112", "Mining Drills & Conduit Wire")
+        ];
         if (map.ClickableRoutes.Count != expectedClickableRoutes.Length)
         {
             throw new InvalidOperationException($"Expected {expectedClickableRoutes.Length} clickable trade routes enclosed by b134, got {map.ClickableRoutes.Count}.");
         }
-        foreach (string rId in expectedClickableRoutes)
+        foreach (var (rId, expectedExport) in expectedClickableRoutes)
         {
-            if (!map.ClickableRoutes.Any(r => r.Id.Equals(rId, StringComparison.OrdinalIgnoreCase) && r.EffectiveExport == "[TODO]"))
+            if (!map.ClickableRoutes.Any(r => r.Id.Equals(rId, StringComparison.OrdinalIgnoreCase) && r.EffectiveExport == expectedExport))
             {
-                throw new InvalidOperationException($"Expected clickable trade route {rId} with EffectiveExport == '[TODO]'.");
+                throw new InvalidOperationException($"Expected clickable trade route {rId} with EffectiveExport == '{expectedExport}'.");
             }
         }
 
@@ -1908,7 +1945,7 @@ public static class Program
         }
 
         // Click each of the 7 clickable nodes (VG-3 + 6 neighboring systems) via virtual mouse coords
-        foreach (var (id, name, expectedFaction) in expectedClickableNodes)
+        foreach (var (id, name, expectedFaction, expectedTag) in expectedClickableNodes)
         {
             var (nx, ny) = quartersScreen.StarChart.GetNodeScreenPosition(id);
             quartersScreen.Update(0.016f, new VirtualMouseState
@@ -1924,7 +1961,7 @@ public static class Program
                 quartersScreen.StarChart.SelectedRouteId != null ||
                 quartersScreen.StarChart.ReadoutPrimaryText != $"SYSTEM: {name}" ||
                 quartersScreen.StarChart.ReadoutSecondaryText != $"CONTROLLING FACTION: {expectedFaction}" ||
-                quartersScreen.StarChart.ReadoutTertiaryText != "SYSTEM TAG: [TODO]")
+                quartersScreen.StarChart.ReadoutTertiaryText != $"SYSTEM TAG: {expectedTag}")
             {
                 throw new InvalidOperationException(
                     $"Clicking node {id} ({name}) produced unexpected readout: '{quartersScreen.StarChart.ReadoutCombinedLine}'.");
@@ -1932,7 +1969,7 @@ public static class Program
         }
 
         // Click each of the 9 clickable trade routes at their screen midpoints via point-to-segment distance check
-        foreach (string rId in expectedClickableRoutes)
+        foreach (var (rId, expectedExport) in expectedClickableRoutes)
         {
             var (mx, my) = quartersScreen.StarChart.GetRouteMidpointScreen(rId);
             quartersScreen.Update(0.016f, new VirtualMouseState
@@ -1948,7 +1985,7 @@ public static class Program
                 quartersScreen.StarChart.SelectedNodeId != null ||
                 !quartersScreen.StarChart.ReadoutPrimaryText.StartsWith("TRADE ROUTE: ", StringComparison.Ordinal) ||
                 !quartersScreen.StarChart.ReadoutPrimaryText.Contains(" <-> ", StringComparison.Ordinal) ||
-                quartersScreen.StarChart.ReadoutSecondaryText != "PRIMARY EXPORT: [TODO]")
+                quartersScreen.StarChart.ReadoutSecondaryText != $"PRIMARY EXPORT: {expectedExport}")
             {
                 throw new InvalidOperationException(
                     $"Clicking trade route {rId} at ({mx},{my}) failed readout check: '{quartersScreen.StarChart.ReadoutCombinedLine}'.");
@@ -5538,6 +5575,729 @@ public static class Program
         }
         finally
         {
+            debugOverlay.IsVisible = false;
+            pauseMenu.Close();
+            tutorialOverlay.ForceCloseSilent();
+            GameState.SaveDirectoryOverride = savedSaveDirOverride;
+            screenManager.UnloadAllScreens();
+            AudioHooks.Initialize(headlessMode: true);
+            AudioHooks.ClearEventHistory();
+            gameState.SuppressDiskPersistence = prevSuppress;
+            if (Directory.Exists(tempSaveDir))
+            {
+                try { Directory.Delete(tempSaveDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static void RunBuild55VerificationSuite(
+        VirtualCanvas canvas,
+        ScreenManager screenManager,
+        DeskScreen deskScreen,
+        QuartersScreen quartersScreen,
+        CorridorScreen corridorScreen,
+        TutorialOverlay tutorialOverlay,
+        PauseMenuOverlay pauseMenu,
+        DebugOverlay debugOverlay,
+        GameState gameState,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        Console.WriteLine("[SMOKE 5.5] Verifying Plain-English labels, Pocket Memo Slate, Intro CRT overhaul, Main Menu animations, Sector Map header, and Morning Corridor...");
+        bool prevSuppress = gameState.SuppressDiskPersistence;
+        string? savedSaveDirOverride = GameState.SaveDirectoryOverride;
+        string tempSaveDir = Path.Combine(Path.GetTempPath(), $"subspace_smoke55_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempSaveDir);
+        GameState.SaveDirectoryOverride = tempSaveDir;
+        gameState.SuppressDiskPersistence = true;
+        bool prevCorridorEnabled = config.EnableMorningCorridor;
+        int prevFontOffset = FontManager.FontSizeOffset;
+        string prevNotesPreset = FontManager.ActiveNotesPresetName;
+
+        try
+        {
+            tutorialOverlay.ForceCloseSilent();
+            pauseMenu.Close();
+            debugOverlay.IsVisible = false;
+            config.EnableMorningCorridor = true;
+
+            // 1. Plain-English labels & Hunger/Scanner-Aim Clarity
+            if (TerminalOverlay.TabSpecs[2].Label != "SUPPLIES")
+                throw new InvalidOperationException($"Expected Quarters Terminal tab 2 == SUPPLIES, got '{TerminalOverlay.TabSpecs[2].Label}'.");
+
+            gameState.ResetForNewSave(1);
+            gameState.QuartersPhase = QuartersPhase.Evening;
+            gameState.CurrentHungerTier = HungerTier.LowNoFood;
+            gameState.TonightRationOrder = NightlyRationOrder.None;
+            string hungryStatus = TerminalOverlay.GetHungerScannerStatusReadout(gameState, out _);
+            if (!hungryStatus.Contains("HUNGRY", StringComparison.Ordinal) || !hungryStatus.Contains("SHAKY SCANNER", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Expected hungry scanner warning readout, got '{hungryStatus}'.");
+
+            gameState.TonightRationOrder = NightlyRationOrder.NutrientPaste;
+            string fedStatus = TerminalOverlay.GetHungerScannerStatusReadout(gameState, out _);
+            if (!fedStatus.Contains("FED", StringComparison.Ordinal) || !fedStatus.Contains("STEADY HANDS", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Expected fed steady-hands readout, got '{fedStatus}'.");
+
+            // 2. Pocket Memo Slate (FieldBooklet) & Zero CRT REF // / Zero OPEN clipping
+            FontManager.SetActiveNotesPreset(config.NotesFontPreset);
+            if (!string.Equals(FontManager.ActiveNotesPresetName, "PixelOperatorMono-Bold", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Expected default Notes preset PixelOperatorMono-Bold, got '{FontManager.ActiveNotesPresetName}'.");
+
+            gameState.AdvanceToDay(28);
+            gameState.TerminalHackedUnlocked = true;
+            gameState.Day2NixaHailCompleted = true;
+            gameState.Day4PreShiftHailCompleted = true;
+            gameState.Day8NixaHailCompleted = true;
+            gameState.Day15ForemanHailCompleted = true;
+            List<FieldBookletPage> bookletPages = FieldBookletWidget.GetUnlockedPages(gameState, config);
+            bool sawRentNote = false;
+            foreach (FieldBookletPage page in bookletPages)
+            {
+                if (page.BodyText.Contains("CRT REF //", StringComparison.OrdinalIgnoreCase) ||
+                    page.ScreenshotPlaceholderLabel.Contains("CRT REF //", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Found forbidden 'CRT REF //' string in FieldBooklet page '{page.HeaderTitle}'.");
+                if (page.BodyText.Contains("PACT REQ", StringComparison.OrdinalIgnoreCase) ||
+                    page.BodyText.Contains("SPS PROBE", StringComparison.OrdinalIgnoreCase) ||
+                    page.BodyText.Contains("SPS LOG", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Found opaque acronym in FieldBooklet page '{page.HeaderTitle}'.");
+                if (page.BodyText.Contains("Order rations in SUPPLIES before sleeping—skipping meals leaves you exhausted and makes your hand shake on the hull scanner.", StringComparison.Ordinal))
+                    sawRentNote = true;
+            }
+            if (!sawRentNote)
+                throw new InvalidOperationException("Day 1 PM Quarters/Rent note missing plain-English SUPPLIES/hull scanner cause-and-effect text.");
+
+            for (int offset = -2; offset <= 3; offset++)
+            {
+                FontManager.SetFontSizeOffset(offset);
+                int openTextW = UiText.MeasureMemoSlateWidth("OPEN");
+                if (openTextW + 8 > FieldBookletWidget.ClosedOpenBtnW)
+                    throw new InvalidOperationException($"FieldBooklet OPEN button clipped at offset {offset}: textW={openTextW}, btnW={FieldBookletWidget.ClosedOpenBtnW}.");
+            }
+            FontManager.SetFontSizeOffset(prevFontOffset);
+
+            // 3. Main Menu wallpaper & Intro PNG textures + live render
+            if (!AssetManager.TryGetTexture("ui/main_menu_banner.png", out Texture2D menuTex) || menuTex.Id == 0)
+                throw new InvalidOperationException("Missing ui/main_menu_banner.png texture.");
+            for (int c = 1; c <= 4; c++)
+            {
+                string path = $"intro/card_0{c}.png";
+                if (!AssetManager.TryGetTexture(path, out Texture2D cardTex) || cardTex.Id == 0)
+                    throw new InvalidOperationException($"Missing {path} texture.");
+            }
+
+            screenManager.SwitchTo(ScreenId.MainMenu);
+            screenManager.Update(0.05f, default);
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+
+            // 4. 5-Card Intro write-on snap + 0.28s CRT flash + zero blackout
+            IntroScreen intro = new(screenManager, devDebug);
+            bool prevSkipIntro = devDebug.SkipIntroSequence;
+            devDebug.SkipIntroSequence = false;
+            screenManager.RegisterScreen(ScreenId.Intro, intro);
+            screenManager.SwitchTo(ScreenId.Intro);
+            if (intro.HasBetweenCardScreenBlackout)
+                throw new InvalidOperationException("IntroScreen must not fade to black between cards.");
+
+            intro.Update(0.10f, default);
+            if (!intro.IsTypingCardText || intro.RevealedCharCount <= 0)
+                throw new InvalidOperationException("IntroScreen did not start write-on typewriter.");
+
+            // First press snaps text; second press triggers CRT flash and advances to card 1
+            intro.HandleAdvanceInput();
+            if (intro.IsTypingCardText)
+                throw new InvalidOperationException("First HandleAdvanceInput did not snap card text.");
+            intro.HandleAdvanceInput();
+            if (intro.CurrentCardIndex != 1 || !intro.IsCrtFlashActive)
+                throw new InvalidOperationException($"Expected card 1 with active CRT flash, got card={intro.CurrentCardIndex}, flash={intro.IsCrtFlashActive}.");
+
+            for (int f = 0; f < 7; f++)
+            {
+                intro.Update(0.05f, default);
+            }
+            if (intro.IsCrtFlashActive)
+                throw new InvalidOperationException("CRT flash did not settle after 0.28s.");
+
+            // Advance remaining cards cleanly into Quarters
+            for (int i = 0; i < 4; i++)
+            {
+                intro.HandleAdvanceInput(); // snap
+                intro.HandleAdvanceInput(); // advance
+            }
+            intro.Update(0.30f, default);
+            if (screenManager.CurrentScreenId != ScreenId.Quarters)
+                throw new InvalidOperationException($"Expected IntroScreen to finish at Quarters, got {screenManager.CurrentScreenId}.");
+            devDebug.SkipIntroSequence = prevSkipIntro;
+
+            // 5. Sector Map header zero-overlap check across font offsets
+            for (int offset = -2; offset <= 3; offset++)
+            {
+                FontManager.SetFontSizeOffset(offset);
+                var (titleRect, promptRect, escRect, closeRect) = StarChartModal.GetHeaderLayoutRects();
+                if (titleRect.X + titleRect.W >= promptRect.X)
+                    throw new InvalidOperationException($"StarChart header title overlaps prompt at offset {offset}.");
+                if (promptRect.X + promptRect.W >= escRect.X)
+                    throw new InvalidOperationException($"StarChart header prompt overlaps [ESC] CLOSE at offset {offset}.");
+                if (escRect.X + escRect.W >= closeRect.X)
+                    throw new InvalidOperationException($"StarChart [ESC] CLOSE overlaps [X] at offset {offset}.");
+                if (closeRect.X + closeRect.W > StarChartModal.ModalX + StarChartModal.ModalW)
+                    throw new InvalidOperationException($"StarChart [X] clips past modal right edge at offset {offset}.");
+            }
+            FontManager.SetFontSizeOffset(prevFontOffset);
+
+            // 6. Morning Corridor Walk, 4 zones, posters/barks JSON, skip on Day > 1, and evening direct transition
+            gameState.ResetForNewSave(1);
+            gameState.Day = 2;
+            gameState.QuartersPhase = QuartersPhase.Morning;
+            screenManager.RouteViaCorridor(ScreenId.Desk);
+            if (screenManager.CurrentScreenId != ScreenId.Corridor)
+                throw new InvalidOperationException("Morning RouteViaCorridor did not enter ScreenId.Corridor.");
+
+            if (corridorScreen.LoadedWallPosters.Count == 0)
+                throw new InvalidOperationException("CorridorScreen loaded zero posters from corridor_posters.json.");
+            CorridorBarkDatabase barkDb = CorridorBarkDatabase.Load();
+            string sampleBark = barkDb.PickBarkForRole(gameState, config, CorridorSpriteRole.Deck4Laborer, 0);
+            if (string.IsNullOrWhiteSpace(sampleBark) || sampleBark.Length >= 100)
+                throw new InvalidOperationException("CorridorBarkDatabase PickBarkForRole invalid or >= 100 chars.");
+            if (barkDb.Barks.Values.SelectMany(m => m.Values).SelectMany(l => l).Any(b => b.Length >= 100))
+                throw new InvalidOperationException("CorridorBarkDatabase contains a bark >= 100 chars.");
+
+            foreach (CorridorScreen.CorridorZoneSpec zone in CorridorScreen.Zones)
+            {
+                corridorScreen.SmokeSetPlayerWorldX((zone.StartX + zone.EndX) * 0.5f);
+                if (corridorScreen.ActiveZoneIndex != zone.ZoneIndex ||
+                    !string.Equals(corridorScreen.ActiveThoughtText, zone.ThoughtText, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException($"Corridor zone {zone.ZoneIndex} failed thought trigger.");
+                }
+            }
+            if (corridorScreen.TriggeredZoneIndices.Count != 4)
+                throw new InvalidOperationException($"Expected 4 triggered corridor zones, got {corridorScreen.TriggeredZoneIndices.Count}.");
+
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+
+            // Day 2 Escape skips to Desk
+            if (!corridorScreen.TryConsumeEscape() || screenManager.CurrentScreenId != ScreenId.Desk)
+                throw new InvalidOperationException("Day 2 Escape in Corridor did not skip cleanly to Desk.");
+
+            // Disable EnableMorningCorridor -> Morning Door click goes straight to Desk
+            config.EnableMorningCorridor = false;
+            gameState.ResetForNewSave(1);
+            gameState.Day = 2;
+            gameState.QuartersPhase = QuartersPhase.Morning;
+            screenManager.SwitchTo(ScreenId.Quarters);
+            quartersScreen.Update(0.016f, new VirtualMouseState { X = 80, Y = 500, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (screenManager.CurrentScreenId != ScreenId.Desk)
+                throw new InvalidOperationException("Disabling EnableMorningCorridor did not bypass Corridor to Desk.");
+
+            // Evening clock-out skips Corridor even when EnableMorningCorridor == true
+            config.EnableMorningCorridor = true;
+            screenManager.SwitchTo(ScreenId.Desk);
+            deskScreen.SmokeStageClockOutLedger();
+            deskScreen.Update(0.016f, new VirtualMouseState
+            {
+                X = LedgerOverlay.FooterBtnX + 40,
+                Y = LedgerOverlay.FooterBtnY + 20,
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            });
+            if (screenManager.CurrentScreenId != ScreenId.Quarters)
+                throw new InvalidOperationException($"Evening clock-out must go directly to Quarters (never Corridor), got {screenManager.CurrentScreenId}.");
+
+            Console.WriteLine("[SMOKE 5.5] PASS: Plain-English labels, Hunger/Scanner status, Dark Pocket Memo Slate, 5-Card Intro CRT overhaul, Main Menu animations, Sector Map header, and Morning Corridor Walk verified.");
+        }
+        finally
+        {
+            config.EnableMorningCorridor = prevCorridorEnabled;
+            FontManager.SetFontSizeOffset(prevFontOffset);
+            FontManager.SetActiveNotesPreset(prevNotesPreset);
+            debugOverlay.IsVisible = false;
+            pauseMenu.Close();
+            tutorialOverlay.ForceCloseSilent();
+            GameState.SaveDirectoryOverride = savedSaveDirOverride;
+            screenManager.UnloadAllScreens();
+            AudioHooks.Initialize(headlessMode: true);
+            AudioHooks.ClearEventHistory();
+            gameState.SuppressDiskPersistence = prevSuppress;
+            if (Directory.Exists(tempSaveDir))
+            {
+                try { Directory.Delete(tempSaveDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static void RunBuild60VerificationSuite(
+        VirtualCanvas canvas,
+        ScreenManager screenManager,
+        DeskScreen deskScreen,
+        QuartersScreen quartersScreen,
+        TutorialOverlay tutorialOverlay,
+        PauseMenuOverlay pauseMenu,
+        DebugOverlay debugOverlay,
+        GameState gameState,
+        Core.ConfigFlags config)
+    {
+        bool prevSuppress = gameState.SuppressDiskPersistence;
+        string? savedSaveDirOverride = GameState.SaveDirectoryOverride;
+        int prevFontOffset = FontManager.FontSizeOffset;
+        string prevNotesPreset = FontManager.ActiveNotesPresetName;
+        string prevUiPreset = FontManager.ActivePresetName;
+        bool prevCorridorEnabled = config.EnableMorningCorridor;
+        string tempSaveDir = Path.Combine(Path.GetTempPath(), $"subspace_b60_verify_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempSaveDir);
+        GameState.SaveDirectoryOverride = tempSaveDir;
+        gameState.SuppressDiskPersistence = false;
+        config.EnableMorningCorridor = false;
+
+        try
+        {
+            tutorialOverlay.ForceCloseSilent();
+            pauseMenu.Close();
+            debugOverlay.IsVisible = false;
+
+            ShipGenerator gen = new(config);
+            ValidationEngine validator = new();
+            WorldSim worldSim = new();
+            EconomyEngine econ = new();
+            ForumDatabase forumDb = ForumDatabase.Load();
+
+            static void AssertNoLeakedTagsOrCliches(string context, string? text)
+            {
+                if (string.IsNullOrEmpty(text))
+                    return;
+                if (text.Contains("[TODO", StringComparison.OrdinalIgnoreCase) ||
+                    text.Contains("[DRAFT", StringComparison.OrdinalIgnoreCase) ||
+                    text.Contains("AI-DRAFT", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Leaked authoring tag in {context}: {text}");
+                }
+                string[] bannedCliches = ["Well, well,", "Listen here,", "Ah, "];
+                foreach (string cliche in bannedCliches)
+                {
+                    if (text.Contains(cliche, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"Banned AI cliche '{cliche}' in {context}: {text}");
+                }
+            }
+
+            static int CountWrappedLinesAtWidth(string text, int maxPx)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                    return 0;
+                int lines = 1;
+                string current = string.Empty;
+                foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string cand = current.Length == 0 ? word : $"{current} {word}";
+                    if (UiText.MeasureWidth(cand, 10, denseRow: true) <= maxPx || current.Length == 0)
+                    {
+                        current = cand;
+                    }
+                    else
+                    {
+                        lines++;
+                        current = word;
+                    }
+                }
+                return lines;
+            }
+
+            // 1. Interactive Decision Emails: UI Click, Font Offset Stress (-2..+3), Double-Click Lockout, TO-DO Shorthand & Passive Default
+            gameState.ResetForNewSave(1);
+            gameState.Day = 7;
+            gameState.QuartersPhase = QuartersPhase.Morning;
+            gameState.TerminalHackedUnlocked = true;
+            gameState.PactScrip = 200;
+            screenManager.SwitchTo(ScreenId.Quarters);
+
+            TerminalEmail? d7Mail = gameState.Emails.FirstOrDefault(e => e.EmailId == CampaignDirector.EmailIdDay7VorstInquiry);
+            if (d7Mail == null || !d7Mail.HasPendingDecision || d7Mail.ReplyChoices.Count != 2)
+                throw new InvalidOperationException("Day 7 Morning Vorst decision email missing or lacking reply choices.");
+
+            TerminalOverlay terminal = quartersScreen.SmokeTerminalOverlay;
+            terminal.Open(0);
+            if (!terminal.SmokeSelectEmailById(CampaignDirector.EmailIdDay7VorstInquiry))
+                throw new InvalidOperationException("Failed to select Day 7 Vorst email in TerminalOverlay.");
+
+            int[] stressOffsets = [-2, 0, +3];
+            foreach (int off in stressOffsets)
+            {
+                FontManager.SetFontSizeOffset(off);
+                FontManager.SetActiveNotesPreset(off == +3 ? "PixelOperatorMono-Bold" : prevNotesPreset);
+                if (off == +3)
+                    FontManager.SetActivePreset("PixelOperatorMono-Bold");
+                canvas.BeginVirtualDraw();
+                screenManager.DrawVirtual(default);
+                canvas.EndVirtualDrawAndBlit();
+            }
+            FontManager.SetFontSizeOffset(prevFontOffset);
+            FontManager.SetActiveNotesPreset(prevNotesPreset);
+            FontManager.SetActivePreset(prevUiPreset);
+
+            if (!terminal.SmokeGetDecisionButtonCenter(CampaignDirector.EmailIdDay7VorstInquiry, "report_vorst", out int rx, out int ry))
+                throw new InvalidOperationException("Missing coordinates for report_vorst decision button.");
+
+            quartersScreen.Update(0.016f, new VirtualMouseState { X = rx, Y = ry, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!gameState.ChuteReportedToVorst || gameState.KdfTrust != 2 || d7Mail.HasPendingDecision)
+                throw new InvalidOperationException("Clicking [REPORT CHUTE TO VORST] failed to lock decision or update trust.");
+
+            // Double-click must be strictly ignored
+            quartersScreen.Update(0.016f, new VirtualMouseState { X = rx, Y = ry, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (gameState.KdfTrust != 2 || !gameState.Emails.Any(e => e.EmailId == CampaignDirector.EmailIdDay7VorstTripleOrders))
+                throw new InvalidOperationException("Day 7 decision email allowed double-click or failed follow-up order mail.");
+
+            if (!gameState.CovertTodos.Any(t => t.TaskId == "story_d07_chute" && t.ShorthandText.Contains("KDF", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("Day 7 Vorst choice failed to write KDF TO-DO shorthand.");
+
+            // Passive Sleep Default check on unanswered Day 7 & Day 9 emails
+            GameState passiveD7 = new() { Day = 7, QuartersPhase = QuartersPhase.Evening, PactScrip = 200, SuppressDiskPersistence = true };
+            CampaignDirector.DeliverCampaignEmailsForPhase(passiveD7, 7, QuartersPhase.Morning, config);
+            econ.CompleteSleepToMorning(passiveD7, config, gen);
+            TerminalEmail? passiveD7Mail = passiveD7.Emails.FirstOrDefault(e => e.EmailId == CampaignDirector.EmailIdDay7VorstInquiry);
+            if (passiveD7Mail == null || passiveD7Mail.HasPendingDecision || passiveD7Mail.SelectedReplyChoiceId != "keep_quiet" || passiveD7.GuvTrust != 1 || passiveD7.ChuteReportedToVorst)
+                throw new InvalidOperationException("Unanswered Day 7 email did not apply passive 'keep_quiet' default on Sleep.");
+
+            // Day 9 Nixa decision click
+            gameState.Day = 9;
+            gameState.QuartersPhase = QuartersPhase.Morning;
+            screenManager.SwitchTo(ScreenId.Quarters);
+            terminal.Open(0);
+            if (!terminal.SmokeSelectEmailById(CampaignDirector.EmailIdDay9NixaTier2Memo) ||
+                !terminal.SmokeGetDecisionButtonCenter(CampaignDirector.EmailIdDay9NixaTier2Memo, "agree_tier2", out int nx, out int ny))
+            {
+                throw new InvalidOperationException("Day 9 Nixa Tier-Two decision email missing.");
+            }
+            quartersScreen.Update(0.016f, new VirtualMouseState { X = nx, Y = ny, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!gameState.AcceptedNixaLedger || gameState.BmcTrust != 1)
+                throw new InvalidOperationException("Clicking [AGREE TO TIER-TWO] failed to update Nixa state.");
+
+            // Day 24 Point of No Return: verify 4 choices render/click cleanly when all 3 factions earned >=2 trust
+            gameState.GuvTrust = 3;
+            gameState.KdfTrust = 3;
+            gameState.BmcTrust = 3;
+            gameState.Day = config.DayUnlockTransitPass;
+            gameState.QuartersPhase = QuartersPhase.Evening;
+            screenManager.SwitchTo(ScreenId.Quarters);
+            terminal.Open(0);
+            if (!terminal.SmokeSelectEmailById(CampaignDirector.EmailIdDay24PointOfNoReturn) ||
+                !terminal.SmokeGetDecisionButtonCenter(CampaignDirector.EmailIdDay24PointOfNoReturn, "lock_guv", out int px, out int py))
+            {
+                throw new InvalidOperationException("Day 24 Point of No Return email missing or lacked lock_guv button.");
+            }
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+            quartersScreen.Update(0.016f, new VirtualMouseState { X = px, Y = py, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (gameState.LockedFactionPath != LockedFactionPath.GuvExtraction)
+                throw new InvalidOperationException("Clicking [COMMIT: GUV EXTRACTION] failed to lock GuvExtraction.");
+            terminal.Close();
+
+            // 2. Save / Load Round-Trip of Campaign State & Email Decisions
+            gameState.OrlaVanceStatus = OrlaVanceStatus.Helped;
+            gameState.FactionQuestStep = 4;
+            gameState.QuestFlags["D19GildedLedgerDetained"] = true;
+            gameState.SaveToDisk();
+
+            GameState reloaded = new() { SuppressDiskPersistence = false };
+            if (!reloaded.LoadSlotIntoCurrent(gameState.ActiveSaveSlot) ||
+                reloaded.GuvTrust != gameState.GuvTrust ||
+                reloaded.KdfTrust != gameState.KdfTrust ||
+                reloaded.BmcTrust != gameState.BmcTrust ||
+                !reloaded.ChuteReportedToVorst ||
+                !reloaded.AcceptedNixaLedger ||
+                reloaded.OrlaVanceStatus != OrlaVanceStatus.Helped ||
+                reloaded.LockedFactionPath != LockedFactionPath.GuvExtraction ||
+                reloaded.FactionQuestStep != 4 ||
+                !reloaded.Emails.Any(e => e.EmailId == CampaignDirector.EmailIdDay24PointOfNoReturn && !e.HasPendingDecision && e.SelectedReplyChoiceId == "lock_guv"))
+            {
+                throw new InvalidOperationException("Save/Load round-trip dropped Build 6.0 campaign fields or email decisions.");
+            }
+
+            // 3. Scripted Vessels (Orla D4/D13, Silver Margin D10, Gilded Ledger D19, Grey Wake D21, Hostile D23, Climax D27-28) & Layout Comms Fit
+            List<ShipSpec> storySamples = [];
+
+            GameState sim = new() { Day = config.DayUnlockWarpScanner, PactScrip = 100, SuppressDiskPersistence = true };
+            ShipSpec orlaD4 = gen.GenerateShipForSlot(sim, 1, reseedNonce: 0);
+            storySamples.Add(orlaD4);
+            if (!orlaD4.Slate.RegistrationCode.Equals(CampaignDirector.OrlaRegistration, StringComparison.Ordinal) ||
+                orlaD4.GroundTruth.ActiveInfractions.Count != 0)
+            {
+                throw new InvalidOperationException("Day 4 slot 1 did not spawn clean Orla Vance vessel.");
+            }
+            validator.EvaluateDecision(sim, orlaD4, PlayerDecision.GrantAccess, worldSim, config);
+            if (!(sim.QuestFlags.TryGetValue("OrlaD4Met", out bool metOrla) && metOrla))
+                throw new InvalidOperationException("Orla Day 4 encounter flag did not persist.");
+
+            sim.Day = config.DayUnlockManualHulls;
+            ShipSpec silverMargin = gen.GenerateShipForSlot(sim, 1, reseedNonce: 0);
+            storySamples.Add(silverMargin);
+            if (silverMargin.Slate.RegistrationCode != "BMC-402-T")
+                throw new InvalidOperationException($"Day 10 slot 1 expected BMC-402-T, got {silverMargin.Slate.RegistrationCode}.");
+            int preScrip = sim.PactScrip;
+            validator.EvaluateDecision(sim, silverMargin, PlayerDecision.GrantAccess, worldSim, config);
+            if (sim.BmcTrust != 1 || sim.PactScrip < preScrip + 35)
+                throw new InvalidOperationException("Clearing Day 10 SILVER MARGIN did not grant BMC trust and +35 SC bonus.");
+
+            sim.Day = 13;
+            ShipSpec orlaD13 = gen.GenerateShipForSlot(sim, 1, reseedNonce: 0);
+            storySamples.Add(orlaD13);
+            if (orlaD13.Slate.RegistrationCode != CampaignDirector.OrlaRegistration)
+                throw new InvalidOperationException("Day 13 slot 1 did not spawn returning Orla Vance.");
+            validator.EvaluateDecision(sim, orlaD13, PlayerDecision.GrantAccess, worldSim, config);
+            if (sim.OrlaVanceStatus != OrlaVanceStatus.Helped || sim.GuvTrust < 1)
+                throw new InvalidOperationException("Clearing Orla Vance on Day 13 failed to mark OrlaVanceStatus.Helped.");
+
+            sim.Day = 19;
+            ShipSpec gilded = gen.GenerateShipForSlot(sim, 1, reseedNonce: 0);
+            storySamples.Add(gilded);
+            if (gilded.Slate.RegistrationCode != "BMC-774-V")
+                throw new InvalidOperationException("Day 19 slot 1 did not spawn BMC-774-V GILDED LEDGER.");
+            validator.EvaluateDecision(sim, gilded, PlayerDecision.Detain, worldSim, config);
+            if (sim.KdfTrust != 1 || !(sim.QuestFlags.TryGetValue("D19GildedLedgerDetained", out bool gld) && gld))
+                throw new InvalidOperationException("Detaining GILDED LEDGER failed to credit KDF trust / audit flag.");
+
+            sim.Day = config.DayUnlockBioQuarantine;
+            ShipSpec greyWake = gen.GenerateShipForSlot(sim, 1, reseedNonce: 0);
+            storySamples.Add(greyWake);
+            if (greyWake.Slate.RegistrationCode != "FTV-612-N")
+                throw new InvalidOperationException("Day 21 slot 1 did not spawn FTV-612-N GREY WAKE.");
+            int prevGuv = sim.GuvTrust;
+            validator.EvaluateDecision(sim, greyWake, PlayerDecision.GrantAccess, worldSim, config);
+            if (sim.GuvTrust != prevGuv + 2)
+                throw new InvalidOperationException("Waving GREY WAKE failed to add +2 GUV trust.");
+
+            sim.Day = config.DayUnlockHostilityDestroy + 1;
+            ShipSpec d23Hostile = gen.GenerateShipForSlot(sim, 1, reseedNonce: 0);
+            storySamples.Add(d23Hostile);
+            if (!d23Hostile.GroundTruth.WillTriggerHostileRefusal)
+                throw new InvalidOperationException("Day 23 slot 1 failed to arm hostile refusal standoff.");
+
+            // Check comms line wrap fit across all 4 DeskLayoutModes
+            DeskLayoutMode[] modes =
+            [
+                DeskLayoutMode.LayoutA_B1Baseline,
+                DeskLayoutMode.LayoutB_B1Bubbles,
+                DeskLayoutMode.LayoutC_VerticalSpine,
+                DeskLayoutMode.LayoutD_B1SplitComms
+            ];
+            foreach (DeskLayoutMode mode in modes)
+            {
+                DeskLayoutRects layout = DeskLayoutRects.Compute(mode);
+                int bubbleInnerPx = Math.Min(layout.Transcript.W - DeskLayoutRects.ScrollbarW - 8,
+                    (int)MathF.Floor(layout.TranscriptTextMaxPx * 0.78f) + 12) - 14;
+                foreach (ShipSpec sp in storySamples)
+                {
+                    foreach (string? rawLine in new[]
+                    {
+                        sp.GreetingHailLine,
+                        sp.BrokenCameraHailNoteLine,
+                        sp.HostileThreatLine,
+                        sp.ConfrontationExcuseBioForgery,
+                        sp.ConfrontationExcuseTransitFault,
+                        sp.EncryptedBribeOfferLine
+                    })
+                    {
+                        if (string.IsNullOrWhiteSpace(rawLine))
+                            continue;
+                        AssertNoLeakedTagsOrCliches("StoryShipSpec", rawLine);
+                        if (CountWrappedLinesAtWidth(rawLine, layout.TranscriptTextMaxPx) > layout.TranscriptVisibleRows ||
+                            CountWrappedLinesAtWidth(rawLine, bubbleInnerPx) > 7)
+                        {
+                            throw new InvalidOperationException($"Story line overflowed comms box in {mode}: {rawLine}");
+                        }
+                    }
+                }
+            }
+
+            // 4. All 6 Day 28 Endings + Orla Vance Fate + UI Ending Render + Reactive Forum Threads
+            // Path A (GUV Extraction with Orla Helped)
+            GameState endA = new()
+            {
+                Day = config.CampaignFinalDay,
+                LockedFactionPath = LockedFactionPath.GuvExtraction,
+                GuvTrust = 3,
+                OrlaVanceStatus = OrlaVanceStatus.Helped,
+                PactScrip = 140,
+                SuppressDiskPersistence = true
+            };
+            ShipSpec lastBerth = gen.GenerateShipForSlot(endA, 1, reseedNonce: 0);
+            if (lastBerth.Slate.RegistrationCode != "FTV-884-X" || lastBerth.Slate.DeclaredCaptainName != CampaignDirector.OrlaCaptainName)
+                throw new InvalidOperationException("Day 28 GuvExtraction did not spawn Orla piloting FTV-884-X LAST BERTH.");
+            validator.EvaluateDecision(endA, lastBerth, PlayerDecision.GrantAccess, worldSim, config);
+            CampaignEndingResolution resA = econ.EvaluateCampaignEnding(endA, config);
+            if (resA.EndingId != "PathA_AcrossTheLine" || resA.Title != "THE EXTRACTION" ||
+                !resA.SummaryLines.Any(l => l.Contains("ORLA VANCE", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException($"Path A ending evaluation failed: {resA.EndingId} / {resA.Title}");
+            }
+
+            // Path B (KDF Iron Collar)
+            GameState endB = new()
+            {
+                Day = 27,
+                LockedFactionPath = LockedFactionPath.KdfIronCollar,
+                KdfTrust = 3,
+                OrlaVanceStatus = OrlaVanceStatus.Detained,
+                SuppressDiskPersistence = true
+            };
+            ShipSpec kdfExec = gen.GenerateShipForSlot(endB, 1, reseedNonce: 0);
+            if (kdfExec.Slate.RegistrationCode != "BMC-901-A")
+                throw new InvalidOperationException("Day 27 KdfIronCollar did not spawn BMC-901-A.");
+            validator.EvaluateDecision(endB, kdfExec, PlayerDecision.Detain, worldSim, config);
+            endB.Day = config.CampaignFinalDay;
+            ShipSpec kdfHostile = gen.GenerateShipForSlot(endB, 1, reseedNonce: 0);
+            if (!kdfHostile.GroundTruth.WillTriggerHostileRefusal)
+                throw new InvalidOperationException("Day 28 KdfIronCollar did not arm fugitive extraction ship.");
+            validator.EvaluateDecision(endB, kdfHostile, PlayerDecision.Destroy, worldSim, config);
+            CampaignEndingResolution resB = econ.EvaluateCampaignEnding(endB, config);
+            if (resB.EndingId != "PathB_TheKordaniCoup" || resB.Title != "THE IRON COLLAR")
+                throw new InvalidOperationException($"Path B ending evaluation failed: {resB.EndingId}");
+
+            // Path C (BMC Buyout)
+            GameState endC = new()
+            {
+                Day = config.CampaignFinalDay,
+                LockedFactionPath = LockedFactionPath.BmcBuyout,
+                BmcTrust = 3,
+                SuppressDiskPersistence = true
+            };
+            ShipSpec bmcExec = gen.GenerateShipForSlot(endC, 1, reseedNonce: 0);
+            ShipSpec bmcSting2 = gen.GenerateShipForSlot(endC, 3, reseedNonce: 0);
+            if (bmcExec.Slate.RegistrationCode != "BMC-901-A" || !bmcSting2.Slate.IsInternalAffairsSting)
+                throw new InvalidOperationException("Day 28 BmcBuyout climax ships failed slot check (slot 1 BMC-901-A, slot 3 IA sting).");
+            validator.EvaluateDecision(endC, bmcSting2, PlayerDecision.Detain, worldSim, config);
+            validator.EvaluateDecision(endC, bmcExec, PlayerDecision.GrantAccess, worldSim, config);
+            CampaignEndingResolution resC = econ.EvaluateCampaignEnding(endC, config);
+            if (resC.EndingId != "PathC_TheBuyout" || resC.Title != "THE BUYOUT")
+                throw new InvalidOperationException($"Path C ending evaluation failed: {resC.EndingId}");
+
+            // Path E (Out Into The Dark), Path D (The Hollow Gate), Path F (Standard Contract Completion)
+            GameState endE = new()
+            {
+                Day = config.CampaignFinalDay,
+                LockedFactionPath = LockedFactionPath.Unaligned,
+                OrlaVanceStatus = OrlaVanceStatus.Helped,
+                PactScrip = config.IndependentPassageFundTarget,
+                SuppressDiskPersistence = true
+            };
+            if (econ.EvaluateCampaignEnding(endE, config).EndingId != "PathE_OutIntoTheDark")
+                throw new InvalidOperationException("Path E ending evaluation failed.");
+
+            GameState endD = new()
+            {
+                Day = config.CampaignFinalDay,
+                LockedFactionPath = LockedFactionPath.Unaligned,
+                PactScrip = 40,
+                SuppressDiskPersistence = true
+            };
+            if (econ.EvaluateCampaignEnding(endD, config).EndingId != "PathD_TheQuietReturn")
+                throw new InvalidOperationException("Path D ending evaluation failed.");
+
+            GameState endF = new()
+            {
+                Day = config.CampaignFinalDay,
+                LockedFactionPath = LockedFactionPath.KdfIronCollar,
+                KdfTrust = 3,
+                OrlaVanceStatus = OrlaVanceStatus.Destroyed,
+                PactScrip = 40,
+                SuppressDiskPersistence = true
+            };
+            endF.QuestFlags["D28ClimaxObjectiveFailed"] = true;
+            CampaignEndingResolution resF = econ.EvaluateCampaignEnding(endF, config);
+            if (resF.EndingId != "Ending_StandardContractRenewal" || resF.Title != "STANDARD CONTRACT COMPLETION")
+                throw new InvalidOperationException($"Path F ending evaluation failed: {resF.EndingId} / {resF.Title}");
+
+            // Render actual Campaign Ending Screen across offsets
+            gameState.CopyFrom(endA);
+            gameState.CampaignCompleted = true;
+            gameState.ResolvedCampaignEndingId = resA.EndingId;
+            gameState.ResolvedCampaignEndingTitle = resA.Title;
+            gameState.EndingFlags[resA.EndingId] = true;
+            screenManager.SwitchTo(ScreenId.Quarters);
+            if (!quartersScreen.SmokeIsShowingCampaignEnding || quartersScreen.SmokeActiveCampaignEnding?.EndingId != "PathA_AcrossTheLine")
+                throw new InvalidOperationException("QuartersScreen failed to display PathA Campaign Ending Screen.");
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+
+            // Reactive Forum Threads check
+            endA.Day = 19;
+            endA.ChuteReportedToVorst = true;
+            endA.QuestFlags["D19GildedLedgerDetained"] = true;
+            List<ForumThreadModel> visForumD19 = econ.GetVisibleForumThreads(endA, forumDb, config);
+            endA.Day = 25;
+            List<ForumThreadModel> visForum = econ.GetVisibleForumThreads(endA, forumDb, config);
+            if (!visForumD19.Any(t => t.Id == "evt_chute_reported") ||
+                !visForum.Any(t => t.Id == "evt_d13_orla_helped") ||
+                !visForum.Any(t => t.Id == "evt_d19_gilded_ledger_detained") ||
+                !visForum.Any(t => t.Id == "evt_d25_locked_guv"))
+            {
+                throw new InvalidOperationException("Reactive Build 6.0 forum threads failed visibility check.");
+            }
+            foreach (ForumThreadModel th in forumDb.Threads)
+            {
+                AssertNoLeakedTagsOrCliches($"ForumThread:{th.Id}", th.Title);
+                foreach (ForumPostModel post in th.Posts)
+                    AssertNoLeakedTagsOrCliches($"ForumPost:{th.Id}", post.Body);
+            }
+            foreach (TerminalEmail mail in gameState.Emails)
+            {
+                AssertNoLeakedTagsOrCliches($"Email:{mail.EmailId}", mail.Subject);
+                AssertNoLeakedTagsOrCliches($"Email:{mail.EmailId}", mail.Body);
+            }
+
+            // 5. F1 Story Debug Controls Verification
+            gameState.CampaignCompleted = false;
+            screenManager.SwitchTo(ScreenId.Quarters);
+            debugOverlay.IsVisible = true;
+            var (kdfX, kdfY) = DebugOverlay.SmokeStoryButtonCenter("LOCK:KDF");
+            debugOverlay.HandleInput(new VirtualMouseState { X = kdfX, Y = kdfY, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (gameState.LockedFactionPath != LockedFactionPath.KdfIronCollar)
+                throw new InvalidOperationException("F1 Debug LOCK:KDF button did not switch LockedFactionPath.");
+            var (orlaX, orlaY) = DebugOverlay.SmokeStoryButtonCenter("ORLA:CYCLE");
+            OrlaVanceStatus beforeOrla = gameState.OrlaVanceStatus;
+            debugOverlay.HandleInput(new VirtualMouseState { X = orlaX, Y = orlaY, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (gameState.OrlaVanceStatus == beforeOrla)
+                throw new InvalidOperationException("F1 Debug ORLA:CYCLE button did not advance OrlaVanceStatus.");
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(default);
+            debugOverlay.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+            debugOverlay.IsVisible = false;
+
+            // 6. Source Repo Checks (when invoked from project root)
+            string cwd = Directory.GetCurrentDirectory();
+            if (File.Exists(Path.Combine(cwd, "SubspaceProtocols.csproj")))
+            {
+                string draftsIndex = Path.Combine(cwd, "ai_story_drafts.md");
+                if (!File.Exists(draftsIndex) || !File.ReadAllText(draftsIndex).Contains("[AI-DRAFT]", StringComparison.Ordinal))
+                    throw new InvalidOperationException("ai_story_drafts.md missing or empty in project root.");
+
+                foreach (string folder in new[] { "Core", "Data", "Simulation", "UI" })
+                {
+                    string fullDir = Path.Combine(cwd, folder);
+                    if (!Directory.Exists(fullDir))
+                        continue;
+                    foreach (string cs in Directory.GetFiles(fullDir, "*.cs"))
+                    {
+                        string content = File.ReadAllText(cs);
+                        if (content.Contains("TODO: USER DIALOGUE PASS", StringComparison.Ordinal))
+                            throw new InvalidOperationException($"Unresolved TODO: USER DIALOGUE PASS found in {cs}");
+                    }
+                }
+            }
+
+            Console.WriteLine("[SMOKE 6.0] PASS: Interactive Quarters decision emails, passive Sleep fallback, Save/Load round-trip, Orla Vance arc, 3-faction campaign ships, all 6 Day 28 endings, reactive Forum threads, F1 Story Debug controls, layout Comms fit, zero leaked tags/cliches, and ai_story_drafts.md verified.");
+        }
+        finally
+        {
+            config.EnableMorningCorridor = prevCorridorEnabled;
+            FontManager.SetFontSizeOffset(prevFontOffset);
+            FontManager.SetActiveNotesPreset(prevNotesPreset);
+            FontManager.SetActivePreset(prevUiPreset);
             debugOverlay.IsVisible = false;
             pauseMenu.Close();
             tutorialOverlay.ForceCloseSilent();

@@ -383,7 +383,16 @@ public sealed class GameState
     // 8. Suzerain-Inspired Delayed Cause-and-Effect Ripple Queue (2-3 Shift Lag)
     public List<DelayedRippleEvent> DelayedRippleQueue { get; set; } = [];
 
-    // 9. Covert Double-Agent & Quest / Ending Flags
+    // 9. Covert Double-Agent, 3-Faction Main Campaign & Quest / Ending Flags
+    public int GuvTrust { get; set; } = 0;
+    public int KdfTrust { get; set; } = 0;
+    public int BmcTrust { get; set; } = 0;
+    public bool ChuteReportedToVorst { get; set; } = false;
+    public bool AcceptedNixaLedger { get; set; } = false;
+    public OrlaVanceStatus OrlaVanceStatus { get; set; } = OrlaVanceStatus.Active;
+    public LockedFactionPath LockedFactionPath { get; set; } = LockedFactionPath.Unaligned;
+    public int FactionQuestStep { get; set; } = 0;
+
     public int DoubleAgentTrust { get; set; } = 0;
     public int CovertTasksCompleted { get; set; } = 0;
     public int JustifiedDestructionsCount { get; set; } = 0;
@@ -578,7 +587,27 @@ public sealed class GameState
             "Day4_SpectrometerRepaired",
             "SideQuest_HelaniCourierWarpSignature",
             "SideQuest_OrunFreighter442",
-            "KordaniDestroyOverrideUnlocked"
+            "KordaniDestroyOverrideUnlocked",
+            "PathA_ExtractionUnlocked",
+            "PathB_IronCollarUnlocked",
+            "PathC_BuyoutUnlocked",
+            "PathD_HollowGateUnlocked",
+            "OrlaD4Met",
+            "OrlaD13Resolved",
+            "D10SilverMarginCleared",
+            "D10SilverMarginDetained",
+            "D19GildedLedgerCleared",
+            "D19GildedLedgerDetained",
+            "D21GreyWakeCleared",
+            "D21GreyWakeDetained",
+            "D23HostileEncountered",
+            "D23HostileDestroyed",
+            "D24PointOfNoReturnResolved",
+            "D27ExecutiveTransferDetained",
+            "D27ExecutiveTransferCleared",
+            "D27IaStingRejected",
+            "D28ClimaxObjectiveMet",
+            "D28ClimaxObjectiveFailed"
         ];
 
         foreach (string flag in defaultQuestFlags)
@@ -789,6 +818,15 @@ public sealed class GameState
         AshenRiftEncounteredEver = false;
         Deck4UsedEver = false;
 
+        GuvTrust = 0;
+        KdfTrust = 0;
+        BmcTrust = 0;
+        ChuteReportedToVorst = false;
+        AcceptedNixaLedger = false;
+        OrlaVanceStatus = OrlaVanceStatus.Active;
+        LockedFactionPath = LockedFactionPath.Unaligned;
+        FactionQuestStep = 0;
+
         DoubleAgentTrust = 0;
         CovertTasksCompleted = 0;
         JustifiedDestructionsCount = 0;
@@ -921,6 +959,15 @@ public sealed class GameState
         AshenRiftEncounteredEver = src.AshenRiftEncounteredEver;
         Deck4UsedEver = src.Deck4UsedEver;
 
+        GuvTrust = src.GuvTrust;
+        KdfTrust = src.KdfTrust;
+        BmcTrust = src.BmcTrust;
+        ChuteReportedToVorst = src.ChuteReportedToVorst;
+        AcceptedNixaLedger = src.AcceptedNixaLedger;
+        OrlaVanceStatus = Enum.IsDefined(src.OrlaVanceStatus) ? src.OrlaVanceStatus : OrlaVanceStatus.Active;
+        LockedFactionPath = Enum.IsDefined(src.LockedFactionPath) ? src.LockedFactionPath : LockedFactionPath.Unaligned;
+        FactionQuestStep = Math.Max(0, src.FactionQuestStep);
+
         DoubleAgentTrust = src.DoubleAgentTrust;
         CovertTasksCompleted = src.CovertTasksCompleted;
         JustifiedDestructionsCount = src.JustifiedDestructionsCount;
@@ -980,6 +1027,26 @@ public sealed class GameState
             CampaignCompleted = false;
             ResolvedCampaignEndingId = string.Empty;
             ResolvedCampaignEndingTitle = string.Empty;
+        }
+        if (Day < 7)
+        {
+            ChuteReportedToVorst = false;
+        }
+        if (Day < 9)
+        {
+            AcceptedNixaLedger = false;
+        }
+        if (Day < Constants.DefaultDayUnlockTransitPass)
+        {
+            LockedFactionPath = LockedFactionPath.Unaligned;
+            QuestFlags["D24PointOfNoReturnResolved"] = false;
+            QuestFlags["D28ClimaxObjectiveMet"] = false;
+            QuestFlags["D28ClimaxObjectiveFailed"] = false;
+        }
+        else if (Day < Constants.DefaultCampaignFinalDay)
+        {
+            QuestFlags["D28ClimaxObjectiveMet"] = false;
+            QuestFlags["D28ClimaxObjectiveFailed"] = false;
         }
         TonightRationOrder = NightlyRationOrder.None;
 

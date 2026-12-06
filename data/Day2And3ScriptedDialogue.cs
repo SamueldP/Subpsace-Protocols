@@ -32,13 +32,12 @@ public static class Day2And3ScriptedDialogue
     public const string Day15BrengopForemanTransponder = RegeerNixaTransponder;
 
     // Day 15 Pre-Shift Regeer Nixa (Consortium Logistics) Live Viewscreen Hail (zero raw % tooltip recitation!)
-    // TODO: USER DIALOGUE PASS
-    public static readonly string[] Day15BrengopForemanHailLines =
+    public static readonly string[] Day15BrengopForemanHailLines = // [AI-DRAFT] USER DIALOGUE PASS
     [
-        "Regeer Nixa: \"Morning, 884-D. Do forgive the grease on your console\u2014I had our riggers bolt a Stellar Stoker mass-anchor gauge beneath your Detain Lever before dawn.\"", // TODO: USER DIALOGUE PASS
-        "Regeer Nixa: \"Press ANCHOR on every hull that docks and match its measured weight against the mass declared on their slate.\"", // TODO: USER DIALOGUE PASS
-        "Regeer Nixa: \"Keep that strain needle out of the red band. One heavy uncalibrated freighter will rattle the ring, and two will cook the coils.\"", // TODO: USER DIALOGUE PASS
-        "Regeer Nixa: \"Do try not to fry Consortium hardware, 884-D. Billing will dock your pay, and those paranoid Kordani will tear your berth apart hunting for sabotage.\"" // TODO: USER DIALOGUE PASS
+        "Regeer Nixa: \"Morning, 884-D. Riggers bolted a Stellar Stoker mass-anchor gauge below your Detain Lever before dawn.\"", // [AI-DRAFT] USER DIALOGUE PASS
+        "Regeer Nixa: \"Press ANCHOR on each arrival and match actual hull tonnage against the Data Slate.\"", // [AI-DRAFT] USER DIALOGUE PASS
+        "Regeer Nixa: \"Keep the strain needle out of red. Overweight hulls rattle the ring and cook the coils.\"", // [AI-DRAFT] USER DIALOGUE PASS
+        "Regeer Nixa: \"Billing docks any burned hardware from your scrip, and Kordani Security calls coil faults sabotage.\"" // [AI-DRAFT] USER DIALOGUE PASS
     ];
 
     // Verbatim Day 2 Regeer Nixa live viewscreen hail
@@ -164,7 +163,8 @@ public static class Day2And3ScriptedDialogue
         bool ghostRouteSuspectDetained,
         string ghostShipReg,
         string declaredOrigin,
-        ConfigFlags? config = null)
+        ConfigFlags? config = null,
+        GameState? state = null)
     {
         int warpUnlockDay = config?.DayUnlockWarpScanner ?? Constants.DefaultDayUnlockWarpScanner;
         int manualPart1Day = config?.DayUnlockManualPart1 ?? Constants.DefaultDayUnlockManualPart1;
@@ -199,10 +199,10 @@ public static class Day2And3ScriptedDialogue
                 "VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY 02",
                 "CLASSIFICATION: BULWARK PACT INTERNAL",
                 "----------------------------------------------------------",
-                "NEW HARDWARE ONLINE: SPS PROBE (AUTO-WEAPONS COMPLIANCE)",
+                "NEW HARDWARE ONLINE: HULL SCANNER (AUTO-WEAPONS COMPLIANCE)",
                 "ACTIVE PROTOCOL CHECKS:",
                 "1. Cross-check Raw Transponder ID vs. Data Slate REG CODE.",
-                "2. Sweep armed weapon mounts with the SPS Probe: comms will auto-issue 'Power down weapons.'",
+                "2. Sweep armed weapon mounts with the Hull Scanner: comms will auto-issue 'Power down weapons.'",
                 "3. Honest armed ships cool visibly inside the lens. Hold-to-lock [!] HOT WEAPONS on liars."
             ];
         }
@@ -218,7 +218,7 @@ public static class Day2And3ScriptedDialogue
                 "ACTIVE PROTOCOL CHECKS:",
                 "1. No new desk equipment today (Warp Residue Printer remains offline awaiting KDF tech pass).",
                 "2. Cross-check Raw Transponder ID vs. Data Slate REG CODE.",
-                "3. Sweep weapon mounts with the SPS Probe and flag any spoofed [!] HOT WEAPONS via Protocol Review."
+                "3. Sweep weapon mounts with the Hull Scanner and flag any spoofed [!] HOT WEAPONS via Protocol Review."
             ];
         }
 
@@ -240,7 +240,7 @@ public static class Day2And3ScriptedDialogue
                 breatherLabel,
                 "ACTIVE PROTOCOL CHECKS:",
                 "1. Cross-check Raw Transponder ID vs. Data Slate REG CODE.",
-                "2. Sweep armed hulls with the SPS Probe for spoofed [!] HOT WEAPONS.",
+                "2. Sweep armed hulls with the Hull Scanner for spoofed [!] HOT WEAPONS.",
                 "3. Print Warp Strip and align on Glowing Warp Checker. Security Strikes (/3) active."
             ];
         }
@@ -260,7 +260,7 @@ public static class Day2And3ScriptedDialogue
             lines.Add("ACTIVE PROTOCOL CHECKS:");
             lines.Add("1. Enforce Registration Expiry Date (Data Slate EXP vs. Top Bar Station Cycle).");
             lines.Add("2. Enforce Prefix vs. Declared Organization and Permitted Captain Species (SHIP / SPECIES REGISTRAR).");
-            lines.Add("3. Continue Transponder ID, SPS Hot Weapons, and Glowing Warp Checker origin checks.");
+            lines.Add("3. Continue Transponder ID, Hull Scanner Hot Weapons, and Glowing Warp Checker origin checks.");
             return [.. lines];
         }
 
@@ -276,7 +276,7 @@ public static class Day2And3ScriptedDialogue
                     : "ACTIVE PROTOCOL CHECKS:",
                 "1. Enforce Hull Silhouette & Ship Class schematics via Brengop Reference Manual HULLS tab.",
                 "2. Enforce Registration Expiry Date and Prefix vs. Organization / Captain Species.",
-                "3. Continue Transponder ID, SPS Hot Weapons, and Glowing Warp Checker origin checks."
+                "3. Continue Transponder ID, Hull Scanner Hot Weapons, and Glowing Warp Checker origin checks."
             ];
         }
 
@@ -291,8 +291,8 @@ public static class Day2And3ScriptedDialogue
                     ? "NEW HARDWARE ONLINE: WAFER WRITER DEMUX & MANUAL CARGO TAB"
                     : "ACTIVE PROTOCOL CHECKS:",
                 "1. Inspect printed Cargo Manifest Cert-Wafers against the 5-item Banned List on the Manual CARGO tab.",
-                "2. Sweep cargo bays on SPS for Violet [!] POWERED CARGO and wipe used Cert-Wafers in the top slot (3 blanks).",
-                "3. Continue Transponder ID, SPS Hot Weapons, Warp Checker, Expiry, and Hull/Species checks."
+                "2. Sweep cargo bays with the Hull Scanner for Violet [!] POWERED CARGO and wipe used Cert-Wafers in the top slot (3 blanks).",
+                "3. Continue Transponder ID, Hull Scanner Hot Weapons, Warp Checker, Expiry, and Hull/Species checks."
             ];
         }
 
@@ -315,78 +315,98 @@ public static class Day2And3ScriptedDialogue
         // DayUnlockFaceBribes (Day 18+) Stage C Shift Directive (strictly gated below bioUnlockDay)
         if (day >= faceBribesDay && day < bioUnlockDay)
         {
-            return // TODO: USER DIALOGUE PASS
+            List<string> lines = // [AI-DRAFT] USER DIALOGUE PASS
             [
                 $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
                 "CLASSIFICATION: BULWARK PACT INTERNAL",
                 "----------------------------------------------------------",
                 day == faceBribesDay
-                    ? "NEW MANDATE: VISUAL FACE MATCHING & BROKEN CAMERA SPS AUDIT"
+                    ? "NEW MANDATE: VISUAL FACE MATCHING & BROKEN CAMERA SCANNER AUDIT" // [AI-DRAFT] USER DIALOGUE PASS
                     : "ACTIVE PROTOCOL CHECKS:",
-                "1. Cross-check Live Viewscreen face against Data Slate Holo-Photo; detain impostors & forged Crayon holos.",
-                "2. Static cameras: sweep Bridge/Comms on SPS. Dead conduit = stamp [VISUAL WAIVER]; steady cyan = flag [!] SPOOFED COMMS.",
-                "3. Continue all Stoker mass, Cert-Wafer cargo, Manual, Warp, and Transponder checks. Report any bribe stings."
+                "1. Cross-check Live Viewscreen face against Data Slate Holo-Photo; detain impostors and forged holos.", // [AI-DRAFT] USER DIALOGUE PASS
+                "2. Static cameras: sweep Bridge/Comms with Hull Scanner. Dead conduit = stamp [VISUAL WAIVER]; steady cyan = flag spoofed comms.", // [AI-DRAFT] USER DIALOGUE PASS
+                "3. Continue Stoker mass, Cert-Wafer cargo, Manual, Warp, and Transponder checks. Refuse IA bribe stings." // [AI-DRAFT] USER DIALOGUE PASS
             ];
+            if (state != null && day == 19)
+            {
+                lines.Add(state.ChuteReportedToVorst // [AI-DRAFT] USER DIALOGUE PASS
+                    ? "WATCH NOTE: KDF and Consortium observers both flagged BMC-774-V (GILDED LEDGER) today."
+                    : "WATCH NOTE: Expect Consortium freighter BMC-774-V (GILDED LEDGER) on slot 1.");
+            }
+            return [.. lines];
         }
 
         if (day >= bioUnlockDay && day < destroyUnlockDay)
         {
-            return // TODO: USER DIALOGUE PASS
+            return // [AI-DRAFT] USER DIALOGUE PASS
             [
                 $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
                 "CLASSIFICATION: BULWARK PACT INTERNAL",
                 "----------------------------------------------------------",
                 day == bioUnlockDay
-                    ? "NEW MANDATE: BIO-QUARANTINE PROTOCOL & BIO-CLEARANCE CERTS"
+                    ? "NEW MANDATE: BIO-QUARANTINE PROTOCOL & BIO-CLEARANCE CERTS" // [AI-DRAFT] USER DIALOGUE PASS
                     : "ACTIVE PROTOCOL CHECKS:",
-                "1. Sweep cargo compartments on SPS for green [!] BIO-CONTAMINATION signatures.",
-                "2. Cross-check green-trimmed Bio-Clearance Wafer (KDF-MED-7 seal, CYC expiry, RegCode, matching lot).",
-                "3. Hard Rule: permits listing Ashen Spores or Silt Worms are ALWAYS forged -- detain immediately."
+                "1. Sweep cargo compartments with the Hull Scanner for active green bio-contamination traces.", // [AI-DRAFT] USER DIALOGUE PASS
+                "2. Verify green-trimmed Bio-Clearance Wafer (KDF-MED-7 seal, CYC expiry, RegCode, matching lot).", // [AI-DRAFT] USER DIALOGUE PASS
+                "3. Rule check: permits listing Ashen Spores or Silt Worms are forged — detain immediately." // [AI-DRAFT] USER DIALOGUE PASS
             ];
         }
 
         if (day >= destroyUnlockDay && day < transitUnlockDay)
         {
-            return // TODO: USER DIALOGUE PASS
+            return // [AI-DRAFT] USER DIALOGUE PASS
             [
                 $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
                 "CLASSIFICATION: BULWARK PACT INTERNAL",
                 "----------------------------------------------------------",
                 day == destroyUnlockDay
-                    ? "NEW HARDWARE ONLINE: VG-3 POINT-DEFENSE DESTROY OVERRIDE"
+                    ? "NEW HARDWARE ONLINE: VG-3 POINT-DEFENSE DESTROY OVERRIDE" // [AI-DRAFT] USER DIALOGUE PASS
                     : "ACTIVE PROTOCOL CHECKS:",
-                "1. Hostile vessels refusing Detain power weapons and trigger a breach countdown.",
-                "2. Defend VG-3: [LIFT GUARD] then press [DESTROY]. Unlawful fire against peaceful hulls adds +2 Strikes.",
-                "3. Continue Bio-Quarantine, Face Match, Stoker Mass, Cert-Wafer Cargo, Manual, and Warp checks."
+                "1. Hostile vessels refusing Detain power weapons and trigger a breach countdown.", // [AI-DRAFT] USER DIALOGUE PASS
+                "2. Defend VG-3: [LIFT GUARD] then press [DESTROY]. Unlawful fire adds +2 Strikes.", // [AI-DRAFT] USER DIALOGUE PASS
+                "3. Continue Bio-Quarantine, Face Match, Stoker Mass, Cert-Wafer Cargo, Manual, and Warp checks." // [AI-DRAFT] USER DIALOGUE PASS
             ];
         }
 
         if (day >= transitUnlockDay && day < climaxDay)
         {
-            return // TODO: USER DIALOGUE PASS
+            return // [AI-DRAFT] USER DIALOGUE PASS
             [
                 $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
                 "CLASSIFICATION: BULWARK PACT INTERNAL",
                 "----------------------------------------------------------",
                 day == transitUnlockDay
-                    ? "NEW MANDATE: BRENGOP TRANSIT PASS REQUIRED ON ALL VESSELS (0 EXEMPTIONS)"
+                    ? "NEW MANDATE: BRENGOP TRANSIT PASS REQUIRED ON ALL VESSELS (0 EXEMPTIONS)" // [AI-DRAFT] USER DIALOGUE PASS
                     : "ACTIVE PROTOCOL CHECKS:",
-                "1. Every vessel (KDF-, BMC-, DIP included) must demux an amber Brengop Transit Pass (BMC-TRN-9 / VG3-CORE).",
-                "2. Verify RegCode, non-expired CYC, corridor VG3-CORE, and wipe spent wafers in the 3-blank hopper.",
-                "3. Maintain Destroy Override readiness alongside Bio-Quarantine, Face Match, and Stoker checks."
+                "1. Every vessel (KDF-, BMC-, DIP included) must demux a brass Brengop Transit Pass (BMC-TRN-9 / VG3-CORE).", // [AI-DRAFT] USER DIALOGUE PASS
+                "2. Verify RegCode, active CYC, corridor VG3-CORE, and wipe spent wafers in the 3-blank hopper.", // [AI-DRAFT] USER DIALOGUE PASS
+                "3. Maintain Destroy Override readiness alongside Bio-Quarantine, Face Match, and Stoker checks." // [AI-DRAFT] USER DIALOGUE PASS
             ];
         }
 
         // DayUnlockClimax (Days 26-28+) Stage D Climax Shift Directive
-        return // TODO: USER DIALOGUE PASS
+        List<string> climaxLines = // [AI-DRAFT] USER DIALOGUE PASS
         [
             $"VOID GATE 3 // PORT AUTHORITY SHIFT DIRECTIVE - DAY {day:D2}",
             "CLASSIFICATION: BULWARK PACT INTERNAL",
             "----------------------------------------------------------",
-            "SECTOR CLIMAX ALERT // ELEVATED MULTI-FAULT SMUGGLING & BREACH RISK",
-            "1. Expect stacked infractions across Bio-Clearance, Transit Pass, Stoker Mass, Face Match, and SPS.",
-            "2. Keep Wafer Hopper clear across all 3 Cert-Wafers and watch for armed hostile standoffs.",
-            "3. Complete contract obligations cleanly through Cycle Day 28."
+            "SECTOR LOCKDOWN // MULTI-FAULT AUDIT & HOSTILE BREACH RISK", // [AI-DRAFT] USER DIALOGUE PASS
+            "1. Expect stacked faults across Bio-Clearance, Transit Pass, Stoker Mass, Face Match, and Hull Scanner.", // [AI-DRAFT] USER DIALOGUE PASS
+            "2. Keep the Wafer Hopper clear across all 3 Cert-Wafers and watch for armed standoff refusals.", // [AI-DRAFT] USER DIALOGUE PASS
+            "3. Complete Contract #884-D watches cleanly through Cycle Day 28." // [AI-DRAFT] USER DIALOGUE PASS
         ];
+        if (state != null)
+        {
+            string? branchNote = state.LockedFactionPath switch // [AI-DRAFT] USER DIALOGUE PASS
+            {
+                LockedFactionPath.GuvExtraction => "CHANNEL NOTE [GUV]: Prep FTV-840-G (D27); clear FTV-884-X LAST BERTH (D28).",
+                LockedFactionPath.KdfIronCollar => "CHANNEL NOTE [KDF]: Seize BMC-901-A (D27); stop fugitive extraction boat (D28).",
+                LockedFactionPath.BmcBuyout => "CHANNEL NOTE [BMC]: Reject KDF IA bribe stings; clear BMC-901-A safely (D28).",
+                _ => null
+            };
+            if (!string.IsNullOrEmpty(branchNote))
+                climaxLines.Add(branchNote);
+        }
+        return [.. climaxLines];
     }
 }

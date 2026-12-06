@@ -11,33 +11,43 @@ public sealed record FieldBookletPage(
     string ScreenshotPlaceholderLabel);
 
 /// <summary>
-/// Draggable, minimizable warm pen-and-paper "884-D — MY NOTES" Field Booklet shared
-/// across Booth 04 (Desk) and Berth 04 (Quarters). Zero top connector pins (visually distinct
-/// from the dark-steel Data Slate and Brengop Reference Manual) and progressively unlocks
-/// pages by day and narrative events without ever blocking gameplay.
+/// Draggable, minimizable dark charcoal Pocket Memo Slate ("884-D — MY NOTES") shared
+/// across Booth 04 (Desk) and Berth 04 (Quarters). Renders strictly in PixelOperatorMono-Bold
+/// on a low-glare monochrome LCD panel and progressively unlocks pages by day and narrative events.
 /// </summary>
 public sealed class FieldBookletWidget
 {
     public const string CoverTitle = "884-D \u2014 MY NOTES";
-    public const int ClosedW = 208;
+    public const int ClosedW = 232;
     public const int ClosedH = 44;
     public const int OpenW = 316;
     public const int OpenH = 264;
 
-    // Warm paper & ink palette (pen-and-paper physical notebook)
-    private static readonly Color KraftCoverBg = Palette.FromHex("#bda27a");
-    private static readonly Color KraftCoverInner = Palette.FromHex("#ccb38c");
-    private static readonly Color KraftSpine = Palette.FromHex("#5d4732");
-    private static readonly Color KraftBorder = Palette.FromHex("#463423");
-    private static readonly Color PaperCream = Palette.FromHex("#ebdfc6");
-    private static readonly Color PaperRuleLine = Palette.FromHex("#d3c2a4");
-    private static readonly Color PaperMarginRule = Palette.FromHex("#b9736b");
-    private static readonly Color InkDark = Palette.FromHex("#231c15");
-    private static readonly Color InkDim = Palette.FromHex("#5c4c3b");
-    private static readonly Color InkRedPen = Palette.FromHex("#8f2d24");
-    private static readonly Color InkDoneFade = Palette.FromHex("#7a6e5d");
-    private static readonly Color InkDoneTick = Palette.FromHex("#2d6341");
-    private static readonly Color InkFailedScratch = Palette.FromHex("#842e27");
+    public const int ClosedOpenBtnW = 52;
+    public const int ClosedOpenBtnH = 24;
+    public const int ClosedOpenBtnOffsetX = ClosedW - ClosedOpenBtnW - 8;
+    public const int ClosedOpenBtnOffsetY = 10;
+
+    // Dark Pocket Memo Slate Hardware & Low-Glare Monochrome LCD Palette
+    private static readonly Color SlateShellBg = Palette.FromHex("#1c222b");
+    private static readonly Color SlateShellBevel = Palette.FromHex("#262e3a");
+    private static readonly Color SlateShellHighlight = Palette.FromHex("#3a4556");
+    private static readonly Color SlateShellBorder = Palette.FromHex("#0c1015");
+    private static readonly Color SlateRivet = Palette.FromHex("#4c596b");
+    private static readonly Color SlatePipIdle = Palette.FromHex("#2d6b5f");
+    private static readonly Color SlatePipAlert = Palette.FromHex("#d97706");
+
+    private static readonly Color LcdScreenBg = Palette.FromHex("#141c19");
+    private static readonly Color LcdScreenSubPanel = Palette.FromHex("#101715");
+    private static readonly Color LcdRowLine = Palette.FromHex("#1c2723");
+    private static readonly Color LcdDivider = Palette.FromHex("#283831");
+
+    private static readonly Color PhosphorText = Palette.FromHex("#d6e2da");
+    private static readonly Color PhosphorDim = Palette.FromHex("#7c9186");
+    private static readonly Color PhosphorHeader = Palette.FromHex("#eab66a");
+    private static readonly Color PhosphorDoneTick = Palette.FromHex("#4ade80");
+    private static readonly Color PhosphorDoneFade = Palette.FromHex("#5d7268");
+    private static readonly Color PhosphorFailRed = Palette.FromHex("#dc4c46");
 
     private const int TodoEntriesPerPage = 7;
 
@@ -140,29 +150,29 @@ public sealed class FieldBookletWidget
             new(
                 "day1_shift",
                 "DAY 01 // TRANSPONDER & CLEARANCE",
-                "Check TRANSPONDER ID under the viewscreen against REG CODE on the Data Slate. If matching, upload encrypted clearance (Clearance Dock -> Slate Bus). If mismatching, enter Protocol Review to flag and execute Detain.",
+                "Compare TRANSPONDER ID under the viewscreen against REG CODE on the Data Slate. If they match, slot Slate into Clearance Dock then Slate Bus. If they conflict, use Protocol Review and Detain.",
                 "booklet/day1_shift.png",
-                "CRT REF // TRANSPONDER vs REG CODE")
+                "TRANSPONDER vs REG CODE")
         ];
 
         if (state.Day > 1 || (state.Day == 1 && state.QuartersPhase == QuartersPhase.Evening))
         {
             pages.Add(new(
                 "day1_evening",
-                "DAY 01 PM // LEASE & RATIONS",
-                "Berth lease (-30 SC) deducts automatically at Clock-Out. Order nightly rations in PACT REQ before sleeping to prevent SPS sway.",
+                "DAY 01 PM // RENT & RATIONS",
+                "Rent (30 Scrip) deducts automatically at shift end. Order rations in SUPPLIES before sleeping\u2014skipping meals leaves you exhausted and makes your hand shake on the hull scanner.",
                 "booklet/day1_quarters.png",
-                "CRT REF // PACT REQ -> RATIONS"));
+                "SUPPLIES -> RATIONS"));
         }
 
         if (state.Day > 2 || (state.Day == 2 && state.Day2NixaHailCompleted))
         {
             pages.Add(new(
                 "day2_sps",
-                "DAY 02 // SPS WEAPONS SWEEP",
-                "1. Toggle SPS PROBE & sweep ship. 2. Hot mounts auto-order weapons off. 3. If mounts stay hot, lock [!] HOT WPN on SPS LOG (~0.5s hold), then click [!] HOT WPN on SPS LOG directly to interrogate & flag before Detain.",
+                "DAY 02 // HULL SCANNER SWEEP",
+                "1. Toggle HULL SCANNER & sweep hull. 2. Armed mounts auto-order weapons off. 3. If mounts stay hot, lock [!] HOT WPN on SCAN LOG (0.5s), then click it directly to challenge & flag.",
                 "booklet/day2_sps.png",
-                "CRT REF // SPS LOG -> 1-CLICK ASK"));
+                "SCAN LOG -> 1-CLICK ASK"));
         }
 
         if (state.Day > config.DayUnlockWarpScanner ||
@@ -173,7 +183,7 @@ public sealed class FieldBookletWidget
                 "DAY 04 // WARP CHECKER & STRIKES",
                 "Warp Printer scan -> tear off strip -> align over Glowing Warp Checker (< REF: SYSTEM >). Red bleed or restricted Ashen Rift requires Detain. /3 Security Strikes system active.",
                 "booklet/day4_warp.png",
-                "CRT REF // < REF: SYSTEM > ALIGN"));
+                "< REF: SYSTEM > ALIGN"));
         }
 
         if (state.TerminalHackedUnlocked)
@@ -182,9 +192,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day6_crypto",
                 "DAY 06 // BLANK SLATE & CRYPTO",
-                $"TARGET RIG: {targetReg}\nSlot Blank Data Slate into Slate Bus before protocols hit -> capture packet -> re-transmit onto Primary Slate -> transmit in CRYPTOGRAPHY tab tonight and scrub logs before sleeping.",
+                $"TARGET RIG: {targetReg}\nSlot Blank Slate into Slate Bus before protocols hit -> capture packet -> swap Primary Slate back -> transmit in CRYPTOGRAPHY tonight and scrub logs.",
                 "booklet/day6_crypto.png",
-                "CRT REF // CRYPTOGRAPHY TAB"));
+                "CRYPTOGRAPHY TAB"));
         }
 
         if (state.Day > config.DayUnlockManualPart1 ||
@@ -195,7 +205,7 @@ public sealed class FieldBookletWidget
                 "DAY 08 // BRENGOP MANUAL",
                 "Open Brengop Reference Manual -> check EXP: CYC against Station Cycle -> click prefix in SHIP REGISTRAR -> verify organization and species in SPECIES REGISTRAR.",
                 "booklet/day8_manual.png",
-                "CRT REF // SHIP & SPECIES REG"));
+                "SHIP & SPECIES REG"));
         }
 
         if (state.Day >= config.DayUnlockManualHulls)
@@ -205,7 +215,7 @@ public sealed class FieldBookletWidget
                 "DAY 10 // HULL SILHOUETTES",
                 "Open HULLS tab -> verify viewport hull silhouette matches declared ship class and prefix.",
                 "booklet/day10_hulls.png",
-                "CRT REF // HULLS SILHOUETTE"));
+                "HULLS SILHOUETTE"));
         }
 
         if (state.Day >= config.DayUnlockWaferCargo)
@@ -213,9 +223,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day12_cargo",
                 "DAY 12 // WAFERS & CARGO",
-                "Wafer Writer prints Cargo Manifests. Check CARGO tab for the 5 banned items. Lock Violet [!] CRG PWR on SPS LOG and click it directly to challenge hold power or request omitted wafers. Wipe in top slot.",
+                "Wafer Writer prints Cargo Manifests. Check CARGO tab for banned items. Lock Violet [!] CRG PWR on SCAN LOG and click it directly to challenge hold power or request wafers.",
                 "booklet/day12_cargo.png",
-                "CRT REF // WAFER & VIOLET CARGO"));
+                "WAFER & VIOLET CARGO"));
         }
 
         if (state.Day > config.DayUnlockStoker ||
@@ -224,9 +234,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day15_stoker",
                 "DAY 15 // STELLAR STOKER",
-                "Press [ANCHOR] to check MEASURED tons against Data Slate MASS. Flag undeclared mass in Protocol Review and Detain. Keep the dial out of the red band to avoid overload fines and brownouts.",
+                "Press [ANCHOR] to check MEASURED tons against Data Slate MASS. Flag undeclared mass in Protocol Review and Detain. Keep the dial out of the red band to avoid brownouts.",
                 "booklet/day15_stoker.png",
-                "CRT REF // [ANCHOR] & STRAIN DIAL"));
+                "[ANCHOR] & STRAIN DIAL"));
         }
 
         if (state.Day >= config.DayUnlockFaceBribes)
@@ -234,9 +244,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day18_face_bribes",
                 "DAY 18 // FACE, CAM & BRIBES",
-                "Match live Viewscreen face to Slate holo. If cam is static: sweep Bridge/Comms in SPS—dead link earns [VISUAL WAIVER]; steady cyan locks [!] CAM SPF on SPS LOG -> click it to demand feed. Watch Kordani sting tells.",
+                "Match Viewscreen face to Slate holo. If cam is static: sweep Bridge/Comms with Scanner. Dead link earns [VISUAL WAIVER]; steady cyan locks [!] CAM SPF -> click to demand feed.",
                 "booklet/day18_face_bribes.png",
-                "CRT REF // FACE MATCH & SPS COMMS"));
+                "FACE MATCH & SCAN COMMS"));
         }
 
         if (state.Day >= config.DayUnlockBioQuarantine)
@@ -244,9 +254,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day21_bio_quarantine",
                 "DAY 21 // BIO-QUARANTINE",
-                "Outbreak ships print a green Bio-Clearance wafer. Sweep holds on SPS to lock [!] BIO HIT, then click it directly to challenge undeclared bio or request omitted permits. Check MED seals. Ashen Spores/Silt Worms = forged.",
+                "Outbreak ships print a green Bio-Clearance wafer. Sweep holds to lock [!] BIO HIT on SCAN LOG, then click it to challenge. Check MED seals. Ashen Spores/Silt Worms = forged.",
                 "booklet/day21_bio_quarantine.png",
-                "CRT REF // SPS GREEN & BIO WAFER"));
+                "BIO-SCAN & BIO WAFER"));
         }
 
         if (state.Day >= config.DayUnlockHostilityDestroy)
@@ -254,9 +264,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day22_hostility_destroy",
                 "DAY 22 // DESTROY OVERRIDE",
-                "Violent or desperate captains may refuse detention and arm weapons on a breach countdown. Click [LIFT GUARD] on the Destroy Override bay, then fire [DESTROY] before timeout. Unlawful fire carries +2 Strikes.",
+                "Hostile captains may refuse detention and arm weapons on a breach countdown. Click [LIFT GUARD] on the Destroy Override bay, then fire [DESTROY] before timeout. Unlawful fire = +2 Strikes.",
                 "booklet/day22_hostility_destroy.png",
-                "CRT REF // GUARD LATCH -> DESTROY"));
+                "GUARD LATCH -> DESTROY"));
         }
 
         if (state.Day >= config.DayUnlockTransitPass)
@@ -264,9 +274,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day24_transit_pass",
                 "DAY 24 // BRENGOP TRANSIT PASS",
-                "Every vessel (zero faction exemptions, including KDF-, BMC-, DIP) now prints a 3rd brass-trimmed Transit Pass Wafer. Check Reg, EXP Cycle, BMC-TRN-9 seal, and VG3-CORE corridor stamp. Wipe used wafers cleanly in the top slot.",
+                "Every vessel (zero faction exemptions) now prints a 3rd Transit Pass Wafer. Check Reg, EXP Cycle, BMC-TRN-9 seal, and VG3-CORE corridor stamp. Wipe used wafers in the top slot.",
                 "booklet/day24_transit_pass.png",
-                "CRT REF // 3-WAFER FAN & SEAL"));
+                "3-WAFER FAN & SEAL"));
         }
 
         if (state.Day >= config.DayUnlockClimax)
@@ -274,9 +284,9 @@ public sealed class FieldBookletWidget
             pages.Add(new(
                 "day26_climax",
                 "DAY 26 // PACT CLIMAX WATCH",
-                "Late-campaign vessels stack faults across Warp, Cargo, Stoker Mass, Face, Bio, and Transit Pass with heightened refusal risk. Stay alert through Day 28 to seal your final sector outcome.",
+                "Late-campaign vessels stack faults across Warp, Cargo, Stoker Mass, Face, Bio, and Transit Pass with heightened refusal risk. Stay alert through Day 28 to seal your outcome.",
                 "booklet/day26_climax.png",
-                "CRT REF // CLIMAX MULTI-SYSTEM"));
+                "CLIMAX MULTI-SYSTEM"));
         }
 
         return pages;
@@ -334,7 +344,7 @@ public sealed class FieldBookletWidget
 
         if (!IsOpen)
         {
-            if (mouse.IsHit(x + ClosedW - 44, y + 10, 36, 24))
+            if (mouse.IsHit(x + ClosedOpenBtnOffsetX, y + ClosedOpenBtnOffsetY, ClosedOpenBtnW, ClosedOpenBtnH))
             {
                 IsOpen = true;
                 if (pages.Count > 0 && state.SeenBookletPageCount <= pages.Count)
@@ -354,7 +364,7 @@ public sealed class FieldBookletWidget
         }
 
         // Minimize [-] button in top-right corner of header (26px wide for zero bracket clipping)
-        if (mouse.IsHit(x + OpenW - 32, y + 3, 26, 16))
+        if (mouse.IsHit(x + OpenW - 32, y + 4, 26, 16))
         {
             IsOpen = false;
             AudioHooks.Play("terminal_key_click");
@@ -364,14 +374,14 @@ public sealed class FieldBookletWidget
         // Covert [NOTES] / [TO-DO] tab strip in header (strictly hidden on Days 1-5 before TerminalHackedUnlocked)
         if (state.TerminalHackedUnlocked)
         {
-            if (mouse.IsHit(x + 150, y + 3, 54, 16))
+            if (mouse.IsHit(x + 152, y + 4, 54, 16))
             {
                 state.BookletActiveTab = 0;
                 AudioHooks.Play("terminal_key_tab");
                 return true;
             }
 
-            if (mouse.IsHit(x + 206, y + 3, 58, 16))
+            if (mouse.IsHit(x + 208, y + 4, 58, 16))
             {
                 state.BookletActiveTab = 1;
                 state.HasUnreadBookletTodo = false;
@@ -386,7 +396,7 @@ public sealed class FieldBookletWidget
             int todoPageCount = Math.Max(1, (state.CovertTodos.Count + TodoEntriesPerPage - 1) / TodoEntriesPerPage);
             state.BookletTodoPageIndex = Math.Clamp(state.BookletTodoPageIndex, 0, todoPageCount - 1);
 
-            if (mouse.IsHit(x + 16, y + 24, 24, 16))
+            if (mouse.IsHit(x + 14, y + 26, 24, 16))
             {
                 if (todoPageCount > 1)
                 {
@@ -396,7 +406,7 @@ public sealed class FieldBookletWidget
                 return true;
             }
 
-            if (mouse.IsHit(x + OpenW - 30, y + 24, 24, 16))
+            if (mouse.IsHit(x + OpenW - 38, y + 26, 24, 16))
             {
                 if (todoPageCount > 1)
                 {
@@ -409,8 +419,8 @@ public sealed class FieldBookletWidget
             return false;
         }
 
-        // Prev / Next page buttons in top page strip (y + 24 .. y + 40)
-        if (mouse.IsHit(x + 16, y + 24, 24, 16))
+        // Prev / Next page buttons in top page strip (y + 26 .. y + 42)
+        if (mouse.IsHit(x + 14, y + 26, 24, 16))
         {
             if (pages.Count > 1)
             {
@@ -421,7 +431,7 @@ public sealed class FieldBookletWidget
             return true;
         }
 
-        if (mouse.IsHit(x + OpenW - 30, y + 24, 24, 16))
+        if (mouse.IsHit(x + OpenW - 38, y + 26, 24, 16))
         {
             if (pages.Count > 1)
             {
@@ -449,190 +459,221 @@ public sealed class FieldBookletWidget
         bool viewingTodo = state.TerminalHackedUnlocked && state.BookletActiveTab == 1;
         FieldBookletPage page = pages[PageIndex];
 
-        // Drop shadow + warm paper notebook shell (zero top connector pins)
-        Raylib.DrawRectangle(x + 3, y + 3, OpenW, OpenH, new Color(6, 8, 12, 175));
-        Raylib.DrawRectangle(x, y, OpenW, OpenH, KraftCoverBg);
-        Raylib.DrawRectangle(x + 12, y + 4, OpenW - 16, OpenH - 8, PaperCream);
-        Raylib.DrawRectangle(x, y, 12, OpenH, KraftSpine);
+        // Drop shadow + matte dark charcoal pocket memo slate casing
+        Raylib.DrawRectangle(x + 3, y + 3, OpenW, OpenH, new Color(4, 6, 9, 190));
+        Raylib.DrawRectangle(x, y, OpenW, OpenH, SlateShellBg);
+        Raylib.DrawRectangle(x + 2, y + 2, OpenW - 4, OpenH - 4, SlateShellBevel);
+        Raylib.DrawLine(x + 1, y + 1, x + OpenW - 2, y + 1, SlateShellHighlight);
+        Raylib.DrawLine(x + 1, y + 1, x + 1, y + OpenH - 2, SlateShellHighlight);
+        Raylib.DrawRectangleLines(x, y, OpenW, OpenH, isTopmost ? Palette.CrtAmberPrimary : SlateShellBorder);
 
-        // Stitched notebook binding marks along left spine
-        for (int sy = y + 10; sy < y + OpenH - 10; sy += 16)
-        {
-            Raylib.DrawRectangle(x + 3, sy, 6, 4, KraftCoverInner);
-            Raylib.DrawRectangleLines(x + 2, sy - 1, 8, 6, KraftBorder);
-        }
+        // 4 recessed corner screws/rivets
+        DrawCornerRivet(x + 4, y + 4);
+        DrawCornerRivet(x + OpenW - 8, y + 4);
+        DrawCornerRivet(x + 4, y + OpenH - 8);
+        DrawCornerRivet(x + OpenW - 8, y + OpenH - 8);
 
-        Raylib.DrawRectangleLines(x, y, OpenW, OpenH, isTopmost ? Palette.CrtAmberPrimary : KraftBorder);
+        // Dim hardware status pip in top-left bezel
+        Color pipCol = state.TerminalHackedUnlocked && state.HasUnreadBookletTodo ? SlatePipAlert : SlatePipIdle;
+        Raylib.DrawRectangle(x + 12, y + 9, 5, 5, pipCol);
+        Raylib.DrawRectangleLines(x + 12, y + 9, 5, 5, SlateShellBorder);
 
         // Header bar ("884-D — MY NOTES" + optional [NOTES]/[TO-DO] tabs + [-] minimize button)
-        Raylib.DrawRectangle(x + 12, y + 2, OpenW - 14, 18, KraftCoverInner);
-        Raylib.DrawLine(x + 12, y + 20, x + OpenW - 2, y + 20, KraftBorder);
-        UiText.Draw(CoverTitle, x + 18, y + 6, 10, InkDark, denseRow: true);
+        UiText.DrawMemoSlate(CoverTitle, x + 21, y + 7, PhosphorText);
 
         if (state.TerminalHackedUnlocked)
         {
             bool notesActive = !viewingTodo;
-            bool notesHov = mouse.IsHit(x + 150, y + 3, 54, 16);
-            Raylib.DrawRectangle(x + 150, y + 3, 54, 16, notesActive ? PaperCream : (notesHov ? KraftSpine : KraftCoverBg));
-            Raylib.DrawRectangleLines(x + 150, y + 3, 54, 16, KraftBorder);
-            UiText.Draw("NOTES", x + 157, y + 6, 10, notesActive ? InkDark : (notesHov ? PaperCream : InkDim), denseRow: true);
+            bool notesHov = mouse.IsHit(x + 152, y + 4, 54, 16);
+            Raylib.DrawRectangle(x + 152, y + 4, 54, 16, notesActive ? LcdScreenBg : (notesHov ? SlateShellHighlight : SlateShellBg));
+            Raylib.DrawRectangleLines(x + 152, y + 4, 54, 16, notesActive ? PhosphorHeader : LcdDivider);
+            UiText.Draw("NOTES", x + 159, y + 7, 10, notesActive ? PhosphorHeader : (notesHov ? PhosphorText : PhosphorDim), denseRow: true);
 
             bool todoActive = viewingTodo;
-            bool todoHov = mouse.IsHit(x + 206, y + 3, 58, 16);
-            Raylib.DrawRectangle(x + 206, y + 3, 58, 16, todoActive ? PaperCream : (todoHov ? KraftSpine : KraftCoverBg));
-            Raylib.DrawRectangleLines(x + 206, y + 3, 58, 16, KraftBorder);
-            UiText.Draw("TO-DO", x + 212, y + 6, 10, todoActive ? InkRedPen : (todoHov ? PaperCream : InkDark), denseRow: true);
+            bool todoHov = mouse.IsHit(x + 208, y + 4, 58, 16);
+            Raylib.DrawRectangle(x + 208, y + 4, 58, 16, todoActive ? LcdScreenBg : (todoHov ? SlateShellHighlight : SlateShellBg));
+            Raylib.DrawRectangleLines(x + 208, y + 4, 58, 16, todoActive ? PhosphorFailRed : LcdDivider);
+            UiText.Draw("TO-DO", x + 214, y + 7, 10, todoActive ? PhosphorFailRed : (todoHov ? PhosphorText : PhosphorDim), denseRow: true);
 
             if (state.HasUnreadBookletTodo && !todoActive)
             {
-                Raylib.DrawRectangle(x + 256, y + 5, 5, 5, InkRedPen);
+                Raylib.DrawRectangle(x + 258, y + 6, 4, 4, PhosphorFailRed);
             }
         }
 
         int minBtnX = x + OpenW - 32;
-        bool minHov = mouse.IsHit(minBtnX, y + 3, 26, 16);
-        Raylib.DrawRectangle(minBtnX, y + 3, 26, 16, minHov ? KraftSpine : KraftCoverBg);
-        Raylib.DrawRectangleLines(minBtnX, y + 3, 26, 16, KraftBorder);
+        bool minHov = mouse.IsHit(minBtnX, y + 4, 26, 16);
+        Raylib.DrawRectangle(minBtnX, y + 4, 26, 16, minHov ? SlateShellHighlight : SlateShellBg);
+        Raylib.DrawRectangleLines(minBtnX, y + 4, 26, 16, minHov ? PhosphorHeader : LcdDivider);
         int minTw = UiText.MeasureWidth("[-]", 10, denseRow: true);
-        UiText.Draw("[-]", minBtnX + (26 - minTw) / 2, y + 6, 10, minHov ? PaperCream : InkDark, denseRow: true);
+        UiText.Draw("[-]", minBtnX + (26 - minTw) / 2, y + 7, 10, minHov ? PhosphorHeader : PhosphorText, denseRow: true);
+
+        // Recessed Low-Glare Monochrome LCD Screen Bezel (x+8..x+OpenW-8, y+23..y+OpenH-8)
+        int lcdX = x + 8;
+        int lcdY = y + 23;
+        int lcdW = OpenW - 16;
+        int lcdH = OpenH - 31;
+        Raylib.DrawRectangle(lcdX, lcdY, lcdW, lcdH, LcdScreenBg);
+        Raylib.DrawRectangleLines(lcdX, lcdY, lcdW, lcdH, SlateShellBorder);
+        Raylib.DrawRectangleLines(lcdX + 1, lcdY + 1, lcdW - 2, lcdH - 2, LcdDivider);
 
         if (viewingTodo)
         {
-            DrawTodoTabBody(mouse, x, y, state);
+            DrawTodoTabBody(mouse, x, y, lcdX, lcdY, lcdW, lcdH, state);
             return;
         }
 
-        // Page navigation strip (< PAGE X/Y >)
-        bool prevHov = mouse.IsHit(x + 16, y + 24, 24, 16);
-        bool nextHov = mouse.IsHit(x + OpenW - 30, y + 24, 24, 16);
-        Raylib.DrawRectangle(x + 16, y + 24, 24, 16, prevHov ? KraftCoverInner : PaperCream);
-        Raylib.DrawRectangleLines(x + 16, y + 24, 24, 16, KraftBorder);
-        UiText.Draw("<", x + 25, y + 27, 10, InkDark, denseRow: true);
+        // Page navigation strip (< PAGE X/Y >) inside top of LCD
+        bool prevHov = mouse.IsHit(x + 14, y + 26, 24, 16);
+        bool nextHov = mouse.IsHit(x + OpenW - 38, y + 26, 24, 16);
+        Raylib.DrawRectangle(x + 14, y + 26, 24, 16, prevHov ? LcdDivider : LcdScreenSubPanel);
+        Raylib.DrawRectangleLines(x + 14, y + 26, 24, 16, prevHov ? PhosphorHeader : LcdDivider);
+        UiText.Draw("<", x + 23, y + 29, 10, prevHov ? PhosphorHeader : PhosphorText, denseRow: true);
 
-        Raylib.DrawRectangle(x + OpenW - 30, y + 24, 24, 16, nextHov ? KraftCoverInner : PaperCream);
-        Raylib.DrawRectangleLines(x + OpenW - 30, y + 24, 24, 16, KraftBorder);
-        UiText.Draw(">", x + OpenW - 21, y + 27, 10, InkDark, denseRow: true);
+        Raylib.DrawRectangle(x + OpenW - 38, y + 26, 24, 16, nextHov ? LcdDivider : LcdScreenSubPanel);
+        Raylib.DrawRectangleLines(x + OpenW - 38, y + 26, 24, 16, nextHov ? PhosphorHeader : LcdDivider);
+        UiText.Draw(">", x + OpenW - 29, y + 29, 10, nextHov ? PhosphorHeader : PhosphorText, denseRow: true);
 
         string pageCountLabel = $"PAGE {PageIndex + 1}/{pages.Count}";
-        int pW = UiText.MeasureWidth(pageCountLabel, 10, denseRow: true);
-        UiText.Draw(pageCountLabel, x + 16 + (OpenW - 24 - pW) / 2, y + 27, 10, InkRedPen, denseRow: true);
+        int pW = UiText.MeasureMemoSlateWidth(pageCountLabel);
+        UiText.DrawMemoSlate(pageCountLabel, x + (OpenW - pW) / 2, y + 29, PhosphorHeader);
+        Raylib.DrawLine(lcdX + 4, y + 45, lcdX + lcdW - 5, y + 45, LcdDivider);
 
-        // Ruled notebook lines inside writing zone (12px dense pitch for zero cutoff on long pages)
-        int contentX = x + 18;
-        int contentMaxW = OpenW - 26;
-        for (int ly = y + 54; ly <= y + 162; ly += 12)
+        // Subtle low-glare horizontal LCD scanlines inside reading zone
+        for (int ly = y + 60; ly <= y + 186; ly += 12)
         {
-            Raylib.DrawLine(x + 13, ly, x + OpenW - 5, ly, PaperRuleLine);
+            Raylib.DrawLine(lcdX + 4, ly, lcdX + lcdW - 5, ly, LcdRowLine);
         }
-        Raylib.DrawLine(x + 24, y + 43, x + 24, y + 174, PaperMarginRule);
 
-        // Handwritten pen section title + wrapped notes (rendered in configured Notes handwriting font)
-        UiText.DrawNotes(UiText.TruncateNotesToWidth(page.HeaderTitle, 11, contentMaxW - 10), contentX + 8, y + 43, 11, InkRedPen);
-        List<string> lines = UiText.WrapNotes(page.BodyText, 11, contentMaxW - 10, maxLines: 9);
-        int textY = y + 55;
+        int contentX = lcdX + 6;
+        int contentMaxW = lcdW - 12;
+
+        UiText.DrawMemoSlate(UiText.TruncateMemoSlateToWidth(page.HeaderTitle, contentMaxW), contentX, y + 49, PhosphorHeader);
+        List<string> lines = UiText.WrapMemoSlate(page.BodyText, contentMaxW, maxLines: 10);
+        int textY = y + 63;
         for (int i = 0; i < lines.Count; i++)
         {
-            Color lineColor = lines[i].StartsWith("TARGET RIG:", StringComparison.OrdinalIgnoreCase) ? InkRedPen : InkDark;
-            UiText.DrawNotes(lines[i], contentX + 8, textY + i * 12, 11, lineColor);
+            Color lineColor = lines[i].StartsWith("TARGET RIG:", StringComparison.OrdinalIgnoreCase) ? PhosphorHeader : PhosphorText;
+            UiText.DrawMemoSlate(lines[i], contentX, textY + i * 12, lineColor);
         }
 
-        // CRT-style screenshot placeholder box (AssetManager PNG hook) at bottom of page
-        int boxX = x + 18;
-        int boxY = y + OpenH - 82;
-        int boxW = OpenW - 26;
-        const int boxH = 70;
+        // Native reference diagram sub-panel inside the memo slate (clean 1px divider, zero clashing jump, zero CRT REF //)
+        int boxX = lcdX + 6;
+        int boxY = y + OpenH - 68;
+        int boxW = lcdW - 12;
+        const int boxH = 54;
 
-        Raylib.DrawRectangle(boxX - 2, boxY - 2, boxW + 4, boxH + 4, KraftSpine);
-        AssetManager.DrawImageOrPlaceholder(
-            page.ScreenshotAssetKey,
-            boxX, boxY, boxW, boxH,
-            Palette.DeepSpaceVoid,
-            InkDark,
-            page.ScreenshotPlaceholderLabel);
-        for (int sy = boxY + 2; sy < boxY + boxH - 1; sy += 4)
+        Raylib.DrawLine(lcdX + 4, boxY - 4, lcdX + lcdW - 5, boxY - 4, LcdDivider);
+        Raylib.DrawRectangle(boxX, boxY, boxW, boxH, LcdScreenSubPanel);
+        if (AssetManager.TryGetTexture(page.ScreenshotAssetKey, out Texture2D diagramTex))
         {
-            Raylib.DrawLine(boxX + 1, sy, boxX + boxW - 2, sy, new Color(8, 14, 18, 56));
+            Raylib.DrawTexturePro(
+                diagramTex,
+                new Rectangle(0, 0, diagramTex.Width, diagramTex.Height),
+                new Rectangle(boxX + 1, boxY + 1, boxW - 2, boxH - 2),
+                System.Numerics.Vector2.Zero,
+                0f,
+                new Color(210, 224, 214, 255));
         }
-        Raylib.DrawRectangleLines(boxX, boxY, boxW, boxH, InkDark);
-        UiText.Draw(TruncateToWidth(page.ScreenshotPlaceholderLabel, 10, boxW - 10, denseRow: true), boxX + 5, boxY + boxH - 13, 10, Palette.CrtAmberDimmed, denseRow: true);
+        else
+        {
+            // Minimal monochrome schematic corner ticks inside LCD sub-panel
+            Raylib.DrawLine(boxX + 4, boxY + 4, boxX + 10, boxY + 4, LcdDivider);
+            Raylib.DrawLine(boxX + 4, boxY + 4, boxX + 4, boxY + 10, LcdDivider);
+            Raylib.DrawLine(boxX + boxW - 11, boxY + 4, boxX + boxW - 5, boxY + 4, LcdDivider);
+            Raylib.DrawLine(boxX + boxW - 5, boxY + 4, boxX + boxW - 5, boxY + 10, LcdDivider);
+            Raylib.DrawLine(boxX + 4, boxY + boxH - 5, boxX + 10, boxY + boxH - 5, LcdDivider);
+            Raylib.DrawLine(boxX + 4, boxY + boxH - 11, boxX + 4, boxY + boxH - 5, LcdDivider);
+            Raylib.DrawLine(boxX + boxW - 11, boxY + boxH - 5, boxX + boxW - 5, boxY + boxH - 5, LcdDivider);
+            Raylib.DrawLine(boxX + boxW - 5, boxY + boxH - 11, boxX + boxW - 5, boxY + boxH - 5, LcdDivider);
+        }
+
+        Raylib.DrawRectangleLines(boxX, boxY, boxW, boxH, LcdDivider);
+        string caption = UiText.TruncateMemoSlateToWidth(page.ScreenshotPlaceholderLabel, boxW - 12);
+        int capW = UiText.MeasureMemoSlateWidth(caption);
+        UiText.DrawMemoSlate(caption, boxX + Math.Max(6, (boxW - capW) / 2), boxY + (boxH - 10) / 2, PhosphorDim);
     }
 
-    private static void DrawTodoTabBody(VirtualMouseState mouse, int x, int y, GameState state)
+    private static void DrawTodoTabBody(
+        VirtualMouseState mouse,
+        int x,
+        int y,
+        int lcdX,
+        int lcdY,
+        int lcdW,
+        int lcdH,
+        GameState state)
     {
         int todoCount = state.CovertTodos.Count;
         int todoPageCount = Math.Max(1, (todoCount + TodoEntriesPerPage - 1) / TodoEntriesPerPage);
         state.BookletTodoPageIndex = Math.Clamp(state.BookletTodoPageIndex, 0, todoPageCount - 1);
 
-        // Page navigation strip (< LIST X/Y >)
-        bool prevHov = mouse.IsHit(x + 16, y + 24, 24, 16);
-        bool nextHov = mouse.IsHit(x + OpenW - 30, y + 24, 24, 16);
-        Raylib.DrawRectangle(x + 16, y + 24, 24, 16, prevHov ? KraftCoverInner : PaperCream);
-        Raylib.DrawRectangleLines(x + 16, y + 24, 24, 16, KraftBorder);
-        UiText.Draw("<", x + 25, y + 27, 10, InkDark, denseRow: true);
+        bool prevHov = mouse.IsHit(x + 14, y + 26, 24, 16);
+        bool nextHov = mouse.IsHit(x + OpenW - 38, y + 26, 24, 16);
+        Raylib.DrawRectangle(x + 14, y + 26, 24, 16, prevHov ? LcdDivider : LcdScreenSubPanel);
+        Raylib.DrawRectangleLines(x + 14, y + 26, 24, 16, prevHov ? PhosphorHeader : LcdDivider);
+        UiText.Draw("<", x + 23, y + 29, 10, prevHov ? PhosphorHeader : PhosphorText, denseRow: true);
 
-        Raylib.DrawRectangle(x + OpenW - 30, y + 24, 24, 16, nextHov ? KraftCoverInner : PaperCream);
-        Raylib.DrawRectangleLines(x + OpenW - 30, y + 24, 24, 16, KraftBorder);
-        UiText.Draw(">", x + OpenW - 21, y + 27, 10, InkDark, denseRow: true);
+        Raylib.DrawRectangle(x + OpenW - 38, y + 26, 24, 16, nextHov ? LcdDivider : LcdScreenSubPanel);
+        Raylib.DrawRectangleLines(x + OpenW - 38, y + 26, 24, 16, nextHov ? PhosphorHeader : LcdDivider);
+        UiText.Draw(">", x + OpenW - 29, y + 29, 10, nextHov ? PhosphorHeader : PhosphorText, denseRow: true);
 
         string listLabel = $"TO-DO {state.BookletTodoPageIndex + 1}/{todoPageCount}";
-        int lW = UiText.MeasureWidth(listLabel, 10, denseRow: true);
-        UiText.Draw(listLabel, x + 16 + (OpenW - 24 - lW) / 2, y + 27, 10, InkRedPen, denseRow: true);
+        int lW = UiText.MeasureMemoSlateWidth(listLabel);
+        UiText.DrawMemoSlate(listLabel, x + (OpenW - lW) / 2, y + 29, PhosphorFailRed);
+        Raylib.DrawLine(lcdX + 4, y + 45, lcdX + lcdW - 5, y + 45, LcdDivider);
 
-        // Ruled lines across the whole TO-DO paper page
-        for (int ly = y + 58; ly <= y + OpenH - 16; ly += 24)
+        for (int ly = y + 66; ly <= lcdY + lcdH - 10; ly += 24)
         {
-            Raylib.DrawLine(x + 13, ly, x + OpenW - 5, ly, PaperRuleLine);
+            Raylib.DrawLine(lcdX + 4, ly, lcdX + lcdW - 5, ly, LcdRowLine);
         }
-        Raylib.DrawLine(x + 24, y + 43, x + 24, y + OpenH - 10, PaperMarginRule);
 
-        int contentMaxW = OpenW - 36;
-        UiText.DrawNotes(UiText.TruncateNotesToWidth("OFF-THE-BOOKS // CLERK SLIPS", 11, contentMaxW), x + 28, y + 43, 11, InkRedPen);
+        int contentMaxW = lcdW - 14;
+        UiText.DrawMemoSlate(UiText.TruncateMemoSlateToWidth("OFF-THE-BOOKS // CLERK SLIPS", contentMaxW), lcdX + 8, y + 49, PhosphorHeader);
 
         if (todoCount == 0)
         {
-            UiText.DrawNotes("no active slips yet", x + 28, y + 65, 12, InkDim);
+            UiText.DrawMemoSlate("no active slips yet", lcdX + 8, y + 70, PhosphorDim);
             return;
         }
 
         int start = state.BookletTodoPageIndex * TodoEntriesPerPage;
         int end = Math.Min(todoCount, start + TodoEntriesPerPage);
-        int textX = x + 44;
-        int maxEntryW = OpenW - 58;
+        int textX = x + 36;
+        int maxEntryW = lcdX + lcdW - textX - 8;
 
         for (int i = start; i < end; i++)
         {
             int row = i - start;
-            int rowY = y + 63 + row * 24;
+            int rowY = y + 68 + row * 24;
             CovertTodoEntry entry = state.CovertTodos[i];
-            string entryText = UiText.TruncateNotesToWidth(entry.ShorthandText, 12, maxEntryW);
-            int entryW = Math.Max(16, UiText.MeasureNotesWidth(entryText, 12));
+            string entryText = UiText.TruncateMemoSlateToWidth(entry.ShorthandText, maxEntryW);
+            int entryW = Math.Max(16, UiText.MeasureMemoSlateWidth(entryText));
 
             if (entry.Status == CovertTodoStatus.Completed)
             {
-                // Distinct crisp pixel checkmark + faded ink + clean single horizontal strikethrough
-                Raylib.DrawLine(x + 28, rowY + 7, x + 31, rowY + 10, InkDoneTick);
-                Raylib.DrawLine(x + 31, rowY + 10, x + 37, rowY + 3, InkDoneTick);
-                Raylib.DrawLine(x + 28, rowY + 8, x + 31, rowY + 11, InkDoneTick);
-                Raylib.DrawLine(x + 31, rowY + 11, x + 37, rowY + 4, InkDoneTick);
+                Raylib.DrawLine(x + 18, rowY + 6, x + 21, rowY + 9, PhosphorDoneTick);
+                Raylib.DrawLine(x + 21, rowY + 9, x + 27, rowY + 2, PhosphorDoneTick);
+                Raylib.DrawLine(x + 18, rowY + 7, x + 21, rowY + 10, PhosphorDoneTick);
+                Raylib.DrawLine(x + 21, rowY + 10, x + 27, rowY + 3, PhosphorDoneTick);
 
-                UiText.DrawNotes(entryText, textX, rowY, 12, InkDoneFade);
-                Raylib.DrawLine(textX - 2, rowY + 7, textX + entryW + 2, rowY + 7, InkDoneFade);
+                UiText.DrawMemoSlate(entryText, textX, rowY, PhosphorDoneFade);
+                Raylib.DrawLine(textX - 2, rowY + 6, textX + entryW + 2, rowY + 6, PhosphorDoneFade);
             }
             else if (entry.Status == CovertTodoStatus.Failed)
             {
-                // Distinct muted red-brown ink + rough double-scratch + crossed-out X
-                Raylib.DrawLine(x + 28, rowY + 3, x + 36, rowY + 11, InkFailedScratch);
-                Raylib.DrawLine(x + 36, rowY + 3, x + 28, rowY + 11, InkFailedScratch);
-                Raylib.DrawLine(x + 29, rowY + 3, x + 37, rowY + 11, InkFailedScratch);
+                Raylib.DrawLine(x + 18, rowY + 2, x + 26, rowY + 10, PhosphorFailRed);
+                Raylib.DrawLine(x + 26, rowY + 2, x + 18, rowY + 10, PhosphorFailRed);
+                Raylib.DrawLine(x + 19, rowY + 2, x + 27, rowY + 10, PhosphorFailRed);
 
-                UiText.DrawNotes(entryText, textX, rowY, 12, InkFailedScratch);
-                Raylib.DrawLine(textX - 2, rowY + 5, textX + entryW + 2, rowY + 8, InkFailedScratch);
-                Raylib.DrawLine(textX - 2, rowY + 9, textX + entryW + 2, rowY + 5, InkFailedScratch);
+                UiText.DrawMemoSlate(entryText, textX, rowY, PhosphorFailRed);
+                Raylib.DrawLine(textX - 2, rowY + 4, textX + entryW + 2, rowY + 7, PhosphorFailRed);
+                Raylib.DrawLine(textX - 2, rowY + 8, textX + entryW + 2, rowY + 4, PhosphorFailRed);
             }
             else
             {
-                Raylib.DrawRectangle(x + 29, rowY + 6, 4, 4, InkDark);
-                UiText.DrawNotes(entryText, textX, rowY, 12, InkDark);
+                Raylib.DrawRectangle(x + 20, rowY + 5, 4, 4, PhosphorText);
+                UiText.DrawMemoSlate(entryText, textX, rowY, PhosphorText);
             }
         }
     }
@@ -640,89 +681,48 @@ public sealed class FieldBookletWidget
     private static void DrawMinimizedCover(VirtualMouseState mouse, int x, int y, int unlockedCount, GameState state, bool isTopmost)
     {
         bool hov = mouse.IsHit(x, y, ClosedW, ClosedH);
-        Raylib.DrawRectangle(x + 2, y + 2, ClosedW, ClosedH, new Color(6, 8, 12, 165));
-        Raylib.DrawRectangle(x, y, ClosedW, ClosedH, hov ? KraftCoverInner : KraftCoverBg);
-        Raylib.DrawRectangle(x, y, 10, ClosedH, KraftSpine);
-        for (int sy = y + 6; sy < y + ClosedH - 6; sy += 12)
-        {
-            Raylib.DrawRectangle(x + 2, sy, 6, 4, KraftCoverInner);
-            Raylib.DrawRectangleLines(x + 1, sy - 1, 8, 6, KraftBorder);
-        }
+        Raylib.DrawRectangle(x + 2, y + 2, ClosedW, ClosedH, new Color(4, 6, 9, 185));
+        Raylib.DrawRectangle(x, y, ClosedW, ClosedH, hov ? SlateShellBevel : SlateShellBg);
+        Raylib.DrawLine(x + 1, y + 1, x + ClosedW - 2, y + 1, SlateShellHighlight);
+        Raylib.DrawLine(x + 1, y + 1, x + 1, y + ClosedH - 2, SlateShellHighlight);
 
-        Color border = isTopmost || hov ? Palette.CrtAmberPrimary : KraftBorder;
+        Color border = isTopmost || hov ? Palette.CrtAmberPrimary : SlateShellBorder;
         Raylib.DrawRectangleLines(x, y, ClosedW, ClosedH, border);
-        Raylib.DrawRectangleLines(x + 12, y + 3, ClosedW - 15, ClosedH - 6, InkDim);
 
-        UiText.Draw(TruncateToWidth(CoverTitle, 10, ClosedW - 62, denseRow: true), x + 16, y + 8, 10, InkDark, denseRow: true);
+        // Corner rivets + status pip
+        DrawCornerRivet(x + 3, y + 3);
+        DrawCornerRivet(x + 3, y + ClosedH - 7);
+        Color pipCol = state.TerminalHackedUnlocked && state.HasUnreadBookletTodo ? SlatePipAlert : SlatePipIdle;
+        Raylib.DrawRectangle(x + 10, y + 19, 4, 6, pipCol);
+
+        // Recessed mini LCD strip on left
+        int miniLcdW = ClosedOpenBtnOffsetX - 20;
+        Raylib.DrawRectangle(x + 17, y + 5, miniLcdW, ClosedH - 10, LcdScreenBg);
+        Raylib.DrawRectangleLines(x + 17, y + 5, miniLcdW, ClosedH - 10, LcdDivider);
+
+        UiText.DrawMemoSlate(UiText.TruncateMemoSlateToWidth(CoverTitle, miniLcdW - 8), x + 21, y + 9, PhosphorText);
         string sub = state.TerminalHackedUnlocked && state.HasUnreadBookletTodo
-            ? $"NOTES ({unlockedCount} PG) • TO-DO!"
+            ? $"NOTES ({unlockedCount} PG) * TO-DO"
             : $"NOTES ({unlockedCount} PG)";
-        UiText.Draw(TruncateToWidth(sub, 10, ClosedW - 62, denseRow: true), x + 16, y + 24, 10, InkRedPen, denseRow: true);
+        UiText.DrawMemoSlate(
+            UiText.TruncateMemoSlateToWidth(sub, miniLcdW - 8),
+            x + 21,
+            y + 24,
+            state.TerminalHackedUnlocked && state.HasUnreadBookletTodo ? PhosphorHeader : PhosphorDim);
 
-        bool btnHov = mouse.IsHit(x + ClosedW - 44, y + 10, 36, 24);
-        Raylib.DrawRectangle(x + ClosedW - 44, y + 10, 36, 24, btnHov ? KraftSpine : KraftCoverInner);
-        Raylib.DrawRectangleLines(x + ClosedW - 44, y + 10, 36, 24, KraftBorder);
-        UiText.Draw("OPEN", x + ClosedW - 40, y + 17, 10, btnHov ? PaperCream : InkDark, denseRow: true);
+        // Widened, generously padded OPEN button (52x24, 8px from right edge -> zero clipping!)
+        int btnX = x + ClosedOpenBtnOffsetX;
+        int btnY = y + ClosedOpenBtnOffsetY;
+        bool btnHov = mouse.IsHit(btnX, btnY, ClosedOpenBtnW, ClosedOpenBtnH);
+        Raylib.DrawRectangle(btnX, btnY, ClosedOpenBtnW, ClosedOpenBtnH, btnHov ? LcdDivider : SlateShellBevel);
+        Raylib.DrawRectangleLines(btnX, btnY, ClosedOpenBtnW, ClosedOpenBtnH, btnHov ? PhosphorHeader : SlateShellHighlight);
+        int openW = UiText.MeasureWidth("OPEN", 10, denseRow: true);
+        UiText.Draw("OPEN", btnX + Math.Max(4, (ClosedOpenBtnW - openW) / 2), btnY + 7, 10, btnHov ? PhosphorHeader : PhosphorText, denseRow: true);
     }
 
-    private static string TruncateToWidth(string value, int fontSize, int maxPx, bool denseRow = false)
+    private static void DrawCornerRivet(int x, int y)
     {
-        if (string.IsNullOrEmpty(value) || maxPx <= 0)
-            return string.Empty;
-        if (UiText.MeasureWidth(value, fontSize, denseRow) <= maxPx)
-            return value;
-        int len = value.Length;
-        while (len > 1 && UiText.MeasureWidth(value[..len], fontSize, denseRow) > maxPx)
-            len--;
-        return value[..len];
-    }
-
-    private static List<string> WrapToWidth(string text, int fontSize, int maxPx, int maxLines, bool denseRow = false)
-    {
-        List<string> result = [];
-        if (string.IsNullOrWhiteSpace(text) || maxLines <= 0)
-            return result;
-
-        string[] paragraphs = text.Replace("\r\n", "\n").Split('\n');
-        foreach (string paragraph in paragraphs)
-        {
-            if (result.Count >= maxLines)
-                break;
-
-            string[] words = paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (words.Length == 0)
-                continue;
-
-            string current = string.Empty;
-            for (int i = 0; i < words.Length; i++)
-            {
-                string w = words[i];
-                string cand = current.Length == 0 ? w : $"{current} {w}";
-                if (UiText.MeasureWidth(cand, fontSize, denseRow) <= maxPx)
-                {
-                    current = cand;
-                }
-                else if (current.Length == 0)
-                {
-                    result.Add(TruncateToWidth(w, fontSize, maxPx, denseRow));
-                    if (result.Count >= maxLines)
-                        return result;
-                }
-                else
-                {
-                    result.Add(TruncateToWidth(current, fontSize, maxPx, denseRow));
-                    if (result.Count >= maxLines)
-                        return result;
-                    current = TruncateToWidth(w, fontSize, maxPx, denseRow);
-                }
-            }
-
-            if (current.Length > 0 && result.Count < maxLines)
-            {
-                result.Add(TruncateToWidth(current, fontSize, maxPx, denseRow));
-            }
-        }
-
-        return result;
+        Raylib.DrawRectangle(x, y, 4, 4, SlateRivet);
+        Raylib.DrawRectangleLines(x, y, 4, 4, SlateShellBorder);
     }
 }

@@ -235,6 +235,16 @@ public sealed class IntelEconomy
             state.DoubleAgentTrust++;
             trustDelta = 1;
         }
+        if (state.ChuteReportedToVorst)
+        {
+            state.KdfTrust++;
+        }
+        else if (spec.GrantDoubleAgentTrust ||
+                 spec.RewardFactionPrefix.Equals("GUV-", StringComparison.OrdinalIgnoreCase) ||
+                 spec.MissionId.Equals(EconomyEngine.Day6IntroMissionId, StringComparison.OrdinalIgnoreCase))
+        {
+            state.GuvTrust++;
+        }
 
         // Sending mission intel ALWAYS writes an [AUDIT_FLAG] security hex log
         state.AddSecurityLog(

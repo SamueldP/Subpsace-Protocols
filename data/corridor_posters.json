@@ -1,0 +1,88 @@
+{
+  "posters": [
+    {
+      "id": "bmc_debt_productivity",
+      "pool": "bmc_productivity",
+      "style": "BrengopYellow",
+      "assetKey": "assets/images/posters/poster_01_bmc_productivity.png",
+      "minDayKey": "",
+      "powerPrefix": "BMC-",
+      "requiresBrownout": false,
+      "wallLabelTop": "BMC OPS",
+      "wallLabelBottom": "QUOTA",
+      "headline": "IDLE LANES ARE UNCOLLECTED SCRIP",
+      "body": "Every stalled freighter at Void Gate 3 delays docking tariffs across three sectors. Clear compliant slates briskly and log hardware wear before clock-out. Remind yourself that Tier-3 solo berths are a revocable Consortium privilege, and reactor-deck bunks are always hiring.",
+      "footer": "FORM BMC-77 // VG3 DEBT & ASSET MANAGEMENT"
+    },
+    {
+      "id": "kdf_security_bulletin",
+      "pool": "kdf_security",
+      "style": "KordaniMonochrome",
+      "assetKey": "assets/images/posters/poster_02_kdf_security.png",
+      "minDayKey": "DayUnlockWarpScanner",
+      "powerPrefix": "KDF-",
+      "requiresBrownout": false,
+      "wallLabelTop": "KDF SEC",
+      "wallLabelBottom": "ORDER",
+      "headline": "A LAX STAMP INVITES ANOTHER BREACH",
+      "body": "The Concord front did not hold on polite assumptions. Cross-check every transponder, origin strip, and hull plate before slotting clearance. Unverified detentions waste garrison teams; missed infiltrators cost your badge and your freedom.",
+      "footer": "DIRECTIVE KDF-04 // INTERNAL SECURITY COMMAND"
+    },
+    {
+      "id": "ftc_scraped_legacy",
+      "pool": "ftc_legacy",
+      "style": "FtcScraped",
+      "assetKey": "assets/images/posters/poster_03_ftc_legacy.png",
+      "minDayKey": "",
+      "powerPrefix": "",
+      "requiresBrownout": false,
+      "wallLabelTop": "FARLINE",
+      "wallLabelBottom": "VOIDED",
+      "headline": "WELCOME ABOARD FAR-LINE GATE THREE",
+      "body": "Half the original enamel has been taken off with a putty scraper. Underneath a yellow Brengop lease sticker, faded blue lettering still promises free transit berths, hot mess meals, and return shuttle vouchers for colony contractors.",
+      "footer": "FAR-LINE TRANSIT CORP // PROPERTY TRANSFERRED"
+    },
+    {
+      "id": "bio_quarantine_notice",
+      "pool": "bio_quarantine",
+      "style": "QuarantineGreen",
+      "assetKey": "assets/images/posters/poster_04_bio_quarantine.png",
+      "minDayKey": "DayUnlockCargoBioScan",
+      "powerPrefix": "",
+      "requiresBrownout": false,
+      "wallLabelTop": "BIO ACT",
+      "wallLabelBottom": "SEALED",
+      "headline": "BIOLOGICAL QUARANTINE SEAL IN EFFECT",
+      "body": "Controlled agricultural and medical cultures require a matching Bio-Clearance wafer without exception. Vessels carrying Ashen Spores or Silt Worms are to be clamped on sight regardless of stamped paperwork. Report unexplained Ring B coughing to Infirmary.",
+      "footer": "JOINT PROTOCOL BIO-21 // ZERO EXEMPTIONS"
+    },
+    {
+      "id": "cruiser_surge_alert",
+      "pool": "cruiser_surge",
+      "style": "MartialAlert",
+      "assetKey": "assets/images/posters/poster_05_cruiser_surge.png",
+      "minDayKey": "DayUnlockHostilityDestroy",
+      "powerPrefix": "KDF-",
+      "requiresBrownout": false,
+      "wallLabelTop": "PACT HQ",
+      "wallLabelBottom": "SURGE",
+      "headline": "PRIORITY LANE CLEARANCE FOR PACT HULLS",
+      "body": "Increased military and Consortium tonnage is scheduled through the brown dwarf corridor this cycle. Non-aligned crews refusing shield or weapon power-down orders are to be logged and clamped immediately. Personal scheduling complaints will not be read.",
+      "footer": "BULWARK PACT JOINT DISPATCH // RING B"
+    },
+    {
+      "id": "stoker_brownout_advisory",
+      "pool": "stoker_brownout",
+      "style": "AmberWarning",
+      "assetKey": "assets/images/posters/poster_06_stoker_brownout.png",
+      "minDayKey": "DayUnlockStoker",
+      "powerPrefix": "",
+      "requiresBrownout": true,
+      "wallLabelTop": "GRID 04",
+      "wallLabelBottom": "LOAD",
+      "headline": "CONSERVE RING B AUXILIARY CURRENT",
+      "body": "Uncalibrated tonnage through the Stellar Stoker has degraded habitat capacitor banks. Expect intermittent corridor voltage dips during morning watch change. Tampering with berth breaker panels or vent wiring triggers immediate Kordani sabotage review.",
+      "footer": "MAINTENANCE NOTICE #4490 // STOKER OPS"
+    }
+  ]
+}

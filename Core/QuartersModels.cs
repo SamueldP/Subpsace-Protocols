@@ -1,4 +1,40 @@
+using System.Text.Json.Serialization;
+
 namespace SubspaceProtocols.Core;
+
+public enum OrlaVanceStatus
+{
+    Active = 0,
+    Helped = 1,
+    Detained = 2,
+    Destroyed = 3
+}
+
+public enum LockedFactionPath
+{
+    Unaligned = 0,
+    GuvExtraction = 1,
+    KdfIronCollar = 2,
+    BmcBuyout = 3
+}
+
+public sealed class TerminalEmailChoice
+{
+    public string ChoiceId { get; set; } = string.Empty;
+    public string ButtonLabel { get; set; } = string.Empty;
+    public string SentConfirmationLine { get; set; } = string.Empty;
+    public string TodoTaskId { get; set; } = string.Empty;
+    public string TodoShorthand { get; set; } = string.Empty;
+
+    public TerminalEmailChoice Clone() => new()
+    {
+        ChoiceId = ChoiceId,
+        ButtonLabel = ButtonLabel,
+        SentConfirmationLine = SentConfirmationLine,
+        TodoTaskId = TodoTaskId,
+        TodoShorthand = TodoShorthand
+    };
+}
 
 public enum QuartersPhase
 {
@@ -102,6 +138,13 @@ public sealed class TerminalEmail
     public bool IsTerminalHackEmail { get; set; } = false;
     public bool IsDay1BrengopEmail { get; set; } = false;
     public string? CustomStatusLine { get; set; } = null;
+    public List<TerminalEmailChoice> ReplyChoices { get; set; } = [];
+    public string? SelectedReplyChoiceId { get; set; } = null;
+    public string? SentReplySummary { get; set; } = null;
+    public string? DefaultPassiveChoiceId { get; set; } = null;
+
+    [JsonIgnore]
+    public bool HasPendingDecision => ReplyChoices.Count > 0 && string.IsNullOrWhiteSpace(SelectedReplyChoiceId);
 
     public TerminalEmail Clone() => new()
     {
@@ -121,7 +164,11 @@ public sealed class TerminalEmail
         IsMorningRoster = IsMorningRoster,
         IsTerminalHackEmail = IsTerminalHackEmail,
         IsDay1BrengopEmail = IsDay1BrengopEmail,
-        CustomStatusLine = CustomStatusLine
+        CustomStatusLine = CustomStatusLine,
+        ReplyChoices = ReplyChoices?.Select(c => c.Clone()).ToList() ?? [],
+        SelectedReplyChoiceId = SelectedReplyChoiceId,
+        SentReplySummary = SentReplySummary,
+        DefaultPassiveChoiceId = DefaultPassiveChoiceId
     };
 
     /// <summary>

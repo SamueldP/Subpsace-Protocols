@@ -1,136 +1,253 @@
 {
-  "_todoNote": "// TODO: USER DIALOGUE PASS -- Replace placeholder forum thread bodies and handles with final authored writing from /design/09_Dialogue_and_Writing/Quarters_Message_Board_Posts.md",
   "boardName": "VG3-NET // STATION COMMUNAL FORUM v1.4",
   "threads": [
     {
       "id": "d1_spectrometer_outage",
-      "title": "Booth 04 warp spectrometer STILL dark?",
+      "title": "Booth 04 warp spectrometer still tagged pending",
       "boardTag": "OPS",
       "minDay": 1,
-      "maxDay": 2,
+      "maxDay": 3,
       "requiredFlags": [],
       "posts": [
         {
           "handle": "dock_hand_maren",
           "roleTag": "DECK 3 BAY CREW",
           "timestamp": "CYC 2409.04 // 06:12",
-          "body": "Three shifts running and the thermal coil in Booth 04 is still tagged MAINTENANCE PENDING. Brengop factor says replacement coils eat into quarterly bonus margins. [TODO: USER DIALOGUE PASS]"
+          "body": "Three watches running and the thermal coil in Booth 04 is still dark. Logistics says fresh coils come out of quarterly tariff margins."
         },
         {
           "handle": "ftc_wrench_88",
           "roleTag": "EX-FTC TECH",
           "timestamp": "CYC 2409.04 // 08:44",
-          "body": "That infrared surge off the Brown Dwarf cooked two coils last cycle. If Kordani doesn't force a salvage pull from Deck 4, customs is flying blind on jump origins."
+          "body": "Infrared flare off the brown dwarf cooked two coils on this ring last month. Until Kordani forces a salvage pull, customs is guessing on origins."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.04 // 09:03",
+          "body": "Watch Brengop bill the new provisional clerk for the burnout anyway."
         }
       ]
     },
     {
       "id": "d1_ration_paste",
-      "title": "Replicator nutrient paste tastes like coolant",
+      "title": "Living on SKU-014 bricks to cover berth rent",
       "boardTag": "GENERAL",
       "minDay": 1,
-      "maxDay": 4,
+      "maxDay": 6,
       "requiredFlags": [],
       "posts": [
         {
           "handle": "berth_11_joss",
           "roleTag": "NIGHT LOADER",
           "timestamp": "CYC 2409.04 // 21:05",
-          "body": "Anyone else living on SKU-014 dry bricks to make berth lease? Hands were shaking so bad on crane alignment today I nearly clipped a Mining Guild barge. [TODO: USER DIALOGUE PASS]"
+          "body": "Thirty Scrip auto-debited every clock-out leaves ten for dry bricks if the queue runs slow. Hands shook so bad today I nearly dropped a tow coupling."
         },
         {
           "handle": "med_tech_tala",
           "roleTag": "INFIRMARY",
           "timestamp": "CYC 2409.04 // 22:18",
-          "body": "Two consecutive nights on dry bricks craters fine motor steadiness. Spend the 20 SC on paste if you run precision consoles."
+          "body": "Two nights on dry bricks wrecks your fine motor control, and red-wash glare makes it worse. Pay the twenty for paste if you work a console."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.04 // 22:41",
+          "body": "Easy to say when Infirmary doesn't get docked ten Scrip for a smudged stamp."
         }
       ]
     },
     {
-      "id": "d2_lower_deck_rumors",
-      "title": "Deck 4 vent relay humming again at 0400",
-      "boardTag": "DECK4",
-      "minDay": 6,
+      "id": "s1_red_wash_sleep",
+      "title": "Window shutters leaking red glare all night",
+      "boardTag": "GENERAL",
+      "minDay": 2,
       "maxDay": 6,
       "requiredFlags": [],
       "posts": [
         {
-          "handle": "vent_rat_09",
-          "roleTag": "UNVERIFIED",
-          "timestamp": "CYC 2409.04 // 04:19",
-          "body": "Reminder for new berth tenants: official PACT REQ leaves paper trails. Whatever gets dropped in your 0500 service chute off the lower vent relay stays off Brengop ledgers -- just scrub your local hex logs before Kordani walks the hall."
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.04 // 04:32",
+          "body": "Closed all three berth slats and that dead star still turns the ceiling rust-pink. Nobody on Ring B sleeps more than four hours straight."
+        },
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.04 // 05:09",
+          "body": "Far-Line spec called for polarized glass before head office defaulted on the station loan. Brengop stripped the tint film and sold it back to Veridia."
         }
       ]
     },
     {
       "id": "d3_coil_repaired_cleared",
-      "title": "KDF security alert -- unlogged vector out of VG-3",
+      "title": "Perimeter dishes caught an unlogged jump at 0214",
       "boardTag": "SECTOR",
       "minDay": 4,
-      "maxDay": 5,
+      "maxDay": 6,
       "requiredFlags": ["day2_cleared"],
       "posts": [
         {
           "handle": "nav_watch_soren",
           "roleTag": "PERIMETER RELAY",
           "timestamp": "CYC 2409.04 // 03:40",
-          "body": "Perimeter dishes lit up at 0214 -- a vessel cleared yesterday jumped out on a completely falsified vector. Kordani marched straight into Deck 4 salvage and ripped a replacement warp coil out for Booth 04. [TODO: USER DIALOGUE PASS]"
+          "body": "A hull cleared yesterday slipped out of the stoker well on a falsified vector. Kordani troops pulled a salvage coil off Deck 4 and wired Booth 04 themselves."
         },
         {
           "handle": "dock_hand_maren",
           "roleTag": "DECK 3 BAY CREW",
           "timestamp": "CYC 2409.04 // 05:11",
-          "body": "Heard Kordani activated formal Security Strikes across customs too. Three strikes and they toss your berth while you sleep."
+          "body": "They turned Security Strikes live across every booth this morning too. Three strikes and troopers unseal your door at 0315."
         }
       ]
     },
     {
       "id": "d3_coil_repaired_detained",
-      "title": "Boarding team found falsified logs in Detain Bay 2",
+      "title": "KDF boarding team pulled cooked logs off Bay 2",
       "boardTag": "SECTOR",
       "minDay": 4,
-      "maxDay": 5,
+      "maxDay": 6,
       "requiredFlags": ["day2_detained"],
       "posts": [
         {
           "handle": "nav_watch_soren",
           "roleTag": "PERIMETER RELAY",
           "timestamp": "CYC 2409.04 // 04:02",
-          "body": "Word is Booth 04 clamped a clean-paper hauler yesterday on pure gut instinct and KDF boarding teams actually found cooked jump logs inside. Kordani forced Brengop to repair the warp spectrometer immediately anyway. [TODO: USER DIALOGUE PASS]"
+          "body": "Heard Booth 04 clamped a clean-slate freighter yesterday with a dead spectrometer and Kordani actually found Rift routing inside. Command forced a coil repair before dawn."
         },
         {
           "handle": "ftc_wrench_88",
           "roleTag": "EX-FTC TECH",
           "timestamp": "CYC 2409.04 // 05:25",
-          "body": "Salvaged coil runs hotter than a Stoker baffle, and KDF turned Security Strikes live starting this watch. Play it by the book."
+          "body": "Reward for good instincts at this gate is a hot salvage coil and formal Security Strikes starting today."
         }
       ]
     },
     {
-      "id": "d4_d7_early_sector_chatter",
-      "title": "Post-war registries still a mess out on the rim",
+      "id": "d2_lower_deck_rumors",
+      "title": "Lower vent relay humming again before 0500 bell",
+      "boardTag": "DECK4",
+      "minDay": 6,
+      "maxDay": 6,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.04 // 04:19",
+          "body": "Word for the newer berths on Ring B: PACT REQ logs every crumb you buy. Anything riding up the 0500 service chute stays off Consortium books."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.04 // 04:47",
+          "body": "Off Consortium books doesn't mean off Kordani hex tables. Scrub your terminal I/O before you hit the mattress."
+        }
+      ]
+    },
+    {
+      "id": "s2_salvage_registries",
+      "title": "Reference tablets flagging half the outer rim",
       "boardTag": "GENERAL",
-      "minDay": 4,
-      "maxDay": 9,
+      "minDay": 7,
+      "maxDay": 13,
       "requiredFlags": [],
       "posts": [
         {
           "handle": "hauler_kess",
           "roleTag": "FREE TRADER",
           "timestamp": "CYC 2409.04 // 19:50",
-          "body": "Half the hulls passing Void Gate 3 were patched together after the Concord war. Kordani's new reference tablets are strict on prefix-to-hull matching, so double check silhouettes before stamping anything. [TODO: USER DIALOGUE PASS]"
+          "body": "Half the tramp fleet was welded together from three wrecks after the war. Now booth clerks have Consortium tablets nitpicking hull plates and crew species."
         },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.04 // 20:14",
+          "body": "Blame Kordani Command. Every crooked weld looks like a Concord infiltrator to Vorst's people."
+        },
+        {
+          "handle": "nav_watch_soren",
+          "roleTag": "PERIMETER RELAY",
+          "timestamp": "CYC 2409.04 // 20:39",
+          "body": "Still better than clearing anything carrying Ashen Rift drift on its strip. Those clocks never tick right afterward."
+        }
+      ]
+    },
+    {
+      "id": "s2_contract_math",
+      "title": "Ten Scrip a hull vs a thousand-Scrip exit visa",
+      "boardTag": "GENERAL",
+      "minDay": 8,
+      "maxDay": 16,
+      "requiredFlags": [],
+      "posts": [
         {
           "handle": "berth_11_joss",
           "roleTag": "NIGHT LOADER",
-          "timestamp": "CYC 2409.04 // 20:32",
-          "body": "And watch out for anyone asking about the Ashen Rift. Nobody comes out of that red nebula with clean warp residue."
+          "timestamp": "CYC 2409.04 // 21:33",
+          "body": "Did the ledger math on my napkin again. After thirty Scrip rent and twenty for paste, one clerical fine wipes an entire watch of savings."
+        },
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.04 // 21:58",
+          "body": "That is why Brengop set the off-station visa at a thousand Scrip. Enough to keep you awake at the console, never enough to buy a shuttle seat."
+        }
+      ]
+    },
+    {
+      "id": "s2_wafer_hopper_dust",
+      "title": "Three ceramic blanks per booth is a cheap joke",
+      "boardTag": "OPS",
+      "minDay": 12,
+      "maxDay": 18,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.05 // 06:18",
+          "body": "Logistics bolted Wafer Writers onto the desks and rationed three e-ink blanks per hopper. Forget to wipe one in the top slot and your whole lane stalls."
+        },
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.05 // 06:49",
+          "body": "Core ports on Veridia run digital manifests in four seconds. Out here we burn reserve fuel while ceramic dust jams a secondhand feed tray."
+        },
+        {
+          "handle": "med_tech_tala",
+          "roleTag": "INFIRMARY",
+          "timestamp": "CYC 2409.05 // 07:12",
+          "body": "Stop blowing wafer dust out of the slot with your mouth. Two clerks came in coughing grey grit already."
+        }
+      ]
+    },
+    {
+      "id": "s2_stoker_mass_gauges",
+      "title": "Mass anchor dials bolted onto the customs desks",
+      "boardTag": "OPS",
+      "minDay": 15,
+      "maxDay": 20,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.05 // 05:44",
+          "body": "A brown dwarf has zero fusion mass to sling ships into warp on its own. Every undeclared ton you wave into the Stellar Stoker cooks our ring capacitors."
+        },
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.05 // 06:21",
+          "body": "And every ore skipper skimming heavy slag off Oruun-4 swears his scale only drifted a hundred tons."
         }
       ]
     },
     {
       "id": "evt_stoker_overload_brownout",
-      "title": "WHO OVERLOADED THE STELLAR STOKER?! Corridor lights keep dying!",
+      "title": "Stoker shear spike -- Ring B lights sagging again",
       "boardTag": "OPS",
       "minDay": 1,
       "maxDay": 30,
@@ -140,35 +257,19 @@
           "handle": "ftc_wrench_88",
           "roleTag": "EX-FTC TECH",
           "timestamp": "STATION ALERT // LIVE",
-          "body": "Gravity anchor coils took a shear spike above 100% strain! Corridor lamps and berth amber strips are flickering across the entire customs ring. Expect rolling power brownouts next shift. [TODO: USER DIALOGUE PASS]"
+          "body": "Gravity anchor coils just took a load past redline. Expect irregular voltage dips across the corridor and booth lamps all next watch."
         },
         {
           "handle": "dock_hand_maren",
           "roleTag": "DECK 3 BAY CREW",
           "timestamp": "STATION ALERT // +14m",
-          "body": "Kordani patrol squads just locked down the officer quarters wing looking for orbital sabotage. Hope whoever let undeclared tonnage into the Stoker has clean logs."
-        }
-      ]
-    },
-    {
-      "id": "evt_berth_search_rumors",
-      "title": "KDF boots in the quarters corridor at 0300",
-      "boardTag": "RUMORS",
-      "minDay": 1,
-      "maxDay": 30,
-      "requiredFlags": ["berth_search"],
-      "posts": [
-        {
-          "handle": "berth_11_joss",
-          "roleTag": "NIGHT LOADER",
-          "timestamp": "CYC 2409.04 // 05:08",
-          "body": "Heard magnetic lock breakers down by Berth 04 before wake bell. Kordani audit teams check terminal I/O buffers first and coat pockets second. Never sleep with unscrubbed [UNAUTH_IO] flags. [TODO: USER DIALOGUE PASS]"
+          "body": "Kordani sabotage squads are already pulling berth rosters for tonight. Whoever cleared overweight tonnage better have clean logs."
         }
       ]
     },
     {
       "id": "evt_missed_berth_lease",
-      "title": "Brengop Factor posting foreclosure slips on Habitat Ring B",
+      "title": "Yellow arrears tags went up on Ring B doors",
       "boardTag": "GENERAL",
       "minDay": 1,
       "maxDay": 30,
@@ -178,91 +279,469 @@
           "handle": "berth_11_joss",
           "roleTag": "NIGHT LOADER",
           "timestamp": "CYC 2409.04 // 22:40",
-          "body": "Reminder: Brengop gives you ONE deferred lease night with a red flag. Miss two nights of 30 SC berth rent and they strip your badge and drop you onto the lower reactor decks. [TODO: USER DIALOGUE PASS]"
-        }
-      ]
-    },
-    {
-      "id": "evt_deck4_chatter",
-      "title": "Runner drops running tight before 0500 shift change",
-      "boardTag": "DECK4",
-      "minDay": 1,
-      "maxDay": 30,
-      "requiredFlags": ["deck4_used"],
-      "posts": [
+          "body": "Consortium gives you one grace night when your account falls short of thirty Scrip. Miss a second clock-out and they revoke your badge for the reactor decks."
+        },
         {
-          "handle": "vent_rat_09",
-          "roleTag": "D4 RELAY",
-          "timestamp": "CYC 2409.04 // 04:55",
-          "body": "Chute drop confirmed on Habitat Ring. Keep fake slates tucked under the desk vent grate if heat climbs -- and never feed a covert payload into a Pact cruiser's Slate Bus. [TODO: USER DIALOGUE PASS]"
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.04 // 23:04",
+          "body": "Thousand Scrip to buy an exit visa, sixty Scrip of missed rent to lose your daylight forever. Clean math."
         }
       ]
     },
     {
-      "id": "power_kdf_dominant",
-      "title": "Kordani patrol cruisers stacking double at the outer buoy",
-      "boardTag": "SECTOR",
-      "minDay": 2,
-      "maxDay": 30,
+      "id": "s3_camera_and_stings",
+      "title": "Viewscreen relays live and IA walking the ring",
+      "boardTag": "RUMORS",
+      "minDay": 19,
+      "maxDay": 25,
       "requiredFlags": [],
-      "powerScoreCondition": { "prefix": "KDF-", "state": "Dominant" },
-      "posts": [
-        {
-          "handle": "hauler_kess",
-          "roleTag": "FREE TRADER",
-          "timestamp": "SECTOR WIRE // LIVE",
-          "body": "KDF throughput is way up this cycle. Non-Pact captains are sweating bullets in the approach lane with Kordani hulls parked outside the gate. [TODO: USER DIALOGUE PASS]"
-        }
-      ]
-    },
-    {
-      "id": "power_mng_dominant",
-      "title": "Mining Guild escorts pushing Free Traders off the outer belt",
-      "boardTag": "SECTOR",
-      "minDay": 2,
-      "maxDay": 30,
-      "requiredFlags": [],
-      "powerScoreCondition": { "prefix": "MNG-", "state": "Dominant" },
-      "posts": [
-        {
-          "handle": "hauler_kess",
-          "roleTag": "FREE TRADER",
-          "timestamp": "SECTOR WIRE // LIVE",
-          "body": "Half our FTV rigs docked with plasma scorch along their flanks today. Mining Guild's flush with traffic and acting like they own every asteroid lane. [TODO: USER DIALOGUE PASS]"
-        }
-      ]
-    },
-    {
-      "id": "power_bmc_dominant",
-      "title": "Brengop Mercantile raising dockside docking surcharges again",
-      "boardTag": "SECTOR",
-      "minDay": 2,
-      "maxDay": 30,
-      "requiredFlags": [],
-      "powerScoreCondition": { "prefix": "BMC-", "state": "Dominant" },
-      "posts": [
-        {
-          "handle": "dock_hand_maren",
-          "roleTag": "DECK 3 BAY CREW",
-          "timestamp": "SECTOR WIRE // LIVE",
-          "body": "Consortium freight volume is through the roof and they STILL won't fix the broken auxiliary units in officer berths. Classic Brengop. [TODO: USER DIALOGUE PASS]"
-        }
-      ]
-    },
-    {
-      "id": "power_guv_dominant",
-      "title": "Galactic Union envoys spotted near the observation deck",
-      "boardTag": "SECTOR",
-      "minDay": 2,
-      "maxDay": 30,
-      "requiredFlags": [],
-      "powerScoreCondition": { "prefix": "GUV-", "state": "Dominant" },
       "posts": [
         {
           "handle": "nav_watch_soren",
           "roleTag": "PERIMETER RELAY",
-          "timestamp": "SECTOR WIRE // LIVE",
-          "body": "More GUV- transponders clearing the gate lately. Kordani Command hates seeing Union hulls this close to the Brown Dwarf. [TODO: USER DIALOGUE PASS]"
+          "timestamp": "CYC 2409.05 // 19:15",
+          "body": "Signal crew finally patched the booth video feeds, and half the captains still claim dead cameras. Worse, Internal Affairs is baiting clerks on encrypted sub-bands."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.05 // 19:48",
+          "body": "If a bribe offer reads like a Kordani tribunal warrant, keep your hands folded. That is how the last Booth 04 clerk vanished."
+        }
+      ]
+    },
+    {
+      "id": "s3_bio_quarantine_seal",
+      "title": "Infirmary quarantine seal and green cargo scans",
+      "boardTag": "OPS",
+      "minDay": 21,
+      "maxDay": 25,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "med_tech_tala",
+          "roleTag": "INFIRMARY",
+          "timestamp": "CYC 2409.05 // 05:50",
+          "body": "Stage three bio-screening is active on all SPS lenses. Legal cultures need a matching Bio-Clearance wafer, and Ashen Spores or Silt Worms get clamped on sight."
+        },
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.05 // 06:22",
+          "body": "Brokers on Gharok are already selling forged quarantine wafers for spore runs. Pity any clerk who trusts ink over the scanner."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.05 // 06:41",
+          "body": "Great, a second ceramic wafer to wipe before the hopper chokes."
+        }
+      ]
+    },
+    {
+      "id": "s3_point_defense_armed",
+      "title": "Point-defense capacitors humming above the bays",
+      "boardTag": "OPS",
+      "minDay": 22,
+      "maxDay": 25,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.05 // 06:05",
+          "body": "Kordani wired booth fire-control overrides into the ring batteries last night. Captains with bad history are refusing weapon power-down orders outright."
+        },
+        {
+          "handle": "nav_watch_soren",
+          "roleTag": "PERIMETER RELAY",
+          "timestamp": "CYC 2409.05 // 06:33",
+          "body": "Wait for an active weapon lock before touching that key, or Kordani docks eighty Scrip and two strikes for unlawful firing."
+        }
+      ]
+    },
+    {
+      "id": "s3_transit_pass_resentment",
+      "title": "Brengop forcing KDF cruisers to carry toll passes",
+      "boardTag": "SECTOR",
+      "minDay": 24,
+      "maxDay": 26,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.05 // 20:11",
+          "body": "Three ceramic wafers per hull now, and zero exemptions on the new Brengop Transit Pass. Watched a Kordani patrol commander nearly chew through his mic over it."
+        },
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.05 // 20:46",
+          "body": "Consortium owns the dead star on paper, so even fleet warships pay the turnstile. That marriage is holding together on spit and spite."
+        }
+      ]
+    },
+    {
+      "id": "evt_ashen_rift_drift",
+      "title": "Another hull pulled in carrying Ashen Rift trace",
+      "boardTag": "RUMORS",
+      "minDay": 4,
+      "maxDay": 28,
+      "requiredFlags": ["ashen_rift"],
+      "posts": [
+        {
+          "handle": "nav_watch_soren",
+          "roleTag": "PERIMETER RELAY",
+          "timestamp": "CYC 2409.05 // 21:19",
+          "body": "Glowing checker flagged a red-bleed Rift curve in the bay again. Deck crews won't even touch mooring lines on ships that crossed that graveyard."
+        },
+        {
+          "handle": "med_tech_tala",
+          "roleTag": "INFIRMARY",
+          "timestamp": "CYC 2409.05 // 21:52",
+          "body": "Chronometers come back twelve minutes off and the pilots stare right through you. Clamp them and let Kordani scrub the hull."
+        }
+      ]
+    },
+    {
+      "id": "evt_berth_search_rumors",
+      "title": "Mag-locks popping along Ring B at 0315 again",
+      "boardTag": "RUMORS",
+      "minDay": 4,
+      "maxDay": 28,
+      "requiredFlags": ["berth_search"],
+      "posts": [
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.05 // 05:08",
+          "body": "Woke up to Kordani troopers unsealing a berth down the hall. They pull terminal hex buffers first and only rip the floor vent if [UNAUTH_IO] shows dirty."
+        },
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.05 // 05:31",
+          "body": "And Brengop still charges you a clean-audit fee for the privilege of having your mattress flipped."
+        }
+      ]
+    },
+    {
+      "id": "s4_cruiser_surge_gridlock",
+      "title": "Cruiser surge stacking three deep at the stoker",
+      "boardTag": "SECTOR",
+      "minDay": 26,
+      "maxDay": 28,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "nav_watch_soren",
+          "roleTag": "PERIMETER RELAY",
+          "timestamp": "CYC 2409.06 // 05:40",
+          "body": "Military and Consortium hulls are jamming every approach vector with stacked faults on their slates. Vorst and Logistics aren't even pretending to coordinate anymore."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.06 // 06:08",
+          "body": "Three ceramic wafers, mass checks, bio-scans, and hot guns on every second berth. One slip and both sides blame the booth clerk."
+        }
+      ]
+    },
+    {
+      "id": "s4_ring_fracture_fallout",
+      "title": "Stoker ring harmonics rattling the berth bulkheads",
+      "boardTag": "OPS",
+      "minDay": 27,
+      "maxDay": 28,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "ftc_wrench_88",
+          "roleTag": "EX-FTC TECH",
+          "timestamp": "CYC 2409.06 // 20:15",
+          "body": "Twenty-seven shifts of heavy surge traffic have the gravity coils singing through the deck plates. Half the ex-Far-Line techs on Deck 4 have their bags packed."
+        },
+        {
+          "handle": "med_tech_tala",
+          "roleTag": "INFIRMARY",
+          "timestamp": "CYC 2409.06 // 20:49",
+          "body": "Infirmary is out of migraine tabs from the red-wash and vibration. Keep your head down one more watch."
+        }
+      ]
+    },
+    {
+      "id": "s4_final_watch_ledger",
+      "title": "End-of-cycle audits and thousand-Scrip exit visas",
+      "boardTag": "GENERAL",
+      "minDay": 26,
+      "maxDay": 28,
+      "requiredFlags": [],
+      "posts": [
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.06 // 21:28",
+          "body": "Cycle closes on Day 28 whether your ledger hits a thousand Scrip or not. Either you bought your way onto a tramp hull, found a patron, or you renew."
+        },
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.06 // 21:54",
+          "body": "Plenty of Free Trader berths leaving after tomorrow's window for clerks who treated the lane fair."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.06 // 22:17",
+          "body": "And plenty of empty stools on the reactor deck for everyone else."
+        }
+      ]
+    },
+    {
+      "id": "evt_gate_breach_alarm",
+      "title": "Armed hull blew straight past the inner clamps",
+      "boardTag": "SECTOR",
+      "minDay": 22,
+      "maxDay": 28,
+      "requiredFlags": ["GateBreachOccurred"],
+      "posts": [
+        {
+          "handle": "nav_watch_soren",
+          "roleTag": "PERIMETER RELAY",
+          "timestamp": "STATION ALERT // LIVE",
+          "body": "Hostile runner burned hard through the bay before point-defense keyed live. Kordani Command slapped a forty-five Scrip breach fine and strike on the booth."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "STATION ALERT // +09m",
+          "body": "Blast shields slammed shut so fast on Deck 3 it took skin off two loaders' knuckles."
+        }
+      ]
+    },
+    {
+      "id": "evt_unlawful_destruction_debris",
+      "title": "Salvage tugs clearing hull slag out of the bay",
+      "boardTag": "OPS",
+      "minDay": 22,
+      "maxDay": 28,
+      "requiredFlags": ["UnlawfulDestructionOccurred"],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "STATION ALERT // LIVE",
+          "body": "Ring batteries slagged a vessel without a verified hostile weapon lock. Took three tugs to drag hot hull plate off the stoker aperture."
+        },
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "STATION ALERT // +18m",
+          "body": "Every independent captain on the buoys heard that broadcast. Expect twitchy bridges and eighty-Scrip tribunal fines."
+        }
+      ]
+    },
+    {
+      "id": "evt_protected_hull_detained",
+      "title": "Somebody actually clamped a clean Pact hull",
+      "boardTag": "SECTOR",
+      "minDay": 4,
+      "maxDay": 28,
+      "requiredFlags": ["protected_detained"],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.05 // 18:40",
+          "body": "Heard a booth locked station clamps onto a compliant diplomatic or Pact vessel. Logistics and Kordani brass both sent angry memos down the tube."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.05 // 19:06",
+          "body": "Fastest way to earn a Kordani strike short of leaving weapons hot."
+        }
+      ]
+    },
+    {
+      "id": "evt_chute_reported",
+      "title": "Kordani patrol sitting outside Deck 4 junction",
+      "boardTag": "LOWER RING",
+      "minDay": 7,
+      "maxDay": 21,
+      "requiredFlags": ["chute_reported"],
+      "posts": [
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.08 // 06:15",
+          "body": "Security troopers stopped welding off the old chute shafts after dawn. Left two watchers behind the bulkhead instead."
+        },
+        {
+          "handle": "ring_tech_tor",
+          "roleTag": "AIRLOCK TECH",
+          "timestamp": "CYC 2409.08 // 06:42",
+          "body": "That means somebody upstairs wants to see who drops cargo into those pipes before they seal them."
+        }
+      ]
+    },
+    {
+      "id": "evt_d10_silver_margin_cleared",
+      "title": "BMC-402-T skipped the stoker queue again",
+      "boardTag": "DOCK OPS",
+      "minDay": 10,
+      "maxDay": 16,
+      "requiredFlags": ["silver_margin_cleared"],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.10 // 16:20",
+          "body": "Consortium tug Silver Margin filed Civilian light on paper and drifted past Berth 04 heavy as an ore barge."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.10 // 17:04",
+          "body": "Nixa's subcontract boats never wait in weigh-in lines when Logistics signs the tariff sheet."
+        }
+      ]
+    },
+    {
+      "id": "evt_d13_orla_helped",
+      "title": "Rift Runner cleared Ring B on thin margin",
+      "boardTag": "SECTOR",
+      "minDay": 13,
+      "maxDay": 28,
+      "requiredFlags": ["orla_helped"],
+      "posts": [
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.13 // 18:10",
+          "body": "Orla Vance made Veridia drift with twenty minutes of reserve fuel after Berth 04 waved her machine-parts manifest through."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.13 // 18:35",
+          "body": "Rare to see a booth officer cut an independent captain any slack with berth fees climbing every cycle."
+        }
+      ]
+    },
+    {
+      "id": "evt_d13_orla_detained",
+      "title": "Kordani impounded Rift Runner at Berth 04",
+      "boardTag": "SECTOR",
+      "minDay": 13,
+      "maxDay": 28,
+      "requiredFlags": ["orla_detained"],
+      "posts": [
+        {
+          "handle": "hauler_kess",
+          "roleTag": "FREE TRADER",
+          "timestamp": "CYC 2409.13 // 18:15",
+          "body": "Orla Vance's old freighter got clamped in Berth 04 over an unsealed crate. Kordani security hauled the cargo straight to locker seven."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.13 // 18:48",
+          "body": "Independents are steering wide of Bay 4 until garrison inspections cool off."
+        }
+      ]
+    },
+    {
+      "id": "evt_d19_gilded_ledger_detained",
+      "title": "Vorst's squad boarded a Brengop priority carrier",
+      "boardTag": "COMMAND",
+      "minDay": 19,
+      "maxDay": 28,
+      "requiredFlags": ["gilded_ledger_detained"],
+      "posts": [
+        {
+          "handle": "ring_tech_tor",
+          "roleTag": "AIRLOCK TECH",
+          "timestamp": "CYC 2409.19 // 17:50",
+          "body": "KDF troops stormed Gilded Ledger two minutes after Berth 04 pulled clamps. Confiscated three unlogged alloy drums off the stern rack."
+        },
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.19 // 18:12",
+          "body": "Factor Nixa locked Logistics offices for an hour after that arrest. Everybody expects Charter hearings before Day 28."
+        }
+      ]
+    },
+    {
+      "id": "evt_d21_grey_wake_cleared",
+      "title": "Cryo boat slipped through before bio-sweep completed",
+      "boardTag": "LOWER RING",
+      "minDay": 21,
+      "maxDay": 28,
+      "requiredFlags": ["grey_wake_cleared"],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.21 // 19:22",
+          "body": "Scout Grey Wake docked on the lower ring under a scratched medical stamp and pulled out half an hour later light on cargo."
+        },
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.21 // 19:50",
+          "body": "Whatever Deck 4 has been printing down there, it didn't look like clinic serum."
+        }
+      ]
+    },
+    {
+      "id": "evt_d25_locked_guv",
+      "title": "Deck 4 shifts are packing footlockers",
+      "boardTag": "LOWER RING",
+      "minDay": 25,
+      "maxDay": 28,
+      "requiredFlags": ["locked_guv"],
+      "posts": [
+        {
+          "handle": "berth_11_joss",
+          "roleTag": "NIGHT LOADER",
+          "timestamp": "CYC 2409.25 // 20:10",
+          "body": "Maintenance lockers on sub-deck four are half empty tonight. Nobody signs out tools unless they aren't planning to work next cycle."
+        }
+      ]
+    },
+    {
+      "id": "evt_d25_locked_kdf",
+      "title": "KDF issuing double sidearm shifts on Ring B",
+      "boardTag": "COMMAND",
+      "minDay": 25,
+      "maxDay": 28,
+      "requiredFlags": ["locked_kdf"],
+      "posts": [
+        {
+          "handle": "ring_tech_tor",
+          "roleTag": "AIRLOCK TECH",
+          "timestamp": "CYC 2409.25 // 20:30",
+          "body": "Commander Vorst moved garrison patrols right up to Berth 04 bulkhead. They look set to seize the whole Concourse on Day 28."
+        }
+      ]
+    },
+    {
+      "id": "evt_d25_locked_bmc",
+      "title": "Consortium audit ferries queued off outer buoy",
+      "boardTag": "DOCK OPS",
+      "minDay": 25,
+      "maxDay": 28,
+      "requiredFlags": ["locked_bmc"],
+      "posts": [
+        {
+          "handle": "dock_hand_maren",
+          "roleTag": "DECK 3 BAY CREW",
+          "timestamp": "CYC 2409.25 // 20:45",
+          "body": "Logistics posted bonus overtime if Brengop executive shuttles clear without Kordani interference through Day 28."
         }
       ]
     }

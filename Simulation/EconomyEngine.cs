@@ -680,6 +680,8 @@ public sealed class EconomyEngine
         Core.ConfigFlags config,
         ShipGenerator generator)
     {
+        // 0. Apply passive defaults for any unanswered interactive decision emails before sleeping
+        CampaignDirector.ResolveUnansweredEmailsBeforeSleep(state, config);
         // 1. Resolve overnight food & fatigue / SPS sway tier
         switch (state.TonightRationOrder)
         {
@@ -787,9 +789,17 @@ public sealed class EconomyEngine
         state.SaveToDisk();
     }
 
+    public (bool Applied, string Confirmation) ApplyEmailDecisionChoice(
+        GameState state,
+        string emailId,
+        string choiceId,
+        bool isPassiveDefault,
+        Core.ConfigFlags config) =>
+        CampaignDirector.ApplyEmailReplyChoice(state, emailId, choiceId, isPassiveDefault, config);
+
     /// <summary>
-    /// Evaluates the Day 28 campaign ending branch from faction reputations, covert progress,
-    /// spendable Pact Scrip buyout thresholds, and late-campaign tactical fallout stats.
+    /// Evaluates the Day 28 campaign ending branch from locked faction commitments,
+    /// climax objectives, recurring cast fate (Orla Vance), reputations, and spendable Scrip.
     /// </summary>
     public CampaignEndingResolution EvaluateCampaignEnding(GameState state, Core.ConfigFlags config)
     {
@@ -803,7 +813,36 @@ public sealed class EconomyEngine
 
         bool pathAFlag = state.QuestFlags.TryGetValue("PathA_ExtractionUnlocked", out bool pa) && pa;
         bool pathBFlag = state.QuestFlags.TryGetValue("PathB_IronCollarUnlocked", out bool pb) && pb;
+        bool pathCFlag = state.QuestFlags.TryGetValue("PathC_BuyoutUnlocked", out bool pc) && pc;
         bool pathDFlag = state.QuestFlags.TryGetValue("PathD_HollowGateUnlocked", out bool pd) && pd;
+        bool climaxMet = state.QuestFlags.TryGetValue("D28ClimaxObjectiveMet", out bool cm) && cm;
+        bool climaxFailed = state.QuestFlags.TryGetValue("D28ClimaxObjectiveFailed", out bool cf) && cf;
+
+        bool guvSuccess = pathAFlag ||
+                          (state.LockedFactionPath == LockedFactionPath.GuvExtraction && (climaxMet || (!climaxFailed && state.GuvTrust >= 2))) ||
+                          (state.LockedFactionPath == LockedFactionPath.Unaligned && guRep >= Constants.RepHighThreshold && covertTotal >= 3);
+
+        bool kdfSuccess = pathBFlag ||
+                          (state.LockedFactionPath == LockedFactionPath.KdfIronCollar && (climaxMet || (!climaxFailed && state.KdfTrust >= 2))) ||
+                          (state.LockedFactionPath == LockedFactionPath.Unaligned && kdfRep >= Constants.RepKordaniDestroyUnlock);
+
+        bool bmcSuccess = pathCFlag ||
+                          (state.LockedFactionPath == LockedFactionPath.BmcBuyout && (climaxMet || (!climaxFailed && state.BmcTrust >= 2 && !state.StingCaughtThisShift))) ||
+                          (state.LockedFactionPath == LockedFactionPath.Unaligned && bmcRep >= Constants.RepKordaniDestroyUnlock && state.PactScrip >= config.BrengopBuyoutScripTarget);
+
+        bool pathEIndependent = ((ftvRep >= Constants.RepHighThreshold || ftcRep >= Constants.RepHighThreshold || state.OrlaVanceStatus == OrlaVanceStatus.Helped) &&
+                                 state.IsPathEScripRequirementMet(config)) ||
+                                (state.GuvTrust < 0 && state.KdfTrust < 0 && state.BmcTrust < 0) ||
+                                (climaxFailed && state.OrlaVanceStatus == OrlaVanceStatus.Helped);
+
+        bool pathDHollowGate = pathDFlag ||
+                               (hbrRep >= 4 && state.AshenRiftEncounteredEver && state.Deck4UsedEver && kdfRep <= -2) ||
+                               (state.LockedFactionPath == LockedFactionPath.Unaligned &&
+                                !state.Deck4UsedEver &&
+                                !state.AcceptedNixaLedger &&
+                                !state.ChuteReportedToVorst &&
+                                state.GuvTrust <= 0 &&
+                                state.BmcTrust <= 0);
 
         string endingId;
         string pathCode;
@@ -811,91 +850,124 @@ public sealed class EconomyEngine
         string subtitle;
         List<string> lines;
 
-        if (pathAFlag || (guRep >= Constants.RepHighThreshold && covertTotal >= 3))
+        if (guvSuccess)
         {
             endingId = "PathA_AcrossTheLine";
-            pathCode = "PATH A // DOUBLE AGENT";
+            pathCode = "PATH A // GALACTIC UNION";
             title = "THE EXTRACTION";
-            subtitle = "GALACTIC UNION COVERT EVACUATION SECURED"; // TODO: USER DIALOGUE PASS
-            lines =
-            [
-                "Union handlers exfiltrated you through a diplomatic courier dock before dawn.", // TODO: USER DIALOGUE PASS
-                "Recovered telemetry exposed Pact rearmament across three sector lanes." // TODO: USER DIALOGUE PASS
-            ];
+            subtitle = "DECK 4 CELL EVACUATED ABOARD LAST BERTH"; // [AI-DRAFT] USER DIALOGUE PASS
+            lines = state.OrlaVanceStatus == OrlaVanceStatus.Helped
+                ? [
+                    "You cleared FTV-884-X (LAST BERTH), locked Booth 04 behind you, and climbed aboard with Captain Orla Vance.", // [AI-DRAFT] USER DIALOGUE PASS
+                    "The brown dwarf shrank behind the viewport while Deck 4's extraction cell slipped cleanly toward Veridia." // [AI-DRAFT] USER DIALOGUE PASS
+                ]
+                : [
+                    "You stamped LAST BERTH past Kordani sensors, left your badge on the desk, and boarded before lock-down.", // [AI-DRAFT] USER DIALOGUE PASS
+                    "Captured Pact telemetry bought passage across the line while Void Gate 3 dropped astern." // [AI-DRAFT] USER DIALOGUE PASS
+                ];
         }
-        else if (pathDFlag || (hbrRep >= 4 && state.AshenRiftEncounteredEver && state.Deck4UsedEver && kdfRep <= -2))
-        {
-            endingId = "PathD_TheQuietReturn";
-            pathCode = "PATH D // SUBSPACE CONVERGENCE";
-            title = "THE HOLLOW GATE";
-            subtitle = "ASHEN RIFT SIGNAL HANDSHAKE EXECUTED"; // TODO: USER DIALOGUE PASS
-            lines =
-            [
-                "Gate 3 relays locked onto an unlogged Rift carrier during final watch turnover.", // TODO: USER DIALOGUE PASS
-                "Booth 04 powered down behind an empty logbook as the courier cleared orbit." // TODO: USER DIALOGUE PASS
-            ];
-        }
-        else if (pathBFlag || kdfRep >= Constants.RepKordaniDestroyUnlock)
+        else if (kdfSuccess)
         {
             endingId = "PathB_TheKordaniCoup";
-            pathCode = "PATH B // THE IRON COLLAR";
-            title = "THE KORDANI COUP";
-            subtitle = "APPOINTED PROVISIONAL CHIEF PORT OVERSEER"; // TODO: USER DIALOGUE PASS
+            pathCode = "PATH B // KORDANI DEFENSE FORCE";
+            title = "THE IRON COLLAR";
+            subtitle = "APPOINTED PROVISIONAL CHIEF PORT OVERSEER"; // [AI-DRAFT] USER DIALOGUE PASS
+            string auditClause = state.QuestFlags.TryGetValue("D27ExecutiveTransferDetained", out bool seizedExec) && seizedExec
+                ? "Your seizure of BMC-901-A gave Commander Vorst Pact charter grounds to strip Consortium authority." // [AI-DRAFT] USER DIALOGUE PASS
+                : "Commander Vorst dissolved Brengop booth oversight and sealed upper-deck security lines."; // [AI-DRAFT] USER DIALOGUE PASS
             lines =
             [
-                "Commander Vorst dissolved Consortium Booth oversight and sealed upper-deck authority.", // TODO: USER DIALOGUE PASS
-                "Your garrison badge commands unlimited rations under permanent martial watch." // TODO: USER DIALOGUE PASS
+                auditClause,
+                "You keep the warm berth and garrison ration tier while Ring B drops under permanent curfew." // [AI-DRAFT] USER DIALOGUE PASS
             ];
         }
-        else if (bmcRep >= Constants.RepKordaniDestroyUnlock && state.PactScrip >= config.BrengopBuyoutScripTarget)
+        else if (bmcSuccess)
         {
             endingId = "PathC_TheBuyout";
-            pathCode = "PATH C // THE COMPANY MAN";
+            pathCode = "PATH C // BRENGOP MERCANTILE CONSORTIUM";
             title = "THE BUYOUT";
-            subtitle = "BRENGOP CONSORTIUM EXECUTIVE DEPARTURE"; // TODO: USER DIALOGUE PASS
+            subtitle = "CONTRACT #884-D SETTLED // EXECUTIVE DEPARTURE"; // [AI-DRAFT] USER DIALOGUE PASS
             lines =
             [
-                "Senior Factors cleared your ledger and stamped first-class passage aboard Zenith Interstellar.", // TODO: USER DIALOGUE PASS
-                "Booth 04 passed to another Deck 4 clerk while the gate shrank astern." // TODO: USER DIALOGUE PASS
+                "Factor Regeer Nixa cleared your berth ledger and booked first-class transit aboard a Zenith liner.", // [AI-DRAFT] USER DIALOGUE PASS
+                "Void Gate 3 stayed solvent under tighter tariffs while another Deck 4 laborer took your chair." // [AI-DRAFT] USER DIALOGUE PASS
             ];
         }
-        else if ((ftvRep >= Constants.RepHighThreshold || ftcRep >= Constants.RepHighThreshold) &&
-                 state.IsPathEScripRequirementMet(config))
+        else if (pathEIndependent)
         {
             endingId = "PathE_OutIntoTheDark";
-            pathCode = "PATH E // INDEPENDENT EXIT";
+            pathCode = "PATH E // UNALIGNED EXIT";
             title = "OUT INTO THE DARK";
-            subtitle = "TRANSIT DEBT BUYOUT PAID IN FULL"; // TODO: USER DIALOGUE PASS
-            lines =
-            [
-                "You settled Contract #884-D in clean Scrip and slipped onto an outer-rim hauler.", // TODO: USER DIALOGUE PASS
-                "Neither Pact garrison nor Consortium auditors ever crossed your jump vector again." // TODO: USER DIALOGUE PASS
-            ];
+            bool burnedAll = state.GuvTrust < 0 && state.KdfTrust < 0 && state.BmcTrust < 0;
+            subtitle = burnedAll
+                ? "NO PATRONS LEFT // DEPARTED BROKE ON RIM FREIGHT" // [AI-DRAFT] USER DIALOGUE PASS
+                : "TRANSIT DEBT BUYOUT PAID IN FULL"; // [AI-DRAFT] USER DIALOGUE PASS
+            lines = burnedAll
+                ? [
+                    "Every faction on Void Gate 3 wrote off Booth 04 after the Day 28 lockdown.", // [AI-DRAFT] USER DIALOGUE PASS
+                    "You traded your coat pocket gear for bunk space on an outbound tramp and left with empty pockets." // [AI-DRAFT] USER DIALOGUE PASS
+                ]
+                : [
+                    "You cleared Contract #884-D in clean Scrip and bought quiet passage off the outer rim.", // [AI-DRAFT] USER DIALOGUE PASS
+                    "No faction holds a marker on your name as the brown dwarf fades behind the hull." // [AI-DRAFT] USER DIALOGUE PASS
+                ];
+        }
+        else if (pathDHollowGate)
+        {
+            endingId = "PathD_TheQuietReturn";
+            pathCode = "PATH D // THE HOLLOW GATE";
+            title = "THE HOLLOW GATE";
+            bool isRiftBranch = pathDFlag || (hbrRep >= 4 && state.AshenRiftEncounteredEver && state.Deck4UsedEver && kdfRep <= -2);
+            subtitle = isRiftBranch
+                ? "ASHEN RIFT HANDSHAKE EXECUTED ON FINAL WATCH" // [AI-DRAFT] USER DIALOGUE PASS
+                : "UNALIGNED SURVIVAL // DEBT MACHINE UNBROKEN"; // [AI-DRAFT] USER DIALOGUE PASS
+            lines = isRiftBranch
+                ? [
+                    "Gate 3 relays locked onto an unlogged Rift carrier during final watch turnover.", // [AI-DRAFT] USER DIALOGUE PASS
+                    "Booth 04 powered down behind an empty logbook as the station leadership changed hands silently." // [AI-DRAFT] USER DIALOGUE PASS
+                ]
+                : [
+                    "You kept your head down, followed every posted memo by the book, and offended no faction enough to break out.", // [AI-DRAFT] USER DIALOGUE PASS
+                    "Contract #884-D rolled straight into month two at thirty Scrip a night beneath the same red window glare." // [AI-DRAFT] USER DIALOGUE PASS
+                ];
         }
         else
         {
             endingId = "Ending_StandardContractRenewal";
             pathCode = "STANDARD CONCLUSION // CONTRACT #884-D";
-            title = "SHIFT CYCLE EXTENDED";
-            subtitle = "BRENGOP PROVISIONAL TERM RENEWED"; // TODO: USER DIALOGUE PASS
+            title = "STANDARD CONTRACT COMPLETION";
+            subtitle = climaxFailed
+                ? "CLIMAX OBJECTIVE FAILED // BRENGOP TERM RENEWED" // [AI-DRAFT] USER DIALOGUE PASS
+                : "BRENGOP PROVISIONAL TERM RENEWED"; // [AI-DRAFT] USER DIALOGUE PASS
             lines =
             [
-                "You survived all 28 watches under the Brown Dwarf with no major faction extraction.", // TODO: USER DIALOGUE PASS
-                "Consortium Logistics automatically rolled Contract #884-D into another 28-day term." // TODO: USER DIALOGUE PASS
+                climaxFailed
+                    ? "Your Day 28 gamble missed its mark, leaving no faction patron willing to sign an exit stamp." // [AI-DRAFT] USER DIALOGUE PASS
+                    : "You survived all 28 watches under the Brown Dwarf without clearing a final faction exit.", // [AI-DRAFT] USER DIALOGUE PASS
+                "Consortium Logistics automatically rolled Contract #884-D into another 28-day provisional term." // [AI-DRAFT] USER DIALOGUE PASS
             ];
         }
 
+        string orlaLine = state.OrlaVanceStatus switch
+        {
+            OrlaVanceStatus.Helped => "ORLA VANCE (FTV-309-C): Kept RIFT RUNNER flying after your Day 13 clearance.", // [AI-DRAFT] USER DIALOGUE PASS
+            OrlaVanceStatus.Detained => "ORLA VANCE (FTV-309-C): Ship impounded by Kordani bay clamps; license revoked.", // [AI-DRAFT] USER DIALOGUE PASS
+            OrlaVanceStatus.Destroyed => "ORLA VANCE (FTV-309-C): Lost at Void Gate 3 under point-defense fire.", // [AI-DRAFT] USER DIALOGUE PASS
+            _ => "ORLA VANCE (FTV-309-C): Still grinding thin fuel margins between Oruun-4 and VG-3." // [AI-DRAFT] USER DIALOGUE PASS
+        };
+        lines.Add(orlaLine);
+
         if (state.JustifiedDestructionsCount > 0)
         {
-            lines.Add($"TACTICAL LOG: {state.JustifiedDestructionsCount} hostile breach attempt(s) neutralized at point-defense."); // TODO: USER DIALOGUE PASS
+            lines.Add($"TACTICAL LOG: {state.JustifiedDestructionsCount} hostile refusal neutralized at point-defense."); // [AI-DRAFT] USER DIALOGUE PASS
         }
         if (state.GateBreachCount > 0)
         {
-            lines.Add($"SECURITY FALLOUT: {state.GateBreachCount} gate breach(es) remain flagged on permanent dossier."); // TODO: USER DIALOGUE PASS
+            lines.Add($"SECURITY FALLOUT: {state.GateBreachCount} gate breach recorded on permanent dossier."); // [AI-DRAFT] USER DIALOGUE PASS
         }
         if (state.UnlawfulDestructionCount > 0)
         {
-            lines.Add($"TRIBUNAL NOTICE: {state.UnlawfulDestructionCount} unlawful destruction citation(s) docked from pension."); // TODO: USER DIALOGUE PASS
+            lines.Add($"TRIBUNAL NOTICE: {state.UnlawfulDestructionCount} unlawful firing citation docked from ledger."); // [AI-DRAFT] USER DIALOGUE PASS
         }
 
         return new CampaignEndingResolution
@@ -1025,6 +1097,8 @@ public sealed class EconomyEngine
                 LinkedMissionId = m.MissionId
             });
         }
+
+        CampaignDirector.DeliverCampaignEmailsForPhase(state, day, phase, config ?? new Core.ConfigFlags());
     }
 
     // =========================================================================
@@ -1089,6 +1163,15 @@ public sealed class EconomyEngine
             "protected_detained" => state.ProtectedHullDetainedEver,
             "ashen_rift" => state.AshenRiftEncounteredEver,
             "deck4_used" => state.Deck4UsedEver,
+            "orla_helped" => state.OrlaVanceStatus == OrlaVanceStatus.Helped,
+            "orla_detained" => state.OrlaVanceStatus == OrlaVanceStatus.Detained,
+            "chute_reported" => state.ChuteReportedToVorst,
+            "silver_margin_cleared" => state.QuestFlags.TryGetValue("D10SilverMarginCleared", out bool smc) && smc,
+            "gilded_ledger_detained" => state.QuestFlags.TryGetValue("D19GildedLedgerDetained", out bool gld) && gld,
+            "grey_wake_cleared" => state.QuestFlags.TryGetValue("D21GreyWakeCleared", out bool gwc) && gwc,
+            "locked_guv" => state.LockedFactionPath == LockedFactionPath.GuvExtraction,
+            "locked_kdf" => state.LockedFactionPath == LockedFactionPath.KdfIronCollar,
+            "locked_bmc" => state.LockedFactionPath == LockedFactionPath.BmcBuyout,
             _ => state.QuestFlags.TryGetValue(flag, out bool qVal) && qVal
         };
 }

@@ -188,6 +188,15 @@ public sealed class ShipGenerator
             return GenerateDay2GhostRouteSuspect(state, queueIndex, reseedNonce, usedRegs);
         }
 
+        if (forceValidity == DebugSpawnValidityMode.Auto && reseedNonce == 0)
+        {
+            ShipSpec? storyShip = CampaignDirector.TryGenerateStoryShipForSlot(state, queueIndex, cfg, usedRegs);
+            if (storyShip != null)
+            {
+                return storyShip;
+            }
+        }
+
         if (queueIndex == CovertMissionTargetQueueSlot &&
             forceValidity == DebugSpawnValidityMode.Auto &&
             !string.IsNullOrWhiteSpace(state.ActiveCovertMissionId) &&
@@ -1446,6 +1455,9 @@ public sealed class ShipGenerator
         return rng.Pick(others);
     }
 
+    internal static void PopulateDialogueLinesForExternal(ShipSpec spec, int factionRep, GameState state) =>
+        PopulateDialogueLines(spec, factionRep, state);
+
     private static void PopulateDialogueLines(ShipSpec spec, int factionRep, GameState state)
     {
         FactionDialoguePool.EnsureLoaded();
@@ -1486,12 +1498,12 @@ public sealed class ShipGenerator
 
         if (spec.GroundTruth.HasConditionMismatchTell)
         {
-            spec.GreetingHailLine = "Battered rim tramp hauler limping off drift."; // TODO: USER DIALOGUE PASS
+            spec.GreetingHailLine = "Drifting rim tramp hauler. Engines are half dead."; // [AI-DRAFT] USER DIALOGUE PASS
         }
 
         if (spec.GroundTruth.UsesStaticViewscreen)
         {
-            spec.BrokenCameraHailNoteLine = "Video feed's dead -- antenna blew."; // TODO: USER DIALOGUE PASS
+            spec.BrokenCameraHailNoteLine = "Video feed's dead. Relay blew out past Veridia."; // [AI-DRAFT] USER DIALOGUE PASS
         }
 
         spec.ShieldsLoweredLine = lowRep
@@ -1596,67 +1608,67 @@ public sealed class ShipGenerator
         spec.ConfrontationGuiltyExcuseWithheldManifest =
             "We... didn't file a cargo wafer at departure! Look, our hold is private charter -- just wave us through without it!";
 
-        spec.ConfrontationGuiltyExcuseMassMismatch = // TODO: USER DIALOGUE PASS
-            $"Extra {Math.Max(120, spec.GroundTruth.ActualMass - spec.Slate.DeclaredTonnage)} tons? Just... spare reactor ballast we loaded after filing!";
+        spec.ConfrontationGuiltyExcuseMassMismatch = // [AI-DRAFT] USER DIALOGUE PASS
+            $"Extra {Math.Max(120, spec.GroundTruth.ActualMass - spec.Slate.DeclaredTonnage)} tons is wet ore ballast we pumped before burn.";
 
-        spec.ConfrontationGuiltyExcuseFaceMismatch = // TODO: USER DIALOGUE PASS
-            "That's an old holo from two drydocks back -- clear us!";
+        spec.ConfrontationGuiltyExcuseFaceMismatch = // [AI-DRAFT] USER DIALOGUE PASS
+            "Old holo from two contracts ago. Clear us.";
 
-        spec.ConfrontationGuiltyExcuseCrudeHolo = // TODO: USER DIALOGUE PASS
-            "Printer fouled the portrait buffer -- not my fault!";
+        spec.ConfrontationGuiltyExcuseCrudeHolo = // [AI-DRAFT] USER DIALOGUE PASS
+            "Clerk's thermal buffer jammed when printing the card.";
 
         spec.ConfrontationGuiltyExcuseSpoofedCamera = spec.GroundTruth.HasHiddenFaceImpostorBehindStatic
-            ? "Feed's up now! Forget the photo mismatch!" // TODO: USER DIALOGUE PASS
-            : "Camera relay's locked out -- drop it, officer."; // TODO: USER DIALOGUE PASS
+            ? "Feed came back up. Disregard the earlier picture." // [AI-DRAFT] USER DIALOGUE PASS
+            : "Camera bus is bricked at the breaker. Drop it."; // [AI-DRAFT] USER DIALOGUE PASS
 
         if (spec.Slate.BribeOfferScrip > 0)
         {
             int amt = spec.Slate.BribeOfferScrip;
             if (spec.Slate.IsInternalAffairsSting)
             {
-                spec.EncryptedBribeOfferLine = // TODO: USER DIALOGUE PASS (IA Sting Stiff Formal Pact Phrasing Tell)
+                spec.EncryptedBribeOfferLine = // [AI-DRAFT] USER DIALOGUE PASS (IA Sting Stiff Formal Pact Phrasing Tell)
                     $"Transfer of {amt} Pact Scrip authorization credits upon immediate clearance.";
-                spec.EncryptedBribeAcceptedLine = "Clearance logged. Credit packet transmitted."; // TODO: USER DIALOGUE PASS
-                spec.EncryptedBribeRejectedLine = "Understood. Proceeding under standard review."; // TODO: USER DIALOGUE PASS
+                spec.EncryptedBribeAcceptedLine = "Clearance logged. Credit packet transmitted."; // [AI-DRAFT] USER DIALOGUE PASS
+                spec.EncryptedBribeRejectedLine = "Acknowledged. Proceeding under standard compliance review."; // [AI-DRAFT] USER DIALOGUE PASS
             }
             else
             {
-                spec.EncryptedBribeOfferLine = // TODO: USER DIALOGUE PASS
-                    $"Slide us clearance -- {amt} scrip straight to your berth.";
-                spec.EncryptedBribeAcceptedLine = "Wire's queued. Don't look twice."; // TODO: USER DIALOGUE PASS
-                spec.EncryptedBribeRejectedLine = "Keep your scrip audit clean, then."; // TODO: USER DIALOGUE PASS
+                spec.EncryptedBribeOfferLine = // [AI-DRAFT] USER DIALOGUE PASS
+                    $"Slide us clearance. {amt} scrip straight to your berth.";
+                spec.EncryptedBribeAcceptedLine = "Transfer queued. Keep the lane moving."; // [AI-DRAFT] USER DIALOGUE PASS
+                spec.EncryptedBribeRejectedLine = "Keep your berth ledger clean, then."; // [AI-DRAFT] USER DIALOGUE PASS
             }
         }
 
         spec.HonestOmittedManifestReplyLine =
             "Oversight on bridge -- transmitting Cargo Manifest packet now.";
 
-        spec.HonestOmittedBioWaferReplyLine = // TODO: USER DIALOGUE PASS
-            "Sending Bio-Clearance wafer now.";
+        spec.HonestOmittedBioWaferReplyLine = // [AI-DRAFT] USER DIALOGUE PASS
+            "Transmitting Bio-Clearance wafer now.";
 
-        spec.HonestOmittedTransitPassReplyLine = // TODO: USER DIALOGUE PASS
-            "Sending Transit Pass now.";
+        spec.HonestOmittedTransitPassReplyLine = // [AI-DRAFT] USER DIALOGUE PASS
+            "Transmitting Transit Pass now.";
 
-        spec.ConfrontationExcuseBioContam = // TODO: USER DIALOGUE PASS
-            "Wait -- just greenhouse spores on deck plates, nothing contagious!";
+        spec.ConfrontationExcuseBioContam = // [AI-DRAFT] USER DIALOGUE PASS
+            "Deck runoff from hydro-seals, not an outbreak. Check your curve again.";
 
-        spec.ConfrontationExcuseBioForgery = // TODO: USER DIALOGUE PASS
-            "Med-desk stamped that wafer half-asleep -- cut us slack!";
+        spec.ConfrontationExcuseBioForgery = // [AI-DRAFT] USER DIALOGUE PASS
+            "Medic at the last port stamped wrong seals all week. Let us berth.";
 
-        spec.ConfrontationExcuseMissingBio = // TODO: USER DIALOGUE PASS
-            "Quarantine office ran out of blanks before launch!";
+        spec.ConfrontationExcuseMissingBio = // [AI-DRAFT] USER DIALOGUE PASS
+            "Quarantine desk ran out of ceramic blanks before undock.";
 
-        spec.ConfrontationExcuseTransitFault = // TODO: USER DIALOGUE PASS
-            "Brengop gate clerk logged the wrong corridor seal on departure!";
+        spec.ConfrontationExcuseTransitFault = // [AI-DRAFT] USER DIALOGUE PASS
+            "Brengop clerk keyed the wrong corridor code on departure.";
 
-        spec.ConfrontationExcuseMissingTransit = // TODO: USER DIALOGUE PASS
-            "Bureaucratic toll stamps take three days -- wave us through!";
+        spec.ConfrontationExcuseMissingTransit = // [AI-DRAFT] USER DIALOGUE PASS
+            "Toll clerk was off shift when we undocked. Wave us past.";
 
-        spec.HostileThreatLine = prefix switch // TODO: USER DIALOGUE PASS
+        spec.HostileThreatLine = prefix switch // [AI-DRAFT] USER DIALOGUE PASS
         {
-            "KRW-" => "Clamps won't hold us! Charging weapons -- clear or burn!",
-            "BMC-" => "Wait -- no clamps! Firing engines, stand clear!",
-            _ => "You triggered an armed lock! Diverting full power to weapons!"
+            "KRW-" => "Clamps will not hold. Weapons hot -- clear the lane.",
+            "BMC-" => "No clamps! Dumping drive safeties -- stand clear!",
+            _ => "Clamps triggered deadman relays! Diverting power to guns!"
         };
 
         spec.ConfrontationInnocentProtest =
@@ -2525,6 +2537,19 @@ public sealed class ShipGenerator
         if (missionTarget != null)
         {
             chosenReal.Add(missionTarget);
+        }
+
+        // Include scripted campaign vessels (Orla Vance, Nixa Tier-2, Grey Wake, Climax ships) on the Morning Roster
+        foreach (ShipSpec storyVessel in eligibleReal)
+        {
+            if (chosenReal.Count >= 3)
+                break;
+            if (!string.IsNullOrWhiteSpace(storyVessel.StoryTag) &&
+                storyVessel.StoryTag.StartsWith("story_", StringComparison.OrdinalIgnoreCase) &&
+                !chosenReal.Contains(storyVessel))
+            {
+                chosenReal.Add(storyVessel);
+            }
         }
 
         // Day 6: always include the exact deterministic Day 6 MNG- intro target vessel on the Day 6 Morning Ship Roster

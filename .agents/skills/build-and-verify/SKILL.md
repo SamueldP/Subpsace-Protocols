@@ -26,6 +26,9 @@ Follow this runbook whenever building, verifying, or packaging `SubspaceProtocol
 1. **Pre-Build Sync Checklist (when adding data catalogs or infractions):**
    - If you added a new `data/*.json` file, register it in `$RequiredReleaseFiles` inside `build_exe.ps1` so release packaging verifies its presence.
    - If you added new day-gated `InfractionType` values in `ShipGenerator.cs`, update the per-day infraction assertions inside `RunWorkShiftAndBranchingVerificationSuite` in `Program.cs` before compiling.
+   - If you modified existing comms/system lines, search `Program.cs` and `UI\DeskScreen.SmokeTests.cs` for `Contains("` string checks so locked smoke copy stays intact.
+   - If you added or shifted lines marked `// [AI-DRAFT] USER DIALOGUE PASS` across `Core/`, `Data/`, `Simulation/`, or `UI/`, confirm zero `TODO: USER DIALOGUE PASS` stubs remain in those folders and regenerate `ai_story_drafts.md` cleanly using PowerShell (avoid naming any script variable `$matches`, which collides with PowerShell's automatic `$Matches`).
+   - Any source-tree or root markdown check in `Program.cs` `--smoke-test` must be guarded by `File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "SubspaceProtocols.csproj"))` so running `release\SubspaceProtocols_win-x64\SubspaceProtocols.exe --smoke-test` does not fail on repo-only files.
 
 2. **Run Static Guardrails, Build Debug & Release (`0 Warning(s)`, `0 Error(s)`), and Execute `--smoke-test`:**
    ```powershell
@@ -48,7 +51,7 @@ Follow this runbook whenever building, verifying, or packaging `SubspaceProtocol
        Get-ChildItem -Path $relRoot -Recurse -File | ForEach-Object {
            $relPath = $_.FullName.Substring($relRoot.Length).TrimStart('\','/')
            $srcPath = Join-Path $srcRoot $relPath
-           if (-not (Test-Path $srcPath)) {
+           if (-not (Test-Path $srcPath) -or ($_.LastWriteTimeUtc -gt (Get-Item $srcPath).LastWriteTimeUtc)) {
                $dir = Split-Path -Parent $srcPath
                if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
                Copy-Item -Path $_.FullName -Destination $srcPath -Force

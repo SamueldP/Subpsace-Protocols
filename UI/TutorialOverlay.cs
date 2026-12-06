@@ -271,7 +271,7 @@ public sealed class TutorialOverlay
                         Palette.AlertCrimson),
                     new TutorialSection(
                         "3. ALL PRIOR STATION PROTOCOLS REMAIN ENFORCED",
-                        "Verify Transponder ID vs REG CODE, SPS Hot Weapons / Violet Cargo, Warp Strip origin, Manual Expiry / Org / Species / Hulls, and Cargo Manifest Cert-Wafers (3-wafer hopper).",
+                        "Verify Transponder ID vs REG CODE, Hull Scanner Hot Weapons / Violet Cargo, Warp Strip origin, Manual Expiry / Org / Species / Hulls, and Cargo Manifest Cert-Wafers (3-wafer hopper).",
                         Palette.ClearanceTeal)
                 ],
                 "TIP: Pulling DETAIN drops any live +33% [ANCHOR] preview spike cleanly to 0%.");
@@ -296,23 +296,23 @@ public sealed class TutorialOverlay
                         "If TRANSPONDER ID and REG CODE conflict, click [PROTOCOL REVIEW], select both conflicting fields to confirm the fault, then pull the red DETAIN lever. Pulling DETAIN without confirming via PROTOCOL REVIEW first triggers a Brengop Clerical Warning.",
                         Palette.AlertCrimson)
                 ],
-                "TIP: 2 free clerical warnings per shift; mistakes beyond 2 deduct 10 SC."),
+                "TIP: 2 free clerical warnings per shift; mistakes beyond 2 deduct 10 Scrip."),
 
             TutorialEventHook.OnDay2Start => new TutorialCardContent(
-                "DAY 02-03 RULES & CONTROLS // SPS PROBE & AUTO-WEAPONS [PLAYTEST]",
-                "SHIFT TIMER FROZEN  |  NEW HARDWARE: SPS SCANNER & AUTO-WEAPONS COMPLIANCE",
+                "DAY 02-03 RULES & CONTROLS // HULL SCANNER & AUTO-WEAPONS [PLAYTEST]",
+                "SHIFT TIMER FROZEN  |  NEW HARDWARE: HULL SCANNER & AUTO-WEAPONS COMPLIANCE",
                 [
                     new TutorialSection(
-                        "1. SPS PROBE ARM & SWAYING RETICLE",
-                        "Click [SPS PROBE] beside the viewport to extend the sensor arm. Shields automatically drop on hail so you can sweep the swaying reticle across internal weapon mounts and power conduits.",
+                        "1. HULL SCANNER ARM & UNSTEADY HANDS",
+                        "Click [HULL SCANNER] beside the viewport to extend the sensor arm. Shields automatically drop on hail so you can sweep the reticle across internal weapon mounts and power conduits.",
                         Palette.SpsCommsActive),
                     new TutorialSection(
                         "2. AUTOMATIC WEAPONS COMPLIANCE ON SWEEP",
-                        "Sweeping over hot weapon mounts automatically fires 'Power down weapons.' Honest armed ships reply and visibly cool inside the SPS lens, clearing any concern with zero manual command buttons.",
+                        "Sweeping over hot weapon mounts automatically fires 'Power down weapons.' Honest armed ships reply and visibly cool inside the lens, clearing any concern with zero manual command buttons.",
                         Palette.ClearanceTeal),
                     new TutorialSection(
-                        "3. CATCHING SPOOFED HOT WEAPONS LIARS (1-CLICK SPS LOG)",
-                        "Dishonest ships claiming WPN: OFFLINE stall while mounts stay orange-hot in SPS. Hold over the hot mount for 0.5s to lock [!] HOT WPN onto the SPS LOG, then click that SPS LOG entry directly to interrogate and expose them before detaining.",
+                        "3. CATCHING SPOOFED HOT WEAPONS LIARS (1-CLICK SCAN LOG)",
+                        "Dishonest ships claiming WPN: OFFLINE stall while mounts stay orange-hot in the scanner. Hold over the hot mount for 0.5s to lock [!] HOT WPN onto the SCAN LOG, then click that SCAN LOG entry directly to interrogate and expose them before detaining.",
                         Palette.AlertCrimson)
                 ],
                 "TIP: Day 03 is a breather watch before the Day 04 Warp Checker rollout."),
@@ -341,15 +341,15 @@ public sealed class TutorialOverlay
                 "BERTH LEASE AUTO-SETTLED AT CLOCK-OUT  |  PURE PACT SCRIP (SC) ECONOMY",
                 [
                     new TutorialSection(
-                        "1. PACT REQ (FLAT-SC RATIONS & LIVE SCRIP BALANCE)",
-                        "Open your Personal Terminal -> PACT REQ to order tonight's rations using Pact Scrip (Dry Bricks 10 SC, Nutrient Paste 20 SC, High-Tier 30 SC). Food rations are the sole driver of next-shift SPS cursor sway.",
+                        "1. SUPPLIES (RATIONS & LIVE SCRIP BALANCE)",
+                        "Open your Personal Terminal -> SUPPLIES to order tonight's rations using Pact Scrip (Dry Bricks 10 Scrip, Nutrient Paste 20 Scrip, High-Tier 30 Scrip). Skipping meals leaves you exhausted and makes your hand shake on the hull scanner.",
                         Palette.FromHex("#bdb040")),
                     new TutorialSection(
                         terminalHackedUnlocked
                             ? "2. CRYPTO / LOGS & DECK 4 (COVERT CONTRACTS & LOG SCRUBBING)"
                             : "2. MESSAGES, FORUM & STATION STANDING",
                         terminalHackedUnlocked
-                            ? "Accept Delivery or Intercept contracts and order gear on DECK 4 (Audit Deferral clears 1 Strike for 50 SC). In CRYPTO / LOGS, DECRYPT [0 SC] and mission [TRANSMIT] write hex traces -- run SCRUB LOGS (15 SC) to keep your Vent Stash safe!"
+                            ? "Accept Delivery or Intercept contracts and order gear on DECK 4 (Audit Deferral clears 1 Strike for 50 Scrip). In CRYPTO / LOGS, DECRYPT [0 Scrip] and mission [TRANSMIT] write hex traces -- run SCRUB LOGS (15 Scrip) to keep your Vent Stash safe!"
                             : "Check MESSAGES for incoming transmissions and browse the Station FORUM for sector rumors and traffic developments. All official station tabs operate on your live Pact Scrip balance.",
                         Palette.CrtAmberPrimary),
                     new TutorialSection(

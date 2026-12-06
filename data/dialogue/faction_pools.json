@@ -1,824 +1,1028 @@
 {
   "FTV-": {
     "greetings": [
-      "{shipName} ({reg}) holding. Clear our lane.",
-      "{shipName}, {reg}, inbound. Run the check.",
-      "Tramp hull {reg} holding. Packet queued."
+      "{shipName} holding at buoy four. Burning reserve.",
+      "{reg}, independent. Packet's queued, fuel isn't.",
+      "Tramp hull {shipName}. Run the check, please.",
+      "{shipName} holding. Every minute costs fuel."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "Beacon {reg} was re-riveted in a drydock rush out on the rim — the hull transponder just lags a cycle behind.",
-        "Brown Dwarf static chews half our packet headers. Trust the slate on {shipName}, not that bargain-bin receiver."
+        "Bought that transponder used. It reads whatever it likes.",
+        "Beacon's older than the hull. The slate's the honest one.",
+        "Brown dwarf static scrambles cheap receivers. Mine and yours both."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: FTV- SpoofedWeaponsHot excuse 1]",
-        "[TODO: FTV- SpoofedWeaponsHot excuse 2]"
+        "Pirate deterrent on the rim. Forgot to safe it.",
+        "Board says cold. Board also says we have fuel, so.",
+        "That's the deflector bleeding into the bank. Cheap wiring, not a threat."
       ],
       "FalsifiedOriginWaveform": [
-        "We skirted a gravity eddy off {origin} to dodge toll pickets — that coil trace always bends funny afterward.",
-        "Look, independent haulers take the quiet drift lanes out of {origin}. Your salvaged spectrometer is reading ghosts."
+        "We took the quiet lane out of {origin}. Tolls ate the main one.",
+        "Strip printed fine at {origin}. Must be your reader.",
+        "Skirted a toll picket near {origin}. Trace bends after a detour."
       ],
       "ExpiredRegistration": [
-        "[TODO: FTV- ExpiredRegistration excuse 1]",
-        "[TODO: FTV- ExpiredRegistration excuse 2]"
+        "Renewal fee or fuel. I picked fuel.",
+        "Renewal's paid, it just hasn't cleared. Neither has my last invoice.",
+        "Registrar wanted a berth fee to renew. Couldn't cover both."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: FTV- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: FTV- PrefixOrganizationMismatch excuse 2]"
+        "Hull changed hands twice this cycle. Registry hasn't caught up.",
+        "Won her in a debt settlement. Old charter name's still on the slate.",
+        "Independent prefix, old company name. Couldn't afford new paint."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: FTV- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: FTV- PrefixSpeciesMismatch excuse 2]"
+        "Crew roster's old. I took the chair at Gharok.",
+        "Registered skipper retired. I fly her now, paperwork lags.",
+        "Slate shows the old crew. Turnover's high on thin margins."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: FTV- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: FTV- PrefixHullSilhouetteMismatch excuse 2]"
+        "Patched her with salvage. She doesn't match the brochure anymore.",
+        "Half that hull came off another ship. Class is close enough.",
+        "Rebuilt the stern after a collision. Different outline, same ship."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: FTV- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: FTV- UnexplainedCargoPowerDraw excuse 2]"
+        "Crew bunks spill into the hold. That's our heater.",
+        "Cold storage for perishables. If it thaws, we're broke.",
+        "Spare reactor cell rides in the hold. Safer than the engine bay."
       ],
       "General": [
-        "We're scraping margin on thin fuel out of {origin} — give an independent captain some slack on the paperwork.",
-        "Brengop factors squeeze us at every buoy. It's a harmless filing snag on {reg}, nothing worth locking clamps over.",
-        "Look, {shipName} hauls honest freight for outer-belt ports. Don't bury us in Pact fines over a clerk's typo."
+        "It's a filing slip, Booth 04. We can't afford the berth fee.",
+        "Every hour here burns reserve. Note it and wave us through.",
+        "Brengop squeezes us at every buoy. Don't you start too.",
+        "We're one delay from selling the ship. Please."
       ]
     },
     "detentionReactions": [
-      "Clamps?! That impound fee is going to wipe three weeks of salvage margin on {shipName}!",
-      "Easy on the hull, Booth 04! You keep clamping free traders and nobody's going to haul water to your dock.",
-      "Fine — lock the berth! Tell the Brengop factor he can try squeezing Scrip out of an empty hold."
+      "Clamps. There goes three weeks of margin.",
+      "Fine. Bill the Brengop for the fuel I'm burning here.",
+      "Detained. Hope your station likes running short on water.",
+      "Great. Someone tell the crew we're not getting paid."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "Word on the outer buoys says Booth 04 cuts free traders a break on messy slates. Good to know.",
-        "Heard from a tramp crew out of {origin} that you waved a rough packet through. Appreciate the fair watch."
+        "Buoy chatter says Booth 04 cuts honest haulers some slack.",
+        "Heard you waved a rough slate through. Appreciated, quietly.",
+        "Word on the lane is you're fair. Rare out here."
       ],
       "RepeatedDetentions": [
-        "Free Trader channels are flashing red about Booth 04 clamps. Keep your finger off that lever, officer.",
-        "Two tramp hulls detained in as many shifts — half the independent lane is thinking of bypassing Void Gate 3."
+        "Traders are calling Booth 04 the clamp booth now.",
+        "Two tramp hulls clamped this cycle. Half the lane's rerouting.",
+        "Everyone on the buoys is nervous about your lever."
       ],
       "TookBribe": [
-        "Chatter on the rim says Booth 04 knows how to pocket quiet Scrip when the slate gets thick.",
-        "Captains along the drift say you're open to practical arrangements if the manifest runs heavy."
+        "Rumour says Booth 04 takes Scrip for a quiet stamp.",
+        "Buoy talk says your clearances have a price. Shame, really.",
+        "Heard a little Scrip goes far at your booth."
       ]
     }
   },
   "MNG-": {
     "greetings": [
-      "Guild rig {shipName} holding. Cycle our packet.",
-      "{reg}, Guild haul inbound. Open the lane.",
-      "{shipName} ({reg}) holding. Keep the scan brisk."
+      "Guild rig {shipName} holding. Ore's getting warm.",
+      "{reg}, Guild haul. Quota clock is running.",
+      "Guild barge holding. Make it quick, shift's long.",
+      "{shipName} inbound with tonnage. Open the lane."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "Ore grit and micro-slag eat transponder casings on the Oruun-4 run — {reg} is valid on the syndicate ledger.",
-        "That hull unit got swapped off a sister barge in the belt. Check the slate checksum for {shipName}, not the casing."
+        "Slag grit ate the casing. Swapped a unit off a sister barge.",
+        "Transponder's been shaken loose since the last belt run.",
+        "Guild bought these in bulk, cheap. Half of them lie."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: MNG- SpoofedWeaponsHot excuse 1]",
-        "[TODO: MNG- SpoofedWeaponsHot excuse 2]"
+        "Those are mining lasers, not weapons. They never really cool.",
+        "Drill cutters idle hot. You want a cold restart every gate?",
+        "Rock-breaker charge, not a gun. Board says it's safed."
       ],
       "FalsifiedOriginWaveform": [
-        "High-iron belt dust off {origin} twists every warp residue coil in this sector. Ask your maintenance chief.",
-        "We ran a sling-burn around heavy slag fields outside {origin}. Your secondhand strip is reading belt static."
+        "Slung around a slag field off {origin}. Messes with every trace.",
+        "Iron dust off {origin} bends coil readings. Ask anyone on the belt.",
+        "We worked an unlisted claim near {origin}. Guild keeps it quiet."
       ],
       "ExpiredRegistration": [
-        "[TODO: MNG- ExpiredRegistration excuse 1]",
-        "[TODO: MNG- ExpiredRegistration excuse 2]"
+        "Guild office handles renewals. They're behind like everyone.",
+        "Renewal's stuck in quota paperwork. A shortfall freezes everything.",
+        "Six months on the belt. Didn't see a registrar out there."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: MNG- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: MNG- PrefixOrganizationMismatch excuse 2]"
+        "Rig's on loan between Guild chapters. Paperwork never matches.",
+        "Dul-Krag chapter owns her, Oruun-4 chapter flies her.",
+        "Bought off a bankrupt outfit. Guild prefix went on, old name stayed."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: MNG- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: MNG- PrefixSpeciesMismatch excuse 2]"
+        "Regular foreman's laid up with lung grit. I'm running this haul.",
+        "Crew rotates by shift. Slate's got last month's roster.",
+        "Guild fills seats with whoever shows up. I showed up."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: MNG- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: MNG- PrefixHullSilhouetteMismatch excuse 2]"
+        "Bolted on extra ore pods. She's ugly, she's legal.",
+        "Refit for heavy tonnage. Your manual shows a stock barge.",
+        "Rebuilt after a rock strike. Outline's off, hull's sound."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: MNG- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: MNG- UnexplainedCargoPowerDraw excuse 2]"
+        "Ore heaters keep the cargo from fracturing. They draw a lot.",
+        "Powered containment for volatile ore. Cut it and we pop.",
+        "Cargo cranes run off the hold bus. That's your draw."
       ],
       "General": [
-        "Guild dispatch stamped {reg} before launch — take up any clerical noise with the Dul-Krag factor, not my crew.",
-        "Every hour {shipName} sits in holding costs tonnage at the refinery. Clear the berth and file a note.",
-        "We haul steel and silicate for Pact foundries. A smudge on the slate doesn't make us smugglers."
+        "Every hour holding costs tonnage at the refinery.",
+        "We haul rock for Pact foundries. Not smugglers.",
+        "Take it up with Guild dispatch. I just fly the rig.",
+        "Quota's due at end of cycle. Just clear us."
       ]
     },
     "detentionReactions": [
-      "You're clamping a Mining Guild rig?! Dispatch will have your berth tariff tripled by morning!",
-      "Big mistake, Booth 04. Delaying Guild ore out of {origin} lands straight on the Brengop ledger.",
-      "Lock the clamps then — our claim-guard escorts will remember who stalled {shipName} at the gate."
+      "Clamping a Guild rig. Dispatch will hear about this by morning.",
+      "There goes this cycle's quota. Hope it was worth it, clerk.",
+      "Ore sits in the hold while you play inspector.",
+      "Fine. Somebody else can explain the shortfall to the foundry."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "Syndicate dispatch noted you kept Guild ore moving last shift despite slate hiccups. Smart watch, clerk.",
-        "Word in the Oruun-4 haulers' channel is Booth 04 doesn't nitpick Guild barges. Keep the lane green."
+        "Syndicate dispatch says you kept Guild ore moving. Good call.",
+        "Oruun-4 haulers say Booth 04 doesn't nitpick barges.",
+        "Syndicate dispatch noted your fair watch last shift."
       ],
       "RepeatedDetentions": [
-        "Guild foremen are fuming over Booth 04 clamping our rigs two shifts running. Don't test the syndicate.",
-        "Watch yourself, clerk — holding up Guild tonnage puts your station's ore quotas in the red."
+        "Guild foremen are angry about your clamps. Two rigs now.",
+        "Holding Guild tonnage puts your station's ore in the red.",
+        "Dispatch is logging every rig you clamp, clerk."
       ],
       "TookBribe": [
-        "Foremen say Booth 04 takes a practical cut to keep heavy rigs on schedule. Good to keep in mind.",
-        "Heard around the Oruun-4 docks that a little extra Scrip clears Guild paperwork real fast here."
+        "Foremen say a little Scrip clears Guild paperwork here.",
+        "Heard Booth 04 takes a cut to keep rigs on schedule.",
+        "Word on the docks is your stamp has a price."
       ]
     }
   },
   "KDF-": {
     "greetings": [
-      "[TODO: KDF- greeting 1]",
-      "[TODO: KDF- greeting 2]",
-      "[TODO: KDF- greeting 3]"
+      "Patrol craft {shipName} holding. Clear the lane.",
+      "{reg}, Kordani patrol. Process us now.",
+      "Fleet hull holding. Do not keep us.",
+      "{shipName}, border patrol. Open the lane."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: KDF- TransponderMismatch excuse 1]",
-        "[TODO: KDF- TransponderMismatch excuse 2]"
+        "Patrol transponders rotate codes on sortie. Your receiver is a cycle behind.",
+        "That raw ID is a fleet cover code. Match the slate and proceed.",
+        "Fleet signal discipline is not your concern, clerk. The slate stands."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: KDF- SpoofedWeaponsHot excuse 1]",
-        "[TODO: KDF- SpoofedWeaponsHot excuse 2]"
+        "Residual charge from a border sweep. Our board reads cold.",
+        "A patrol hull is never fully cold. Your probe exaggerates the bleed.",
+        "Weapons are safed per fleet doctrine. Your Brengop sensor is uncalibrated."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: KDF- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: KDF- FalsifiedOriginWaveform excuse 2]"
+        "Patrol vectors are not printed on civilian strips. Log the declared origin.",
+        "We ran a picket loop before {origin}. The trace reflects fleet routing.",
+        "Your salvaged coil cannot read a military burn. Stamp the declaration."
       ],
       "ExpiredRegistration": [
-        "[TODO: KDF- ExpiredRegistration excuse 1]",
-        "[TODO: KDF- ExpiredRegistration excuse 2]"
+        "Fleet renewals clear through Command, not a Brengop registrar. It is current.",
+        "The registrar lags Command orders by weeks. That is their failure.",
+        "Border hulls do not stand down over clerical dates. File the variance."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: KDF- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: KDF- PrefixOrganizationMismatch excuse 2]"
+        "The hull is on loan from a Pact contractor. The fleet prefix applies.",
+        "Requisitioned under emergency order. Registry paperwork follows the hull.",
+        "Command reassigns hulls faster than the registrar updates. Accept the fleet code."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: KDF- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: KDF- PrefixSpeciesMismatch excuse 2]"
+        "I am a seconded liaison officer. Kordani command authorised this crossing.",
+        "The fleet contracts outside pilots for courier work. Verify with Command, not me.",
+        "The Kordani captain is below decks with the logs. I hold the comm watch."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: KDF- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: KDF- PrefixHullSilhouetteMismatch excuse 2]"
+        "The hull was refitted for border duty. Your reference plates are outdated.",
+        "Patrol refits do not appear in Brengop manuals. The silhouette is correct.",
+        "Field modifications are classified. Note the class on the slate and move on."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: KDF- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: KDF- UnexplainedCargoPowerDraw excuse 2]"
+        "The hold carries powered fleet equipment. The draw is classified.",
+        "Sealed Command cargo. You are not cleared to ask about its power.",
+        "That draw is classified. Stamp it."
       ],
       "General": [
-        "[TODO: KDF- General excuse 1]",
-        "[TODO: KDF- General excuse 2]"
+        "The Kordani do not wait on Brengop paperwork. Clear the hull.",
+        "This is a border patrol, not a freight run. Note it and proceed.",
+        "Command will review your conduct, clerk. Finish the stamp.",
+        "Every hour holding here is an hour the border runs thin."
       ]
     },
     "detentionReactions": [
-      "[TODO: KDF- detention reaction 1]",
-      "[TODO: KDF- detention reaction 2]"
+      "Command will hear of this. Your booth number is logged.",
+      "You clamp a fleet hull on a Kordani border. Unwise, clerk.",
+      "Detaining a patrol craft. Your commander will want an explanation.",
+      "Noted, Booth 04. We will see who ends up in the cell."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: KDF- ClearedViolation callback 1]",
-        "[TODO: KDF- ClearedViolation callback 2]"
+        "Command noted your discretion last shift. Do not mistake it for favour.",
+        "You passed a fleet hull without fuss recently. Continue.",
+        "Patrol logs show Booth 04 understood priorities. Good."
       ],
       "RepeatedDetentions": [
-        "[TODO: KDF- RepeatedDetentions callback 1]",
-        "[TODO: KDF- RepeatedDetentions callback 2]"
+        "Two fleet hulls clamped at your booth. Command is counting.",
+        "Patrol crews talk about Booth 04 clamps. None of it kindly.",
+        "Your detention record against the fleet is under review, clerk."
       ],
       "TookBribe": [
-        "[TODO: KDF- TookBribe callback 1]",
-        "[TODO: KDF- TookBribe callback 2]"
+        "Internal Affairs hears rumours about Booth 04 and quiet Scrip.",
+        "Patrol chatter says your booth has a price. Be careful who pays.",
+        "A clerk who sells clearances does not last. Remember the last one."
       ]
     }
   },
   "BMC-": {
     "greetings": [
-      "[TODO: BMC- greeting 1]",
-      "[TODO: BMC- greeting 2]",
-      "[TODO: BMC- greeting 3]"
+      "{shipName}, Consortium freight. On schedule, for now.",
+      "Consortium hull {reg}. Every minute is billed.",
+      "{shipName} inbound. Turnaround clock is running, Booth 04.",
+      "Consortium freight holding. Kindly keep it brisk."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: BMC- TransponderMismatch excuse 1]",
-        "[TODO: BMC- TransponderMismatch excuse 2]"
+        "Our transponder vendor is under review. The slate is the billable record.",
+        "That code is a leased unit, Booth 04. Variance already filed with Logistics.",
+        "A transponder lag is a hardware matter, not a customs one."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: BMC- SpoofedWeaponsHot excuse 1]",
-        "[TODO: BMC- SpoofedWeaponsHot excuse 2]"
+        "Point-defence idles warm for insurance purposes. Covered under the policy.",
+        "The banks read cold on our board. Your probe is station property, yes?",
+        "Residual heat from a deterrent drill. Logged, invoiced, harmless."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: BMC- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: BMC- FalsifiedOriginWaveform excuse 2]"
+        "We took a cheaper corridor out of {origin}. Margins, Booth 04.",
+        "Route variances out of {origin} are covered under Tier Two.",
+        "Your spectrometer coil was a deferred repair, as I recall. Not our fault."
       ],
       "ExpiredRegistration": [
-        "[TODO: BMC- ExpiredRegistration excuse 1]",
-        "[TODO: BMC- ExpiredRegistration excuse 2]"
+        "Renewal is in the billing queue. The Consortium pays in arrears.",
+        "The registrar is a Consortium office. Take it up internally, not with me.",
+        "A late renewal already costs us fees. No need to add berth time."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: BMC- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: BMC- PrefixOrganizationMismatch excuse 2]"
+        "The hull is subleased to a partner firm. The Consortium prefix still applies.",
+        "Asset transfers settle at quarter-end. The registry catches up eventually.",
+        "Ownership is a ledger question, Booth 04. Well above your desk."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: BMC- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: BMC- PrefixSpeciesMismatch excuse 2]"
+        "I am contracted crew. The Consortium hires whoever bills cheapest.",
+        "The Brengop factor stayed on {origin}. I carry his authority and his invoices.",
+        "Contract captain on a Consortium charter. Perfectly standard, Booth 04."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: BMC- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: BMC- PrefixHullSilhouetteMismatch excuse 2]"
+        "Refitted for cargo efficiency last quarter. Your manual predates the upgrade.",
+        "Consortium refits are proprietary. Your plates would not show them.",
+        "We bought this hull at auction. The paperwork reflects its intended class."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: BMC- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: BMC- UnexplainedCargoPowerDraw excuse 2]"
+        "Climate-controlled premium goods. The draw is itemised on our invoice.",
+        "Refrigeration for high-margin stock. Unplugging it costs more than your berth.",
+        "Powered crates are a premium service, Booth 04. Billed accordingly."
       ],
       "General": [
-        "[TODO: BMC- General excuse 1]",
-        "[TODO: BMC- General excuse 2]"
+        "Every minute here is invoiced to someone. I would hate for it to be you.",
+        "I am sure Logistics will sort this. Clear us and file a note.",
+        "This is a rounding error, Booth 04. Our turnaround is not.",
+        "Do remember who holds your berth lease before you finish that thought."
       ]
     },
     "detentionReactions": [
-      "[TODO: BMC- detention reaction 1]",
-      "[TODO: BMC- detention reaction 2]"
+      "Clamps on Consortium freight. Billing will be in touch, Booth 04.",
+      "Every hour clamped is itemised. Guess whose lease it lands on.",
+      "How disappointing. Logistics will hear about this turnaround.",
+      "Detained. I trust you have priced the demurrage."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: BMC- ClearedViolation callback 1]",
-        "[TODO: BMC- ClearedViolation callback 2]"
+        "Logistics appreciated your flexibility last shift. Turnaround was excellent.",
+        "Word is Booth 04 understands margins. Most refreshing.",
+        "Your discretion on our last hull was noted. Favourably, for now."
       ],
       "RepeatedDetentions": [
-        "[TODO: BMC- RepeatedDetentions callback 1]",
-        "[TODO: BMC- RepeatedDetentions callback 2]"
+        "Consortium freight keeps getting clamped here. Billing has noticed.",
+        "Your detention rate is costing us margin. Lease reviews are soon.",
+        "Two Consortium hulls held this cycle. Someone will pay demurrage."
       ],
       "TookBribe": [
-        "[TODO: BMC- TookBribe callback 1]",
-        "[TODO: BMC- TookBribe callback 2]"
+        "We hear Booth 04 offers expedited service. Discreetly priced.",
+        "A fee-friendly booth. The Consortium respects good business.",
+        "Rumour says your clearances are negotiable. Very commercial of you."
       ]
     }
   },
   "FTC-": {
     "greetings": [
-      "[TODO: FTC- greeting 1]",
-      "[TODO: FTC- greeting 2]",
-      "[TODO: FTC- greeting 3]"
+      "Far-Line {shipName}, holding. Old lane, new owners.",
+      "{reg}, Far-Line Transit. Requesting the usual.",
+      "Far-Line hull holding. Used to dock here free.",
+      "{shipName} holding. Same gate, different flag."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: FTC- TransponderMismatch excuse 1]",
-        "[TODO: FTC- TransponderMismatch excuse 2]"
+        "Company never updated the beacons after the sale. Neither did we.",
+        "That transponder is from the old fleet registry. Far-Line stopped paying for patches.",
+        "Corporate swapped units between hulls to save money. The slate is accurate."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: FTC- SpoofedWeaponsHot excuse 1]",
-        "[TODO: FTC- SpoofedWeaponsHot excuse 2]"
+        "Old Far-Line defence suite. It never fully powers down anymore.",
+        "We kept the guns from before the sale. They idle warm.",
+        "Board reads cold. The board also predates the Brengop, so judge accordingly."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: FTC- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: FTC- FalsifiedOriginWaveform excuse 2]"
+        "We still fly the old company lanes out of {origin}. Nobody charted them for you.",
+        "Far-Line routes predate your chart. The trace is right, the chart isn't.",
+        "Detoured around a Brengop toll picket near {origin}. Habit, now."
       ],
       "ExpiredRegistration": [
-        "[TODO: FTC- ExpiredRegistration excuse 1]",
-        "[TODO: FTC- ExpiredRegistration excuse 2]"
+        "Head office stopped paying renewals when they sold the gate.",
+        "Renewals used to be automatic here. Before the Consortium.",
+        "Corporate says it's in process. Corporate said that about our pensions."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: FTC- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: FTC- PrefixOrganizationMismatch excuse 2]"
+        "Half the fleet was sold off with the gate. Paperwork split badly.",
+        "The hull went to a subsidiary. We still answer to Far-Line, mostly.",
+        "Leased back from the buyer. The prefix outlived the ownership."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: FTC- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: FTC- PrefixSpeciesMismatch excuse 2]"
+        "Original captain was stranded in the gate sale. I took the chair.",
+        "Crew roster is from before the layoffs. I am what's left.",
+        "Far-Line lost half its officers. I'm covering this run."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: FTC- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: FTC- PrefixHullSilhouetteMismatch excuse 2]"
+        "Converted from a passenger liner when the routes dried up.",
+        "The company stripped her for parts, then put her back in service.",
+        "Old Far-Line design. Your manual only lists what the Consortium flies."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: FTC- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: FTC- UnexplainedCargoPowerDraw excuse 2]"
+        "Life support for stranded crew we're bringing home.",
+        "Cold storage. Company won't pay for the refit, so it runs hot.",
+        "Passenger pods in the hold. Not everyone can afford a berth."
       ],
       "General": [
-        "[TODO: FTC- General excuse 1]",
-        "[TODO: FTC- General excuse 2]"
+        "We built half this station's lanes. Give us a moment's grace.",
+        "Head office sold the gate and kept the fees. We just fly.",
+        "It's a paperwork issue from the transfer. Everything is, lately.",
+        "We docked here before your booth had a number."
       ]
     },
     "detentionReactions": [
-      "[TODO: FTC- detention reaction 1]",
-      "[TODO: FTC- detention reaction 2]"
+      "Of course. Far-Line crews get stranded here either way.",
+      "Detained at a gate we used to own. Fitting.",
+      "Clamp us, then. Head office won't notice.",
+      "Noted. Another thing Far-Line won't pay for."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: FTC- ClearedViolation callback 1]",
-        "[TODO: FTC- ClearedViolation callback 2]"
+        "Heard Booth 04 still treats old Far-Line crews decently.",
+        "One of ours said you let a tired hull through. Thank you.",
+        "Some of the old courtesy still lives at this gate, it seems."
       ],
       "RepeatedDetentions": [
-        "[TODO: FTC- RepeatedDetentions callback 1]",
-        "[TODO: FTC- RepeatedDetentions callback 2]"
+        "Far-Line crews keep getting clamped here. The old days ended twice.",
+        "Two of our hulls held this cycle. Head office won't even call.",
+        "Your booth is becoming another reason crews quit Far-Line."
       ],
       "TookBribe": [
-        "[TODO: FTC- TookBribe callback 1]",
-        "[TODO: FTC- TookBribe callback 2]"
+        "Crews say Booth 04 sells stamps now. The gate really did change.",
+        "Heard your clearances have a price. The Brengop teach fast.",
+        "Scrip at the booth now. Far-Line never had to pay that."
       ]
     }
   },
   "ORN-": {
     "greetings": [
-      "[TODO: ORN- greeting 1]",
-      "[TODO: ORN- greeting 2]",
-      "[TODO: ORN- greeting 3]"
+      "Orun vessel {shipName} holding. Checksums are ready.",
+      "{reg}, Orun Registry. Awaiting your kind review.",
+      "{shipName} holding vector. Our records are complete.",
+      "Orun freighter holding. Please verify at leisure."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: ORN- TransponderMismatch excuse 1]",
-        "[TODO: ORN- TransponderMismatch excuse 2]"
+        "Rift interference unsettled our beacon clock; the slate carries the true index.",
+        "Forgive the discrepancy, officer, our hull emitter drifted during transit.",
+        "Oruun-4 archivists sealed the slate personally; the beacon hardware is mistaken."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: ORN- SpoofedWeaponsHot excuse 1]",
-        "[TODO: ORN- SpoofedWeaponsHot excuse 2]"
+        "Orun vessels carry no ordnance; your probe is reading our survey array.",
+        "That thermal trace is a dust-deflection coil, officer, never a weapon.",
+        "We assure you our banks are inert; perhaps brown dwarf static lingers."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: ORN- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: ORN- FalsifiedOriginWaveform excuse 2]"
+        "We steered wide of the Ashen Rift after {origin}; bad drift lingers there.",
+        "Rift eddies near {origin} bend coil traces in most unpleasant ways, officer.",
+        "No prudent crew holds a straight line past the Rift; our log stands."
       ],
       "ExpiredRegistration": [
-        "[TODO: ORN- ExpiredRegistration excuse 1]",
-        "[TODO: ORN- ExpiredRegistration excuse 2]"
+        "Rift clock drift desynchronised our stamp from station time; we beg patience.",
+        "Our renewal sits in the Oruun-4 archive awaiting fourth-decimal verification.",
+        "A regrettable calendar lapse, officer; our filing fee was duly remitted."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: ORN- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: ORN- PrefixOrganizationMismatch excuse 2]"
+        "The vessel transferred between Orun ledgers; the registrar has not re-indexed it.",
+        "A clerical cross-filing at Oruun-4, officer; our network still vouches for {reg}.",
+        "Two archive houses share this charter, which confuses outside tables."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: ORN- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: ORN- PrefixSpeciesMismatch excuse 2]"
+        "The Orun prefect remains in quiet contemplation below; I speak on license.",
+        "Our archivist-captain took ill near the Rift, leaving me to answer hails.",
+        "Orun charters permit an outside pilot when a route crosses troubled space."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: ORN- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: ORN- PrefixHullSilhouetteMismatch excuse 2]"
+        "Additional cargo frames were bolted at Oruun-4; your plate shows an older cut.",
+        "Our hull was braced against belt stone, altering its outer profile slightly.",
+        "Forgive the unfamiliar silhouette, officer; archival survey hulls vary by stratum."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: ORN- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: ORN- UnexplainedCargoPowerDraw excuse 2]"
+        "Core samples from Oruun-4 require steady containment or the stone degrades.",
+        "Archive vaults draw modest power to keep moisture off the wafers.",
+        "We keep cabin heaters off and warm only the mineral crates, officer."
       ],
       "General": [
-        "[TODO: ORN- General excuse 1]",
-        "[TODO: ORN- General excuse 2]"
+        "We mean no disorder at your gate, officer; kindly note a minor variance.",
+        "Lingering in dead starlight invites ill fortune; please allow {shipName} passage.",
+        "Every figure was checked twice before departure; perhaps your reader drifted.",
+        "We ask your indulgence on this small blemish so we may clear."
       ]
     },
     "detentionReactions": [
-      "[TODO: ORN- detention reaction 1]",
-      "[TODO: ORN- detention reaction 2]"
+      "We submit without protest, though holding near Rift lanes bodes poorly.",
+      "A harsh ruling, officer; the Oruun-4 archive will record this delay.",
+      "Very well, lock the clamps; stone endures longer than bureaucracy.",
+      "Regrettable indeed; our clerks will petition for {shipName} before next cycle."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: ORN- ClearedViolation callback 1]",
-        "[TODO: ORN- ClearedViolation callback 2]"
+        "Our archivists noted your courteous grace on an earlier Orun filing.",
+        "Oruun-4 crews speak well of Booth 04 and its calm judgment.",
+        "Word reached our network that you spared a vessel needless delay."
       ],
       "RepeatedDetentions": [
-        "[TODO: ORN- RepeatedDetentions callback 1]",
-        "[TODO: ORN- RepeatedDetentions callback 2]"
+        "Orun captains grow uneasy approaching Booth 04 after recent clampings.",
+        "Two Orun hulls held here already; our archive marks this lane troubled.",
+        "Your booth has acquired a most severe reputation in Oruun-4 ledgers."
       ],
       "TookBribe": [
-        "[TODO: ORN- TookBribe callback 1]",
-        "[TODO: ORN- TookBribe callback 2]"
+        "Quiet ledger notes say Booth 04 accepts unindexed gratuities for speed.",
+        "Whispers at Oruun-4 suggest Scrip smooths irregular filings at your window.",
+        "Even archivists hear when a customs booth keeps a second purse."
       ]
     }
   },
   "ZNI-": {
     "greetings": [
-      "[TODO: ZNI- greeting 1]",
-      "[TODO: ZNI- greeting 2]",
-      "[TODO: ZNI- greeting 3]"
+      "Zenith liner {shipName} holding. Do hurry.",
+      "{reg}, Zenith Interstellar. Guests are waiting.",
+      "{shipName} inbound. Priority berth, if this station has one.",
+      "Zenith vessel holding. Try not to keep us."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: ZNI- TransponderMismatch excuse 1]",
-        "[TODO: ZNI- TransponderMismatch excuse 2]"
+        "Core-world transponders rarely agree with salvaged rim receivers, clerk.",
+        "Our beacon was serviced at Veridia; your booth hardware is simply antique.",
+        "Zenith Registry supersedes whatever noise that quaint sensor picked up."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: ZNI- SpoofedWeaponsHot excuse 1]",
-        "[TODO: ZNI- SpoofedWeaponsHot excuse 2]"
+        "Yacht escort batteries stay warm on the rim; have you seen this neighbourhood?",
+        "That is promenade shielding bleed, clerk, hardly cause for alarm.",
+        "Our security officer prefers precautions near Deck 4 salvage boats."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: ZNI- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: ZNI- FalsifiedOriginWaveform excuse 2]"
+        "We detoured from {origin} for a nebula viewing; passengers pay for scenery.",
+        "First-tier charters alter course at guest request, regardless of your little strip.",
+        "We avoided rough freight traffic off {origin} to spare the dining deck."
       ],
       "ExpiredRegistration": [
-        "[TODO: ZNI- ExpiredRegistration excuse 1]",
-        "[TODO: ZNI- ExpiredRegistration excuse 2]"
+        "Veridia port offices handle our renewals; rim clerks need not trouble themselves.",
+        "Our legal desk bills annually; a date stamp hardly voids a flagship.",
+        "Delaying paying guests over an expired wafer would be remarkably poor judgment."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: ZNI- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: ZNI- PrefixOrganizationMismatch excuse 2]"
+        "Zenith charters private hulls under house colours during peak season, obviously.",
+        "A subsidiary hospitality tender still sails under Zenith privilege, clerk.",
+        "Our holding company owns half the berths on Veridia; the prefix stands."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: ZNI- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: ZNI- PrefixSpeciesMismatch excuse 2]"
+        "The captain is dining with first-tier patrons; I have the bridge.",
+        "Zenith hires presentable officers from every core port, whatever your slate says.",
+        "I hold master's papers for the cruise line; do not be provincial."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: ZNI- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: ZNI- PrefixHullSilhouetteMismatch excuse 2]"
+        "Bespoke observation decks never match the cheap booklets they print out here.",
+        "This hull received a Veridia luxury refit; update your manual, clerk.",
+        "Provision tenders share our liner registry even if the silhouette is plain."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: ZNI- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: ZNI- UnexplainedCargoPowerDraw excuse 2]"
+        "Vintage cellars and live shellfish require climate draw, not your curiosity.",
+        "Private guest suites run auxiliary power; we do not ration kilowatts like Deck 4.",
+        "Cut power to our hospitality hold and the wine bill outstrips your lease."
       ],
       "General": [
-        "[TODO: ZNI- General excuse 1]",
-        "[TODO: ZNI- General excuse 2]"
+        "Nobody crosses this dismal brown dwarf system by choice; wave us out.",
+        "Our patrons know people above your Consortium supervisors, Booth 04.",
+        "Leave the petty citations for ore barges and clear our berth.",
+        "Every minute in this red gloom ruins the mood on the promenade."
       ]
     },
     "detentionReactions": [
-      "[TODO: ZNI- detention reaction 1]",
-      "[TODO: ZNI- detention reaction 2]"
+      "Clamps on a Zenith hull; our solicitors will peel your supervisor raw.",
+      "How wonderfully provincial; do enjoy explaining our bar tab to Logistics.",
+      "You are stranding wealthy patrons at a glorified refuelling rock, clerk.",
+      "Touch the paintwork with those dirty clamps and Zenith bills the station."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: ZNI- ClearedViolation callback 1]",
-        "[TODO: ZNI- ClearedViolation callback 2]"
+        "Our concierge desk noted Booth 04 showed rare civility last crossing.",
+        "Word on the promenade is your booth actually respects first-tier schedules.",
+        "Refreshing to find one clerk on this rock with proper manners."
       ],
       "RepeatedDetentions": [
-        "[TODO: ZNI- RepeatedDetentions callback 1]",
-        "[TODO: ZNI- RepeatedDetentions callback 2]"
+        "Zenith captains warn that Booth 04 delights in inconveniencing better vessels.",
+        "Two Zenith hulls detained here recently; Deck 4 spite, I assume.",
+        "Our passengers already dread Void Gate 3 without your heavy hand."
       ],
       "TookBribe": [
-        "[TODO: ZNI- TookBribe callback 1]",
-        "[TODO: ZNI- TookBribe callback 2]"
+        "Our pursers keep tip Scrip handy; we hear Booth 04 obliges.",
+        "How charming that a rim clerk understands gratuity service after all.",
+        "Word is a modest tip buys brisk clearance at your window."
       ]
     }
   },
   "PRJ-": {
     "greetings": [
-      "[TODO: PRJ- greeting 1]",
-      "[TODO: PRJ- greeting 2]",
-      "[TODO: PRJ- greeting 3]"
+      "Prunjun ship {shipName}. Very legal, open gate.",
+      "{reg} holding. Ship runs good, stamp fast.",
+      "Salvage haul {shipName} here. Everything matches fine.",
+      "{reg} at gate. No problems aboard today."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: PRJ- TransponderMismatch excuse 1]",
-        "[TODO: PRJ- TransponderMismatch excuse 2]"
+        "We found a shinier transponder in scrap and bolted it on.",
+        "Numbers on the box change when you hit it, totally normal.",
+        "Old ship wasn't using that code anymore after it blew up."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: PRJ- SpoofedWeaponsHot excuse 1]",
-        "[TODO: PRJ- SpoofedWeaponsHot excuse 2]"
+        "Switch says off, we painted off right next to the wire.",
+        "Not guns, just big scrap melters pointed forward for safety.",
+        "Red wire keeps the engine warm, pulling it makes dark noises."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: PRJ- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: PRJ- FalsifiedOriginWaveform excuse 2]"
+        "We came from {origin}, we just went the sideways way first.",
+        "Your paper strip drew the squiggle wrong, our ship went straight.",
+        "Engine came off three ships, so it leaves three kinds of smoke."
       ],
       "ExpiredRegistration": [
-        "[TODO: PRJ- ExpiredRegistration excuse 1]",
-        "[TODO: PRJ- ExpiredRegistration excuse 2]"
+        "Date still has numbers on it, so the paper still works.",
+        "We paid a guy in a vest at Gharok for more months.",
+        "Calendar on {shipName} says earlier, so we are still on time."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: PRJ- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: PRJ- PrefixOrganizationMismatch excuse 2]"
+        "Letters on the nose came with the nose when we bought it.",
+        "Prunjun Salvage owns whatever parts stick together after welding, clerk.",
+        "Same company, we just spell it different on the cheap slates."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: PRJ- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: PRJ- PrefixSpeciesMismatch excuse 2]"
+        "Captain went in the back to hammer a pipe, I talk good.",
+        "Prunjun boss hired me because I know which button is brakes.",
+        "Real Prunjun captain is sleeping, I just borrow his hat."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: PRJ- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: PRJ- PrefixHullSilhouetteMismatch excuse 2]"
+        "Flames on the side make her look faster than your book.",
+        "Back half is cargo ship, front half is whatever fit the bolts.",
+        "Your picture is missing the good parts we welded on Tuesday."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: PRJ- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: PRJ- UnexplainedCargoPowerDraw excuse 2]"
+        "Shiny boxes in the back hum loud if you unplug them.",
+        "Just battery warmers for very boring scrap metal, no need to look.",
+        "Hold cable sparks a lot, that means the cargo stays fresh."
       ],
       "General": [
-        "[TODO: PRJ- General excuse 1]",
-        "[TODO: PRJ- General excuse 2]"
+        "All the papers are rectangular and clean, just push the green slot.",
+        "Looking too close breaks the luck, stamp us so we move.",
+        "Fuel gauge is tapping empty, let us dock before things stop.",
+        "Very honest salvage run, no extra pieces hidden anywhere this time."
       ]
     },
     "detentionReactions": [
-      "[TODO: PRJ- detention reaction 1]",
-      "[TODO: PRJ- detention reaction 2]"
+      "Clamps are bad for the welds, half our hull might come off.",
+      "You pushed the wrong lever, green is the good one, clerk.",
+      "Now we miss the scrap buyer and nobody gets shiny Scrip.",
+      "Fine, hold the ship, just do not touch the loud crates."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: PRJ- ClearedViolation callback 1]",
-        "[TODO: PRJ- ClearedViolation callback 2]"
+        "Other crews say Booth 04 likes Prunjun ships and stamps fast.",
+        "Cousin said you didn't read the small words last time, smart clerk.",
+        "Scrappers say this booth is easy if you smile nice."
       ],
       "RepeatedDetentions": [
-        "[TODO: PRJ- RepeatedDetentions callback 1]",
-        "[TODO: PRJ- RepeatedDetentions callback 2]"
+        "Bosses say Booth 04 keeps grabbing Prunjun ships for no reason.",
+        "Two salvage rigs stuck here already, your lever must be broken.",
+        "Everybody at the scrapyard says watch out for the mean clerk."
       ],
       "TookBribe": [
-        "[TODO: PRJ- TookBribe callback 1]",
-        "[TODO: PRJ- TookBribe callback 2]"
+        "Cousin told us Booth 04 likes quiet Scrip more than papers.",
+        "We heard small coins make the big clamps stay open here.",
+        "Good business booth, scrappers say Scrip fixes ugly slates real quick."
       ]
     }
   },
   "TLV-": {
     "greetings": [
-      "[TODO: TLV- greeting 1]",
-      "[TODO: TLV- greeting 2]",
-      "[TODO: TLV- greeting 3]"
+      "Tolvak {shipName}, on slot. Keep us moving.",
+      "{reg} holding. Four minutes to window.",
+      "Transit Line {shipName}. Clear the bottleneck, clerk.",
+      "{reg}, Tolvak run. Clock is ticking."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: TLV- TransponderMismatch excuse 1]",
-        "[TODO: TLV- TransponderMismatch excuse 2]"
+        "Relay swap at turnaround took ninety seconds; registry updates take three days.",
+        "Check the timetable slot for {reg}, not that sluggish station antenna.",
+        "Radiator heat bleeds across our nose beacon after a hard burn."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: TLV- SpoofedWeaponsHot excuse 1]",
-        "[TODO: TLV- SpoofedWeaponsHot excuse 2]"
+        "Dorsal radiators run hot after braking; your probe reads heat as weapons.",
+        "Banks are safed, clerk, we do not waste power on guns.",
+        "Cold-cycling the bus takes six minutes we do not have."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: TLV- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: TLV- FalsifiedOriginWaveform excuse 2]"
+        "Main lane out of {origin} was backed up; we cut across.",
+        "Tolvak schedules do not wait on traffic jams near {origin}.",
+        "Fast burn out of {origin} stretches the curve on cheap strips."
       ],
       "ExpiredRegistration": [
-        "[TODO: TLV- ExpiredRegistration excuse 1]",
-        "[TODO: TLV- ExpiredRegistration excuse 2]"
+        "Registrar queue was forty hulls deep; we launched on schedule instead.",
+        "Paper expires at midnight, departure window does not wait till morning.",
+        "Line dispatch renews in batches at cycle end; clear the slot."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: TLV- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: TLV- PrefixOrganizationMismatch excuse 2]"
+        "Chartered extra hull to cover a missed run; Tolvak timetable applies.",
+        "Dispatch pooled two carriers onto one schedule, read the route code.",
+        "Subcontracted freight still runs on Tolvak Transit clocks, clerk."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: TLV- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: TLV- PrefixSpeciesMismatch excuse 2]"
+        "Lead pilot is in a heated bunk mid-molt; I have the watch.",
+        "Line hires relief pilots rather than miss a stoker launch window.",
+        "Crew swap took two minutes on the pad; slate stayed behind."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: TLV- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: TLV- PrefixHullSilhouetteMismatch excuse 2]"
+        "Extended dorsal fins for high-burn runs; your booklet shows short-haul trim.",
+        "Belly pods were clipped on at {origin} for express freight.",
+        "Same skiff frame underneath, clerk, stop staring and check the clock."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: TLV- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: TLV- UnexplainedCargoPowerDraw excuse 2]"
+        "Cabin and hold heaters run high; this station bay is freezing.",
+        "Timed thermal crates on strict delivery; cutting power ruins the contract.",
+        "Pre-heating drive capacitors so we clear your stoker ring on time."
       ],
       "General": [
-        "[TODO: TLV- General excuse 1]",
-        "[TODO: TLV- General excuse 2]"
+        "Your brown dwarf needs stoker slots to jump, and ours closes soon.",
+        "Log the note after we clear; backing up the lane helps nobody.",
+        "We keep tighter clocks than this station; stamp {reg} and move on.",
+        "Every minute idling here knocks three downstream ports off schedule."
       ]
     },
     "detentionReactions": [
-      "[TODO: TLV- detention reaction 1]",
-      "[TODO: TLV- detention reaction 2]"
+      "Clamps just killed our stoker window; three ports miss freight today.",
+      "Typical Pact bottleneck, turning a two-minute transit into a lost cycle.",
+      "Turn the bay heat up at least if you intend to stall us.",
+      "Transit Line dispatch will bill every late minute back to this gate."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: TLV- ClearedViolation callback 1]",
-        "[TODO: TLV- ClearedViolation callback 2]"
+        "Line dispatch clocked Booth 04 under par time last run; good work.",
+        "Other skiffs say you keep the queue moving without fuss.",
+        "Glad we drew Booth 04; our timetable needs a fast stamp."
       ],
       "RepeatedDetentions": [
-        "[TODO: TLV- RepeatedDetentions callback 1]",
-        "[TODO: TLV- RepeatedDetentions callback 2]"
+        "Tolvak dispatch flagged Booth 04 as the worst bottleneck on the ring.",
+        "Two of our skiffs missed windows because of your clamps, clerk.",
+        "Line schedulers are padding twenty minutes just for your booth now."
       ],
       "TookBribe": [
-        "[TODO: TLV- TookBribe callback 1]",
-        "[TODO: TLV- TookBribe callback 2]"
+        "Dispatch says a quick Scrip transfer buys express lanes at Booth 04.",
+        "Cheaper to pay your quiet fee than miss a jump slot, apparently.",
+        "Runners say your stamp moves twice as fast when Scrip lands."
       ]
     }
   },
   "KRW-": {
     "greetings": [
-      "[TODO: KRW- greeting 1]",
-      "[TODO: KRW- greeting 2]",
-      "[TODO: KRW- greeting 3]"
+      "Krushvak hull {shipName} at gate. Clear us.",
+      "{reg}, Gharok run. Do not waste our watch.",
+      "{shipName} holding. Stamp the slate, clerk.",
+      "Krushvak supply hull {reg}. Open the berth."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: KRW- TransponderMismatch excuse 1]",
-        "[TODO: KRW- TransponderMismatch excuse 2]"
+        "Battle salvage beacon off an older hull; Gharok command knows our name.",
+        "Signal tags are for clerks, our hull plate carries {reg} in iron.",
+        "Brown dwarf static chokes weak Pact receivers; read the slate instead."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: KRW- SpoofedWeaponsHot excuse 1]",
-        "[TODO: KRW- SpoofedWeaponsHot excuse 2]"
+        "Krushvak gun crews keep coils warm near Kordani patrols, count yourself lucky.",
+        "Tubes are unloaded, clerk; hot iron takes an hour to cool.",
+        "A warship without warm banks is target practice in this sector."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: KRW- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: KRW- FalsifiedOriginWaveform excuse 2]"
+        "We burned hard around a Kordani patrol off {origin} to avoid blood.",
+        "Gharok drives hit heavier than civilian coils; your strip reads weak.",
+        "Where Krushvak hulls patrol before {origin} is none of a tollbooth's business."
       ],
       "ExpiredRegistration": [
-        "[TODO: KRW- ExpiredRegistration excuse 1]",
-        "[TODO: KRW- ExpiredRegistration excuse 2]"
+        "We bled at the wormhole while Brengop clerks invented renewal fees.",
+        "Gharok charters stand until the hull cracks, not when ink fades.",
+        "Tell your factor to collect his date fee from our quartermaster."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: KRW- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: KRW- PrefixOrganizationMismatch excuse 2]"
+        "Clan haulers sail under War-Fleet prefix when carrying frontier iron.",
+        "Prize hull pressed into Gharok supply service; nobody bothered repainting ledgers.",
+        "One clan forged her, another crews her; Pact forms never fit us."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: KRW- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: KRW- PrefixSpeciesMismatch excuse 2]"
+        "Our war-captain takes no orders from toll clerks, so he put me on comms.",
+        "Union allies crew alongside Krushvak runs since the war; learn history.",
+        "I earned a bridge watch on Gharok; check my scars, not your chart."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: KRW- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: KRW- PrefixHullSilhouetteMismatch excuse 2]"
+        "Extra prow armour went on after the war; thin hulls die young.",
+        "Supply pods hang under the ribs; she is still Krushvak iron.",
+        "Brengop manuals draw parade ships, clerk, not working frontier hulls."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: KRW- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: KRW- UnexplainedCargoPowerDraw excuse 2]"
+        "Heavy-pressure racks for Gharok stores; unpowered seals buckle in light air.",
+        "Forge spares ride hot in containment; cut power and they slag.",
+        "What draws power in a Krushvak hold stays behind sealed bulkheads."
       ],
       "General": [
-        "[TODO: KRW- General excuse 1]",
-        "[TODO: KRW- General excuse 2]"
+        "Brengop bought a dead star and called it a border; open up.",
+        "Do not stall a Gharok crew over ink smudges, little clerk.",
+        "Clear the lane before tempers run hotter than our drive coils.",
+        "Paper does not hold a frontier; ships do, so let us pass."
       ]
     },
     "detentionReactions": [
-      "[TODO: KRW- detention reaction 1]",
-      "[TODO: KRW- detention reaction 2]"
+      "Steel clamps from a desk clerk; Kordani guards can try boarding us.",
+      "Lock the berth then, Gharok remembers every insult at this tollgate.",
+      "Coward's work, hiding behind booth glass to hold a Krushvak hull.",
+      "Pull your lever, clerk; your station needs our freight more than we do."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: KRW- ClearedViolation callback 1]",
-        "[TODO: KRW- ClearedViolation callback 2]"
+        "Gharok crews say Booth 04 has spine enough to wave warriors through.",
+        "Word at the frontier is you do not pester Krushvak hulls.",
+        "Another captain said you judged like a soldier, not a bookkeeper."
       ],
       "RepeatedDetentions": [
-        "[TODO: KRW- RepeatedDetentions callback 1]",
-        "[TODO: KRW- RepeatedDetentions callback 2]"
+        "Two Krushvak hulls clamped here; Gharok captains are naming your booth.",
+        "Keep locking down our supply runs and frontier patrols pull back.",
+        "Clerks who bait Krushvak crews rarely enjoy a quiet watch, officer."
       ],
       "TookBribe": [
-        "[TODO: KRW- TookBribe callback 1]",
-        "[TODO: KRW- TookBribe callback 2]"
+        "Haulers say Booth 04 takes tribute like any Brengop toll-collector.",
+        "Dishonourable work, selling stamps for Scrip, though convenient when hurried.",
+        "Word on Gharok lanes is coin opens your gate faster than honour."
       ]
     }
   },
   "HBR-": {
     "greetings": [
-      "[TODO: HBR- greeting 1]",
-      "[TODO: HBR- greeting 2]",
-      "[TODO: HBR- greeting 3]"
+      "Free vessel {shipName} holding. Requesting quiet transit.",
+      "{reg}, Hun-Borian hull. We await your check.",
+      "{shipName} holding position. Systems are peaceful.",
+      "Hun-Borian transit {reg}. Ready when you are."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: HBR- TransponderMismatch excuse 1]",
-        "[TODO: HBR- TransponderMismatch excuse 2]"
+        "Our hull was salvaged after the collapse; old codes linger in the frame.",
+        "Free communes buy whatever beacons traders will sell us, officer.",
+        "We changed call-signs to avoid patrols; the slate shows our true name."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: HBR- SpoofedWeaponsHot excuse 1]",
-        "[TODO: HBR- SpoofedWeaponsHot excuse 2]"
+        "Old turret relays fuse shut on salvage hulls; we carry no ammunition.",
+        "We laid down arms when the wormhole fell; your sensor reads wiring fault.",
+        "No Hun-Borian crew fires first, officer, that heat is an aging shunt."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: HBR- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: HBR- FalsifiedOriginWaveform excuse 2]"
+        "We curved wide of Kordani pickets outside {origin} to keep the peace.",
+        "Patrol corridors near {origin} stop our people twice; we took empty space.",
+        "Our navigator avoids warships even when it bends the warp trace."
       ],
       "ExpiredRegistration": [
-        "[TODO: HBR- ExpiredRegistration excuse 1]",
-        "[TODO: HBR- ExpiredRegistration excuse 2]"
+        "Few port registrars welcome Hun-Borian crews long enough to stamp renewals.",
+        "Our commune wired the fee twice; clerks misplace our filings often.",
+        "Stateless hulls wait last in every queue, officer, hence the date."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: HBR- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: HBR- PrefixOrganizationMismatch excuse 2]"
+        "A Free Trader friend lent his charter name so ports would fuel us.",
+        "Our registry was pieced together between two settlements; both are peaceful.",
+        "Few brokers insure HBR- hulls openly, so old titles remain."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: HBR- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: HBR- PrefixSpeciesMismatch excuse 2]"
+        "The Hun-Borian elder rests in high-gravity quarters aft; I fly outreach.",
+        "Sympathetic pilots sometimes take the comm chair near Kordani checkpoints.",
+        "I hold passage papers with the commune; they asked me to hail."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: HBR- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: HBR- PrefixHullSilhouetteMismatch excuse 2]"
+        "Hun-Borian hulls are rebuilt Free Trader frames braced for heavy deck loads.",
+        "High-gravity plating thickens the belly line compared to your reference chart.",
+        "We weld what we can afford; no shipyard builds to our spec."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: HBR- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: HBR- UnexplainedCargoPowerDraw excuse 2]"
+        "High-gravity deck plates draw steady power so our elders can stand.",
+        "Seed stock and medical coolers for our settlement, officer, nothing covert.",
+        "Heavy environmental pumps keep the hold livable on long crossings."
       ],
       "General": [
-        "[TODO: HBR- General excuse 1]",
-        "[TODO: HBR- General excuse 2]"
+        "We have no wish to linger under Kordani guns; please clear us.",
+        "Our people only seek quiet passage through this system, officer.",
+        "Judge the crew before you, not the old war on our name.",
+        "A small mercy on the paperwork spares a long night in holding."
       ]
     },
     "detentionReactions": [
-      "[TODO: HBR- detention reaction 1]",
-      "[TODO: HBR- detention reaction 2]"
+      "We will not resist the clamps, though Kordani cells are seldom kind.",
+      "Another gate, another cage; tell our families where {shipName} was held.",
+      "Engines are cold, officer, please keep armed boarding teams clear of elders.",
+      "We survived worse masters than Brengop clerks; we will wait."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: HBR- ClearedViolation callback 1]",
-        "[TODO: HBR- ClearedViolation callback 2]"
+        "Word among our settlements is Booth 04 treats Hun-Borians with decency.",
+        "An elder told us you let a worn hull pass in peace.",
+        "Quiet thanks travel far among our hulls, officer; we remember."
       ],
       "RepeatedDetentions": [
-        "[TODO: HBR- RepeatedDetentions callback 1]",
-        "[TODO: HBR- RepeatedDetentions callback 2]"
+        "Two Hun-Borian hulls vanished into holding at your booth this cycle.",
+        "Our communes warn captains to expect Kordani clamps at Booth 04.",
+        "Even free papers seem to carry little weight at your window."
       ],
       "TookBribe": [
-        "[TODO: HBR- TookBribe callback 1]",
-        "[TODO: HBR- TookBribe callback 2]"
+        "Traders told us Booth 04 asks quiet Scrip to look away.",
+        "Even mercy carries a tariff at a Brengop gate, we hear.",
+        "Communes pool spare Scrip when crossing booths like yours, officer."
       ]
     }
   },
   "GUV-": {
     "greetings": [
-      "[TODO: GUV- greeting 1]",
-      "[TODO: GUV- greeting 2]",
-      "[TODO: GUV- greeting 3]"
+      "Union vessel {shipName} requesting standard clearance.",
+      "{reg}, Galactic Union. We will comply fully.",
+      "Union transit holding. Proceed at your pace.",
+      "{shipName} holding. Documentation is in order."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: GUV- TransponderMismatch excuse 1]",
-        "[TODO: GUV- TransponderMismatch excuse 2]"
+        "Our transponder may not sync with Pact receivers. We can resend.",
+        "Union codes rotate for crew safety. The slate reflects our true registry.",
+        "I believe this is a protocol incompatibility, not a discrepancy. Please verify."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: GUV- SpoofedWeaponsHot excuse 1]",
-        "[TODO: GUV- SpoofedWeaponsHot excuse 2]"
+        "Our weapons are offline. Perhaps residual capacitor charge from transit.",
+        "We have no intention of provoking anyone here. The systems read cold.",
+        "A defensive capacitor may still be draining. We will cooperate with any check."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: GUV- FalsifiedOriginWaveform excuse 1]",
-        "[TODO: GUV- FalsifiedOriginWaveform excuse 2]"
+        "We avoided a Kordani patrol corridor near {origin}, as a courtesy.",
+        "Union routing is filed with our consulate. The trace may reflect a detour.",
+        "We would prefer not to discuss our route in detail. The declaration stands."
       ],
       "ExpiredRegistration": [
-        "[TODO: GUV- ExpiredRegistration excuse 1]",
-        "[TODO: GUV- ExpiredRegistration excuse 2]"
+        "Our renewal was submitted through diplomatic channels. Those move slowly.",
+        "Union registries do not always reach the rim promptly. We regret the delay.",
+        "The renewal is pending at the consulate. Could a note suffice?"
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: GUV- PrefixOrganizationMismatch excuse 1]",
-        "[TODO: GUV- PrefixOrganizationMismatch excuse 2]"
+        "This hull is on secondment from a member world. The Union prefix applies.",
+        "Member registries differ. I assure you the vessel answers to the Union.",
+        "There was a transfer between agencies. The paperwork is following, I am told."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: GUV- PrefixSpeciesMismatch excuse 1]",
-        "[TODO: GUV- PrefixSpeciesMismatch excuse 2]"
+        "I am a contracted pilot for the Union mission. My papers are aboard.",
+        "The Union employs non-member crew on the rim. It is not unusual.",
+        "Our captain is indisposed. I am authorised to speak for the vessel."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: GUV- PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: GUV- PrefixHullSilhouetteMismatch excuse 2]"
+        "This is a member-world design. Your manual may only list core hulls.",
+        "The vessel was refitted for civilian service. Its profile changed accordingly.",
+        "Union hulls vary by shipyard. I can transmit the specification."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: GUV- UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: GUV- UnexplainedCargoPowerDraw excuse 2]"
+        "Medical stores require power. They are humanitarian, not hazardous.",
+        "Sealed consular cargo. I am not permitted to describe its contents.",
+        "Climate-sensitive supplies for a relief station. Nothing more."
       ],
       "General": [
-        "[TODO: GUV- General excuse 1]",
-        "[TODO: GUV- General excuse 2]"
+        "We wish no trouble with the Pact. Please note the error and clear us.",
+        "The Union respects your border. We ask only the same courtesy.",
+        "This must be an administrative oversight. We will correct it on return.",
+        "We would rather not involve the Kordani. Can this be settled here?"
       ]
     },
     "detentionReactions": [
-      "[TODO: GUV- detention reaction 1]",
-      "[TODO: GUV- detention reaction 2]"
+      "We will comply. The consulate will be informed of this detention.",
+      "Understood. Please record that we did not resist.",
+      "This will be raised through proper channels, officer. Not with you.",
+      "Very well. I hope the Pact can explain this better than you."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: GUV- ClearedViolation callback 1]",
-        "[TODO: GUV- ClearedViolation callback 2]"
+        "We heard Booth 04 was reasonable with a Union hull. Thank you.",
+        "Our consulate noted your fairness recently. It is not forgotten.",
+        "A colleague said you showed discretion. We are grateful, quietly."
       ],
       "RepeatedDetentions": [
-        "[TODO: GUV- RepeatedDetentions callback 1]",
-        "[TODO: GUV- RepeatedDetentions callback 2]"
+        "Several Union hulls held here lately. The consulate is concerned.",
+        "Our detained crews report courteous treatment, at least. Still, it is noted.",
+        "Union traffic is being rerouted around Booth 04. Regrettably."
       ],
       "TookBribe": [
-        "[TODO: GUV- TookBribe callback 1]",
-        "[TODO: GUV- TookBribe callback 2]"
+        "We hear Booth 04 accepts payments. The Union will not be offering.",
+        "Rumours of paid clearances here concern us. We prefer the queue.",
+        "A booth that sells lanes cannot be trusted with borders, officer."
       ]
     }
   },
   "DEFAULT": {
     "greetings": [
-      "[TODO: DEFAULT greeting 1]",
-      "[TODO: DEFAULT greeting 2]",
-      "[TODO: DEFAULT greeting 3]"
+      "{shipName} holding position. Ready for customs.",
+      "Vessel {reg} inbound. Packet queued.",
+      "{shipName} at the buoy. Standing by.",
+      "{reg} holding lane. Run your check."
     ],
     "excuses": {
       "TransponderMismatch": [
-        "[TODO: DEFAULT TransponderMismatch excuse 1]",
-        "[TODO: DEFAULT TransponderMismatch excuse 2]"
+        "Brown dwarf static garbled the hull ping; match the slate instead.",
+        "Swapped that beacon relay in drydock last month; paperwork lags behind.",
+        "Local receiver drift is common on this ring, officer; check {reg}."
       ],
       "SpoofedWeaponsHot": [
-        "[TODO: DEFAULT SpoofedWeaponsHot excuse 1]",
-        "[TODO: DEFAULT SpoofedWeaponsHot excuse 2]"
+        "Board shows weapons safed here; must be residual bus heat.",
+        "Capacitors drain slowly on older hulls; nothing is armed.",
+        "Your probe is picking up shield shunt bleed, not live banks."
       ],
       "FalsifiedOriginWaveform": [
-        "[TODO: DEFAULT FalsifiedOriginWaveform excuse 1]",
-        "[TODO: DEFAULT FalsifiedOriginWaveform excuse 2]"
+        "We detoured off {origin} around debris; that always bends the strip.",
+        "Spectrometer coils run hot in this system; our logbook says {origin}.",
+        "Rough jump out of {origin} smeared the residue trace, officer."
       ],
       "ExpiredRegistration": [
-        "[TODO: DEFAULT ExpiredRegistration excuse 1]",
-        "[TODO: DEFAULT ExpiredRegistration excuse 2]"
+        "Renewal wire went out before launch; port clerks are weeks behind.",
+        "Long haul pushed us past the date; we renew at {destination}.",
+        "Filing fee is paid, the registrar just hasn't pushed the update."
       ],
       "PrefixOrganizationMismatch": [
-        "[TODO: DEFAULT PrefixOrganizationMismatch excuse 1]",
-        "[TODO: DEFAULT PrefixOrganizationMismatch excuse 2]"
+        "Hull changed charter mid-cycle and the title transfer is still pending.",
+        "Leased vessel running under a broker code; dispatch cleared it.",
+        "Old carrier name stayed on the slate after the buyout."
       ],
       "PrefixSpeciesMismatch": [
-        "[TODO: DEFAULT PrefixSpeciesMismatch excuse 1]",
-        "[TODO: DEFAULT PrefixSpeciesMismatch excuse 2]"
+        "Captain is off watch in the rack; relief officer speaking.",
+        "Port authority cleared a contract pilot for this leg.",
+        "Crew manifest updated at launch before the registry synced."
       ],
       "PrefixHullSilhouetteMismatch": [
-        "[TODO: DEFAULT PrefixHullSilhouetteMismatch excuse 1]",
-        "[TODO: DEFAULT PrefixHullSilhouetteMismatch excuse 2]"
+        "Drydock refit changed the outer framing; your manual shows stock trim.",
+        "Modular cargo pods throw off the silhouette check every gate.",
+        "Surplus hull conversion, officer; registry class on the slate is current."
       ],
       "UnexplainedCargoPowerDraw": [
-        "[TODO: DEFAULT UnexplainedCargoPowerDraw excuse 1]",
-        "[TODO: DEFAULT UnexplainedCargoPowerDraw excuse 2]"
+        "Refrigerated crates in the bay; unplugging them spoils the load.",
+        "Auxiliary heaters running aft to keep deck seals from stiffening.",
+        "Backup power cell trickle-charging in the hold rack, nothing unusual."
       ],
       "General": [
-        "[TODO: DEFAULT General excuse 1]",
-        "[TODO: DEFAULT General excuse 2]"
+        "Minor clerical snag out of {origin}; log a warning and clear us.",
+        "Holding fuel is tight in this lane, officer; cut us slack.",
+        "Port clerk rushed the departure packet; everything aboard is standard.",
+        "Note the discrepancy if you must, just keep the berth moving."
       ]
     },
     "detentionReactions": [
-      "[TODO: DEFAULT detention reaction 1]",
-      "[TODO: DEFAULT detention reaction 2]"
+      "Locking clamps over that; berth fees here will bleed us dry.",
+      "Understood, shutting drives down and logging a protest with port ops.",
+      "There goes our turnaround slot and half this run's pay.",
+      "Hard call, Booth 04; hope your supervisor reads the full slate."
     ],
     "recentCallbacks": {
       "ClearedViolation": [
-        "[TODO: DEFAULT ClearedViolation callback 1]",
-        "[TODO: DEFAULT ClearedViolation callback 2]"
+        "Dock chatter says Booth 04 doesn't clamp crews over minor typos.",
+        "Heard along the lane that your booth runs a fair watch.",
+        "Another skipper mentioned you kept traffic moving despite rough paperwork."
       ],
       "RepeatedDetentions": [
-        "[TODO: DEFAULT RepeatedDetentions callback 1]",
-        "[TODO: DEFAULT RepeatedDetentions callback 2]"
+        "Channel chatter says Booth 04 has been locking clamps all shift.",
+        "Two hulls detained here recently; crews are watching your window closely.",
+        "Word on the approach buoy is your booth gives zero leeway."
       ],
       "TookBribe": [
-        "[TODO: DEFAULT TookBribe callback 1]",
-        "[TODO: DEFAULT TookBribe callback 2]"
+        "Quiet word on the buoys says Scrip clears slates at Booth 04.",
+        "Crews say your window is open to practical fees when pressed.",
+        "Heard a modest transfer keeps clamps off at this berth."
       ]
     }
   }

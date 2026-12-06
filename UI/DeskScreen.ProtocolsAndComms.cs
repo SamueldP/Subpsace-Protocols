@@ -280,7 +280,8 @@ public sealed partial class DeskScreen
                 _gameState.Day2SuspectDetained,
                 _gameState.Day2SuspectRegistration,
                 _gameState.Day2SuspectDeclaredOrigin,
-                _config);
+                _config,
+                _gameState);
             for (int d = 0; d < day1Directive.Length; d++)
             {
                 AddSystemLogLine(day1Directive[d], d == 0 ? CommsTextTone.AmberPrimary : CommsTextTone.AmberDimmed);
@@ -292,13 +293,14 @@ public sealed partial class DeskScreen
             _gameState.Day2NixaHailCompleted = true;
             _gameState.SaveToDisk();
 
-            AddSystemLogLine("[SYS] CONSORTIUM HAIL CLOSED -- SPS PROBE ONLINE.", CommsTextTone.ClearanceTeal);
+            AddSystemLogLine("[SYS] CONSORTIUM HAIL CLOSED -- HULL SCANNER ONLINE.", CommsTextTone.ClearanceTeal);
             string[] day2Directive = Day2And3ScriptedDialogue.BuildDailyShiftDirectiveLines(
                 _gameState.Day,
                 _gameState.Day2SuspectDetained,
                 _gameState.Day2SuspectRegistration,
                 _gameState.Day2SuspectDeclaredOrigin,
-                _config);
+                _config,
+                _gameState);
             for (int d = 0; d < day2Directive.Length; d++)
             {
                 AddSystemLogLine(day2Directive[d], d == 0 ? CommsTextTone.AmberPrimary : CommsTextTone.AmberDimmed);
@@ -316,7 +318,8 @@ public sealed partial class DeskScreen
                 _gameState.Day2SuspectDetained,
                 _gameState.Day2SuspectRegistration,
                 _gameState.Day2SuspectDeclaredOrigin,
-                _config);
+                _config,
+                _gameState);
             for (int d = 0; d < day8Directive.Length; d++)
             {
                 AddSystemLogLine(day8Directive[d], d == 0 ? CommsTextTone.AmberPrimary : CommsTextTone.AmberDimmed);
@@ -334,7 +337,8 @@ public sealed partial class DeskScreen
                 _gameState.Day2SuspectDetained,
                 _gameState.Day2SuspectRegistration,
                 _gameState.Day2SuspectDeclaredOrigin,
-                _config);
+                _config,
+                _gameState);
             for (int d = 0; d < day15Directive.Length; d++)
             {
                 AddSystemLogLine(day15Directive[d], d == 0 ? CommsTextTone.AmberPrimary : CommsTextTone.AmberDimmed);
@@ -499,12 +503,12 @@ public sealed partial class DeskScreen
                 break;
 
             case ShipInfractionType.SpoofedWeaponsHot:
-                officerPrompt = "Your Data Slate claims weapons OFFLINE, yet SPS shows live power feeding forward mounts.";
+                officerPrompt = "Your Data Slate claims weapons OFFLINE, yet the Hull Scanner shows live power feeding forward mounts.";
                 captainExcuse = _activeShip.ConfrontationGuiltyExcuseWeapons;
                 break;
 
             case ShipInfractionType.UnexplainedCargoPowerDraw:
-                officerPrompt = "Your manifest declares an empty unpowered hold, yet SPS shows high-draw violet power in your cargo bay.";
+                officerPrompt = "Your manifest declares an empty unpowered hold, yet the Hull Scanner shows high-draw violet power in your cargo bay.";
                 captainExcuse = _activeShip.ConfrontationGuiltyExcuseCargoPower;
                 break;
 
@@ -539,50 +543,49 @@ public sealed partial class DeskScreen
                 break;
 
             case ShipInfractionType.StokerMassMismatch:
-                // TODO: USER DIALOGUE PASS
-                officerPrompt = $"Stellar Stoker anchor reads {_activeShip.GroundTruth.ActualMass:N0} T, exceeding your declared {_activeShip.Slate.DeclaredTonnage:N0} T.";
+                officerPrompt = $"Measured mass {_activeShip.GroundTruth.ActualMass:N0} T exceeds declared {_activeShip.Slate.DeclaredTonnage:N0} T."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = string.IsNullOrWhiteSpace(_activeShip.ConfrontationGuiltyExcuseMassMismatch)
-                    ? "Ballast trim must have run heavy. That scale's off!" // TODO: USER DIALOGUE PASS
+                    ? "Ballast trim runs heavy out of dock. Check the coil." // [AI-DRAFT] USER DIALOGUE PASS
                     : _activeShip.ConfrontationGuiltyExcuseMassMismatch;
                 break;
 
             case ShipInfractionType.PortraitFaceMismatch:
-                officerPrompt = "Live viewscreen feed does not match your slate holo photo."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Viewscreen does not match slate photo."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationGuiltyExcuseFaceMismatch;
                 break;
 
             case ShipInfractionType.CrudeCrayonForgedHolo:
-                officerPrompt = "Your slate holo-portrait is forged."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Slate holo-portrait is forged."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationGuiltyExcuseCrudeHolo;
                 break;
 
             case ShipInfractionType.SpoofedBrokenCamera:
-                officerPrompt = "Demand video feed."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Restore camera feed now."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationGuiltyExcuseSpoofedCamera;
                 break;
 
             case ShipInfractionType.UndeclaredBioContamination:
-                officerPrompt = "SPS shows active bio-contamination in your compartment."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Hull Scanner shows live bio-contamination in hold."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationExcuseBioContam;
                 break;
 
             case ShipInfractionType.MissingBioClearanceWafer:
-                officerPrompt = "Outbreak hull missing required Bio-Clearance wafer."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Outbreak vessel missing Bio-Clearance wafer."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationExcuseMissingBio;
                 break;
 
             case ShipInfractionType.ForgedBioClearanceWafer:
-                officerPrompt = "Your Bio-Clearance wafer seal or specimen is invalid."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Bio-Clearance seal or specimen invalid."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationExcuseBioForgery;
                 break;
 
             case ShipInfractionType.MissingTransitPass:
-                officerPrompt = "Required Brengop Transit Pass omitted from subspace bundle."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Required Brengop Transit Pass missing."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationExcuseMissingTransit;
                 break;
 
             case ShipInfractionType.ForgedTransitPass:
-                officerPrompt = "Your Brengop Transit Pass seal or endorsement is invalid."; // TODO: USER DIALOGUE PASS
+                officerPrompt = "Brengop Transit Pass seal invalid."; // [AI-DRAFT] USER DIALOGUE PASS
                 captainExcuse = _activeShip.ConfrontationExcuseTransitFault;
                 break;
 
@@ -1067,8 +1070,7 @@ public sealed partial class DeskScreen
                     _isTransmittingMissingWafer = true;
                     _missingWaferTransmitElapsed = 0f;
                     AudioHooks.Play("terminal_key_confirm");
-                    // TODO: USER DIALOGUE PASS
-                    EnqueueOfficerLine("SPS shows cargo power draw. Transmit your Cargo Manifest.", CommsTextTone.ClearanceTeal);
+                    EnqueueOfficerLine("Cargo power detected. Transmit Cargo Manifest.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
                     EnqueueCaptainLine(
                         $"CAPT: \"{_activeShip.HonestOmittedManifestReplyLine}\"",
                         CommsTextTone.AmberPrimary,
@@ -1123,10 +1125,9 @@ public sealed partial class DeskScreen
                 _noFaultTargetB = ReviewTarget.CargoManifestWafer;
                 _reviewStatusNote = "CARGO DRAW ACCOUNTED.";
                 AudioHooks.Play("terminal_key_confirm");
-                // TODO: USER DIALOGUE PASS
-                EnqueueOfficerLine("SPS reads active power in your hold.", CommsTextTone.ClearanceTeal);
-                EnqueueCaptainLine(
-                    "CAPT: \"Thermal coils on our declared freight—manifest checks out.\"",
+                EnqueueOfficerLine("Hold power active under declared manifest.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
+                EnqueueCaptainLine( // [AI-DRAFT] USER DIALOGUE PASS
+                    "CAPT: \"Cargo draw is logged and paid.\"",
                     CommsTextTone.AmberPrimary,
                     preDelaySeconds: 0.16f,
                     showReceivingIndicatorDuringPreDelay: true,
@@ -1155,8 +1156,7 @@ public sealed partial class DeskScreen
                     _isTransmittingMissingWafer = true;
                     _missingWaferTransmitElapsed = 0f;
                     AudioHooks.Play("terminal_key_confirm");
-                    // TODO: USER DIALOGUE PASS
-                    EnqueueOfficerLine("SPS detects live bio-matter. Transmit Bio-Clearance wafer.", CommsTextTone.ClearanceTeal);
+                    EnqueueOfficerLine("Biological trace in hold. Send Bio-Clearance.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
                     EnqueueCaptainLine(
                         $"CAPT: \"{_activeShip.HonestOmittedBioWaferReplyLine}\"",
                         CommsTextTone.AmberPrimary,
@@ -1201,10 +1201,9 @@ public sealed partial class DeskScreen
                 _noFaultTargetB = ReviewTarget.BioClearanceWafer;
                 _reviewStatusNote = "CHECK BIO WAFER.";
                 AudioHooks.Play("terminal_key_confirm");
-                // TODO: USER DIALOGUE PASS
-                EnqueueOfficerLine("SPS flags biological load in hold.", CommsTextTone.ClearanceTeal);
-                EnqueueCaptainLine(
-                    "CAPT: \"Declared specimen cargo—our Bio-Clearance wafer is on your desk.\"",
+                EnqueueOfficerLine("Biological cargo flagged in cargo bay.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
+                EnqueueCaptainLine( // [AI-DRAFT] USER DIALOGUE PASS
+                    "CAPT: \"Declared specimen. Bio-Clearance wafer transmitted.\"",
                     CommsTextTone.AmberPrimary,
                     preDelaySeconds: 0.16f,
                     showReceivingIndicatorDuringPreDelay: true,
@@ -1310,8 +1309,8 @@ public sealed partial class DeskScreen
                 {
                     _protocolReviewModeActive = false;
                     _reviewFirstSelection = ReviewTarget.None;
-                    _reviewStatusNote = "STATIC FEED -- SWEEP SPS.";
-                    AddSystemLogLine("[REVIEW] VIDEO FEED STATIC -- SWEEP BRIDGE/COMMS ARRAY ON SPS.", CommsTextTone.AmberPrimary);
+                    _reviewStatusNote = "STATIC FEED -- SWEEP SCANNER.";
+                    AddSystemLogLine("[REVIEW] VIDEO FEED STATIC -- SWEEP BRIDGE/COMMS ARRAY ON HULL SCANNER.", CommsTextTone.AmberPrimary);
                     AudioHooks.Play("terminal_key_click");
                 }
                 return;
@@ -1739,8 +1738,7 @@ public sealed partial class DeskScreen
                     _isTransmittingMissingWafer = true;
                     _missingWaferTransmitElapsed = 0f;
                     AudioHooks.Play("terminal_key_confirm");
-                    // TODO: USER DIALOGUE PASS
-                    EnqueueOfficerLine("Transmit your Bio-Clearance wafer.", CommsTextTone.ClearanceTeal);
+                    EnqueueOfficerLine("Transmit your Bio-Clearance wafer.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
                     EnqueueCaptainLine(
                         $"CAPT: \"{_activeShip.HonestOmittedBioWaferReplyLine}\"",
                         CommsTextTone.AmberPrimary,
@@ -1773,8 +1771,7 @@ public sealed partial class DeskScreen
                     _isTransmittingMissingWafer = true;
                     _missingWaferTransmitElapsed = 0f;
                     AudioHooks.Play("terminal_key_confirm");
-                    // TODO: USER DIALOGUE PASS
-                    EnqueueOfficerLine("Transmit your Brengop Transit Pass.", CommsTextTone.ClearanceTeal);
+                    EnqueueOfficerLine("Transmit your Brengop Transit Pass.", CommsTextTone.ClearanceTeal); // [AI-DRAFT] USER DIALOGUE PASS
                     EnqueueCaptainLine(
                         $"CAPT: \"{_activeShip.HonestOmittedTransitPassReplyLine}\"",
                         CommsTextTone.AmberPrimary,
@@ -1918,10 +1915,10 @@ public sealed partial class DeskScreen
             ReviewTarget.VisualSignalTransponderId => "RAW TRANSPONDER ID",
             ReviewTarget.TopHeaderCycle => "STATION CYCLE",
             ReviewTarget.ViewportShipHull => "VIEWPORT HULL",
-            ReviewTarget.SpsLensConduit => "SPS LENS CONDUIT",
+            ReviewTarget.SpsLensConduit => "SCANNER CONDUIT",
             ReviewTarget.WarpStripPaper => "WARP STRIP PAPER",
-            ReviewTarget.SpsMiniScreenHotWeapons => "SPS LOG: HOT WPN",
-            ReviewTarget.SpsMiniScreenCargoPower => "SPS LOG: CARGO PWR",
+            ReviewTarget.SpsMiniScreenHotWeapons => "SCAN LOG: HOT WPN",
+            ReviewTarget.SpsMiniScreenCargoPower => "SCAN LOG: CARGO PWR",
             ReviewTarget.ReferenceManualPrefixEntry => "MANUAL: SHIP REG",
             ReviewTarget.ReferenceManualSpeciesEntry => "MANUAL: SPECIES REG",
             ReviewTarget.ReferenceManualHullEntry => "MANUAL: HULL CHART",
@@ -1933,8 +1930,8 @@ public sealed partial class DeskScreen
             ReviewTarget.StokerMeasuredMassLed => "STOKER MEASURED LED",
             ReviewTarget.ViewscreenPortrait => "VIEWSCREEN FEED",
             ReviewTarget.DataSlateHoloPortrait => "SLATE HOLO PHOTO",
-            ReviewTarget.SpsMiniScreenCommsSpoof => "SPS LOG: SPOOFED COMMS",
-            ReviewTarget.SpsMiniScreenBioAnomaly => "SPS LOG: BIO-CONTAM",
+            ReviewTarget.SpsMiniScreenCommsSpoof => "SCAN LOG: SPOOFED COMMS",
+            ReviewTarget.SpsMiniScreenBioAnomaly => "SCAN LOG: BIO-CONTAM",
             ReviewTarget.BioClearanceWafer => "BIO-CLEARANCE WAFER",
             ReviewTarget.BioClearanceWaferReg => "BIO WAFER REG",
             ReviewTarget.BioClearanceWaferExpiry => "BIO WAFER EXPIRY",
