@@ -93,8 +93,33 @@ public sealed class ConfigFlags
     [JsonPropertyName("enableDenyTurnBack")]
     public bool EnableDenyTurnBack { get; set; } = false;
 
+    private bool _enableMorningLift = true;
+    private bool _hasExplicitEnableMorningLift;
+
+    [JsonPropertyName("enableMorningLift")]
+    public bool EnableMorningLift
+    {
+        get => _enableMorningLift;
+        set
+        {
+            _enableMorningLift = value;
+            _hasExplicitEnableMorningLift = true;
+        }
+    }
+
     [JsonPropertyName("enableMorningCorridor")]
-    public bool EnableMorningCorridor { get; set; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyEnableMorningCorridor
+    {
+        get => null;
+        set
+        {
+            if (!_hasExplicitEnableMorningLift && value.HasValue)
+            {
+                _enableMorningLift = value.Value;
+            }
+        }
+    }
 
     // Booth 04 Layout Mode (LayoutA_B1Baseline / LayoutB_B1Bubbles / LayoutC_VerticalSpine / LayoutD_B1SplitComms)
     private DeskLayoutMode _deskLayoutMode = DeskLayoutMode.LayoutA_B1Baseline;

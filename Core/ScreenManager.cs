@@ -5,7 +5,7 @@ namespace SubspaceProtocols.Core;
 public enum ScreenId
 {
     MainMenu = 0,
-    Corridor = 1,
+    CageLift = 1,
     Desk = 2,
     Quarters = 3,
     ArtTest = 4,
@@ -13,7 +13,7 @@ public enum ScreenId
 }
 
 /// <summary>
-/// Routes between MainMenu, Corridor, Desk, Quarters, and ArtTest screens,
+/// Routes between MainMenu, CageLift, Desk, Quarters, and ArtTest screens,
 /// ensuring clean OnExit / OnEnter lifecycle transitions and VRAM cache cleanup.
 /// </summary>
 public sealed class ScreenManager
@@ -22,7 +22,7 @@ public sealed class ScreenManager
     private IScreen? _activeScreen;
 
     public ScreenId CurrentScreenId { get; private set; } = ScreenId.MainMenu;
-    public ScreenId NextCorridorDestination { get; set; } = ScreenId.Desk;
+    public ScreenId NextLiftDestination { get; set; } = ScreenId.Desk;
 
     public void RegisterScreen(ScreenId id, IScreen screen)
     {
@@ -45,10 +45,10 @@ public sealed class ScreenManager
         _activeScreen.OnEnter();
     }
 
-    public void RouteViaCorridor(ScreenId destination)
+    public void RouteViaLift(ScreenId destination)
     {
-        NextCorridorDestination = destination;
-        SwitchTo(ScreenId.Corridor);
+        NextLiftDestination = destination;
+        SwitchTo(ScreenId.CageLift);
     }
 
     public void Update(float deltaTime, VirtualMouseState mouse)

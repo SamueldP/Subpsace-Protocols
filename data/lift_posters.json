@@ -1,0 +1,58 @@
+{
+  "posters": [
+    {
+      "id": "ftc_torn",
+      "assetKey": "posters/poster_01_ftc_torn.png",
+      "title": "FAR-LINE GATE THREE NOTICE",
+      "headline": "WELCOME ABOARD FAR-LINE GATE THREE.",
+      "body": "Connecting outer-rim freight lanes since 2144. Report berth transfer inquiries to Ring A Administration.",
+      "footer": "FAR-LINE TRANSIT CORP // PROPERTY TRANSFERRED",
+      "fallbackTheme": "FtcScraped"
+    },
+    {
+      "id": "bmc_productivity",
+      "assetKey": "posters/poster_02_bmc_productivity.png",
+      "title": "BRENGOP ASSET MANAGEMENT",
+      "headline": "IDLE LANES ARE UNCOLLECTED SCRIP.",
+      "body": "All provisional berth holders are reminded that shift throughput directly offsets lease principal.",
+      "footer": "FORM BMC-77 // ASSET MANAGEMENT",
+      "fallbackTheme": "BrengopYellow"
+    },
+    {
+      "id": "rift_flare",
+      "assetKey": "posters/poster_03_rift_flare.png",
+      "title": "ASTRO-NAV MAGNETIC ADVISORY",
+      "headline": "SOLAR FLARE WINDOW — OUTER BUOY COMM DELAYS EXPECTED.",
+      "body": "Magnetic surge along the Brown Dwarf rim. Remain clear of unshielded Deck 4 viewports during peak cycles.",
+      "footer": "ASTRO-NAV 03 // MAGNETIC ADVISORY",
+      "fallbackTheme": "FlareAmber"
+    },
+    {
+      "id": "kdf_chute_warning",
+      "assetKey": "posters/poster_04_kdf_chute_warning.png",
+      "title": "INTERNAL AFFAIRS NOTICE",
+      "headline": "UNREPORTED DECK 4 CONTACTS ARE TREASON.",
+      "body": "Unauthorised maintenance conduits, unregistered slates, and dead-drop chutes fall under Bulwark Pact Tribunal jurisdiction.",
+      "footer": "KDF-IA-11 // INTERNAL AFFAIRS",
+      "fallbackTheme": "KordaniRed"
+    },
+    {
+      "id": "stoker_brownout",
+      "assetKey": "posters/poster_05_stoker_brownout.png",
+      "title": "STOKER OPERATIONS NOTICE",
+      "headline": "CONSERVE RING B AUXILIARY CURRENT.",
+      "body": "Heavy mass-anchoring cycles may cause lighting dips and temporary hoistway pauses across lower habitat decks.",
+      "footer": "NOTICE #4490 // STOKER OPERATIONS",
+      "fallbackTheme": "AmberWarning"
+    },
+    {
+      "id": "kdf_security",
+      "assetKey": "posters/poster_06_kdf_security.png",
+      "title": "KORDANI SECURITY DIRECTIVE",
+      "headline": "A LAX STAMP INVITES ANOTHER BREACH.",
+      "body": "Gate clearance is a military instrument. Irregularities logged at Booth 04 are reviewed directly by Security Command.",
+      "footer": "DIRECTIVE KDF-04 // SECURITY COMMAND",
+      "fallbackTheme": "KordaniMonochrome"
+    }
+  ]
+}

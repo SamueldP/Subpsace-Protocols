@@ -610,9 +610,9 @@ public sealed class QuartersScreen : IScreen
                 }
 
                 AudioHooks.Play("bulkhead_door_lock");
-                if (_config.EnableMorningCorridor)
+                if (_config.EnableMorningLift)
                 {
-                    _screenManager.RouteViaCorridor(ScreenId.Desk);
+                    _screenManager.RouteViaLift(ScreenId.Desk);
                 }
                 else
                 {
@@ -1981,7 +1981,7 @@ public sealed class QuartersScreen : IScreen
 
         if (mouse.IsHit(DoorX, DoorY, DoorW, DoorH))
         {
-            tip = isMorning ? "DOOR // WALK TO BOOTH 04" : "DOOR // OFF WATCH";
+            tip = isMorning ? "START SHIFT // DECK 4 LIFT" : "DOOR // OFF WATCH";
             accent = isMorning ? Palette.ClearanceTeal : Palette.CrtAmberPrimary;
             anchorX = DoorX + DoorW / 2;
             anchorY = DoorY - 30;

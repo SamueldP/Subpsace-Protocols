@@ -9,21 +9,12 @@ namespace SubspaceProtocols.UI;
 /// <summary>
 /// Full interactive debug gallery for /design/08_Physical_Look accessible from Main Menu
 /// and via --art-test / F5 debug shortcut.
-/// Includes:
-/// - Tab 1 ([PORTRAITS &amp; SHIPS]): 14 species portraits, 4-seed compare, ShipRenderer V1/V2 &amp; SPS toggles.
-/// - Tab 2 ([CORRIDOR]): Procedural 16x32@3x Deck 4 Player Selector (with JSON persistence) &amp; Random NPC Lineup.
+/// Displays 14 species portraits, 4-seed compare, ShipRenderer V1/V2 &amp; SPS toggles.
 /// </summary>
-public sealed partial class ArtTestScreen : IScreen
+public sealed class ArtTestScreen : IScreen
 {
-    public enum ArtTestTab
-    {
-        PortraitsAndShips = 0,
-        Corridor = 1
-    }
-
     private readonly ScreenManager _screenManager;
     private readonly Core.ConfigFlags _config;
-    private ArtTestTab _activeTab = ArtTestTab.PortraitsAndShips;
 
     private Texture2D _cachedPortraitTex;
     private PortraitRenderOptions? _lastPortraitOptions;
@@ -120,8 +111,7 @@ public sealed partial class ArtTestScreen : IScreen
 
     public void OnEnter()
     {
-        InitializeCorridorTabState();
-        EnsureActiveTabTexturesUpToDate(forceRebuild: true);
+        EnsureCachedTexturesUpToDate(forceRebuild: true);
     }
 
     public void OnExit()
@@ -142,62 +132,9 @@ public sealed partial class ArtTestScreen : IScreen
             }
         }
 
-        if (_corridorSavedBannerTimer > 0f)
-        {
-            _corridorSavedBannerTimer = Math.Max(0f, _corridorSavedBannerTimer - deltaTime);
-        }
-
-        if (Raylib.IsKeyPressed(KeyboardKey.Tab))
-        {
-            SwitchTab(_activeTab == ArtTestTab.PortraitsAndShips
-                ? ArtTestTab.Corridor
-                : ArtTestTab.PortraitsAndShips);
-        }
-
-        if (_activeTab == ArtTestTab.Corridor)
-        {
-            HandleCorridorTabKeyboard();
-            HandleCorridorTabMouse(mouse);
-        }
-        else
-        {
-            HandleKeyboardShortcuts();
-            HandleMouseInput(mouse);
-        }
-
-        EnsureActiveTabTexturesUpToDate(forceRebuild: false);
-    }
-
-    private void SwitchTab(ArtTestTab nextTab)
-    {
-        if (_activeTab == nextTab)
-            return;
-
-        _activeTab = nextTab;
-        if (nextTab == ArtTestTab.Corridor)
-        {
-            UnloadPortraitsAndShipsTextures();
-            InitializeCorridorTabState();
-        }
-        else
-        {
-            UnloadCorridorTabTextures();
-        }
-
-        AudioHooks.Play("terminal_key_tab");
-        EnsureActiveTabTexturesUpToDate(forceRebuild: true);
-    }
-
-    private void EnsureActiveTabTexturesUpToDate(bool forceRebuild)
-    {
-        if (_activeTab == ArtTestTab.Corridor)
-        {
-            EnsureCorridorTabTexturesUpToDate(forceRebuild);
-        }
-        else
-        {
-            EnsureCachedTexturesUpToDate(forceRebuild);
-        }
+        HandleKeyboardShortcuts();
+        HandleMouseInput(mouse);
+        EnsureCachedTexturesUpToDate(forceRebuild: false);
     }
 
     private void HandleKeyboardShortcuts()
@@ -267,17 +204,7 @@ public sealed partial class ArtTestScreen : IScreen
         if (!mouse.LeftPressed)
             return;
 
-        // Top Header: Tab Switcher + Main Menu (1100, 6, 164, 28)
-        if (mouse.IsHit(12, 6, 196, 28))
-        {
-            SwitchTab(ArtTestTab.PortraitsAndShips);
-            return;
-        }
-        if (mouse.IsHit(214, 6, 148, 28))
-        {
-            SwitchTab(ArtTestTab.Corridor);
-            return;
-        }
+        // Top Header: Main Menu (1100, 6, 164, 28)
         if (mouse.IsHit(1100, 6, 164, 28))
         {
             AudioHooks.Play("terminal_key_confirm");
@@ -713,27 +640,18 @@ public sealed partial class ArtTestScreen : IScreen
         Raylib.ClearBackground(Palette.DeepSpaceVoid);
 
         // =====================================================================
-        // 1. TOP HEADER, TAB SWITCHER & LIVE VRAM TEXTURE TELEMETRY (1280x720)
+        // 1. TOP HEADER & LIVE VRAM TEXTURE TELEMETRY (1280x720)
         // =====================================================================
         Raylib.DrawRectangle(0, 0, Constants.VirtualWidth, 40, Palette.OutlineVoid);
         Raylib.DrawLine(0, 40, Constants.VirtualWidth, 40, Palette.WeatheredGunmetalEdge);
 
-        DrawToggleButton(mouse, 12, 6, 196, 28,
-            "[PORTRAITS & SHIPS]", _activeTab == ArtTestTab.PortraitsAndShips, Palette.CrtAmberPrimary);
-        DrawToggleButton(mouse, 214, 6, 148, 28,
-            "[CORRIDOR]", _activeTab == ArtTestTab.Corridor, Palette.ClearanceTeal);
+        UiText.Draw("PROCEDURAL ART TEST GALLERY // PORTRAITS & SHIPS", 16, 15, 10, Palette.CrtAmberPrimary);
 
         string vramText =
             $"VRAM TEX: {PixelBuffer.TotalActiveVramTextures} (PROC:{PixelBuffer.ActiveProceduralTextureCount} GEN:{PixelBuffer.TotalProceduralTexturesCreated} FREE:{PixelBuffer.TotalProceduralTexturesUnloaded})";
-        UiText.Draw(vramText, 382, 15, 10, Palette.ClearanceTeal);
+        UiText.Draw(vramText, 440, 15, 10, Palette.ClearanceTeal);
 
         DrawButton(mouse, 1100, 6, 164, 28, "MAIN MENU");
-
-        if (_activeTab == ArtTestTab.Corridor)
-        {
-            DrawCorridorTabVirtual(mouse);
-            return;
-        }
 
         // =====================================================================
         // 2. SEED & ANIMATION BAR (y = 52..88)
@@ -1101,7 +1019,6 @@ public sealed partial class ArtTestScreen : IScreen
     private void UnloadCachedTextures()
     {
         UnloadPortraitsAndShipsTextures();
-        UnloadCorridorTabTextures();
     }
 
     public void Unload()

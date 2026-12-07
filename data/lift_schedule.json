@@ -1,0 +1,250 @@
+{
+  "defaultLeftBasePosterId": "ftc_torn",
+  "brownoutStallPaLine": "Stoker surge detected. Hold position. Emergency lift brakes engaged.",
+  "reactivePaGroups": {
+    "day19_fallout": {
+      "chuteReportedToVorst": "Internal Security commends cooperative Deck 4 personnel. Sweeps continue on schedule.",
+      "acceptedNixaLedger": "Brengop Logistics reminds berth staff: priority Tier-Two lanes remain confidential.",
+      "guvTrustHigh": "Unauthorised signal bounce detected on Deck 4. Maintenance vents under review.",
+      "fallback": "Berth rent arrears over ninety Scrip trigger immediate Deck 6 reassignment."
+    },
+    "day24_fallout": {
+      "orlaImpounded": "Impound notice: independent hull FTV-309-C removed from Ring B registry.",
+      "kdfDominant": "Kordani Command assumes joint gate oversight at 06:00. Clear all corridors.",
+      "bmcHigh": "Brengop Transit Pass enforcement begins today. Unpaid tolls halt docking clamps.",
+      "fallback": "Universal Transit Pass directive active across all Docking Ring checkpoints."
+    },
+    "day27_endgame": {
+      "guvExtraction": "Deck 4 perimeter sealed. All off-duty maintenance personnel report for ID sweep.",
+      "kdfIronCollar": "Martial watch phase two active. Docking Ring security under Commander Vorst.",
+      "bmcBuyout": "Consortium audit delegation arriving Ring A. Maintain uninterrupted lane throughput.",
+      "fallback": "Month-end contract renewals process at 23:00. Berth 04 remains provisional."
+    }
+  },
+  "days": [
+    {
+      "day": 1,
+      "rightPosterId": "bmc_productivity",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": "Deck 4 water recyclers flush at 04:00. Expect metallic taste.",
+      "paRuleGroup": null
+    },
+    {
+      "day": 2,
+      "rightPosterId": "bmc_productivity",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 3,
+      "rightPosterId": "bmc_productivity",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 4,
+      "rightPosterId": "bmc_productivity",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": "Far-Line pension inquiries are permanently closed. Contact Brengop Asset Management.",
+      "paRuleGroup": null
+    },
+    {
+      "day": 5,
+      "rightPosterId": "bmc_productivity",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 6,
+      "rightPosterId": "bmc_productivity",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 7,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 8,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": "Outer buoy telemetry delayed by solar interference. Docking Ring operates normally.",
+      "paRuleGroup": null
+    },
+    {
+      "day": 9,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 10,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 11,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": null,
+      "shaftEvent": "Normal",
+      "paLine": "Unmarked transit pods on Deck 4 will be impounded without notice.",
+      "paRuleGroup": null
+    },
+    {
+      "day": 12,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 13,
+      "rightPosterId": "rift_flare",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 14,
+      "rightPosterId": "stoker_brownout",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 15,
+      "rightPosterId": "stoker_brownout",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": "Ring B auxiliary current capped at sixty percent. Report flickering conduits.",
+      "paRuleGroup": null
+    },
+    {
+      "day": 16,
+      "rightPosterId": "stoker_brownout",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 17,
+      "rightPosterId": "stoker_brownout",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 18,
+      "rightPosterId": "stoker_brownout",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 19,
+      "rightPosterId": "stoker_brownout",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": "day19_fallout"
+    },
+    {
+      "day": 20,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "Normal",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 21,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "QuarantineDeck",
+      "paLine": "Deck 2 cargo concourse sealed under Joint Bio-Protocol. Maintain forward clearance.",
+      "paRuleGroup": null
+    },
+    {
+      "day": 22,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "QuarantineDeck",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 23,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "QuarantineDeck",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 24,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "QuarantineDeck",
+      "paLine": null,
+      "paRuleGroup": "day24_fallout"
+    },
+    {
+      "day": 25,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "MartialLockdown",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 26,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "MartialLockdown",
+      "paLine": null,
+      "paRuleGroup": null
+    },
+    {
+      "day": 27,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "MartialLockdown",
+      "paLine": null,
+      "paRuleGroup": "day27_endgame"
+    },
+    {
+      "day": 28,
+      "rightPosterId": "kdf_security",
+      "leftOverpastePosterId": "kdf_chute_warning",
+      "shaftEvent": "MartialLockdown",
+      "paLine": null,
+      "paRuleGroup": null
+    }
+  ]
+}

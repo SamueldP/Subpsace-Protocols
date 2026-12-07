@@ -118,6 +118,42 @@ public static class AudioHooks
         AppendBounded(RecentEvents, soundId);
     }
 
+    public static void PlayLiftGateClose()
+    {
+        Play("lift_gate_close");
+        PlaySystemClip("lift_gate_close", 1.0f, 0.72f);
+    }
+
+    public static void PlayLiftMotorPulse()
+    {
+        Play("lift_motor_pulse");
+        PlaySystemClip("lift_motor_pulse", 1.0f, 0.36f);
+    }
+
+    public static void PlayLiftFloorTick()
+    {
+        Play("lift_floor_tick");
+        PlaySystemClip("lift_floor_tick", 1.0f, 0.55f);
+    }
+
+    public static void PlayLiftPaChime()
+    {
+        Play("lift_pa_chime");
+        PlaySystemClip("lift_pa_chime", 1.0f, 0.68f);
+    }
+
+    public static void PlayLiftBrownoutCut()
+    {
+        Play("lift_brownout_cut");
+        PlaySystemClip("lift_brownout_cut", 1.0f, 0.80f);
+    }
+
+    public static void PlayLiftGateOpen()
+    {
+        Play("lift_gate_open");
+        PlaySystemClip("lift_gate_open", 1.0f, 0.72f);
+    }
+
     public static void Initialize(
         bool headlessMode = false,
         string? voiceProfilesPathOverride = null,
@@ -148,8 +184,11 @@ public static class AudioHooks
             string commsDir = string.IsNullOrWhiteSpace(commsAudioDirOverride)
                 ? Path.Combine(AppContext.BaseDirectory, "assets", "audio", "comms")
                 : commsAudioDirOverride;
+            string? sfxDir = string.IsNullOrWhiteSpace(commsAudioDirOverride)
+                ? Path.Combine(AppContext.BaseDirectory, "assets", "audio", "sfx")
+                : null;
 
-            ScanAndLoadCommsAudio(commsDir);
+            ScanAndLoadCommsAudio(commsDir, sfxDir);
         }
         catch
         {
@@ -556,59 +595,104 @@ public static class AudioHooks
         Ensure("Tolvak", "Tolvak", 64, 0.96f, 1.10f, 0.05f, 0.85f);
     }
 
-    private static void ScanAndLoadCommsAudio(string commsDir)
+    private static void ScanAndLoadCommsAudio(string commsDir, string? sfxDir = null)
     {
-        if (string.IsNullOrWhiteSpace(commsDir) || !Directory.Exists(commsDir))
-            return;
-
-        string systemDir = Path.Combine(commsDir, "system");
-        if (Directory.Exists(systemDir))
+        if (!string.IsNullOrWhiteSpace(commsDir) && Directory.Exists(commsDir))
         {
-            string[] wavFiles = Directory.GetFiles(systemDir, "*.wav", SearchOption.TopDirectoryOnly);
-            Array.Sort(wavFiles, StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < wavFiles.Length; i++)
-            {
-                LoadedClipSlot? slot = TryLoadClipSlot(wavFiles[i]);
-                if (slot != null)
-                {
-                    string key = Path.GetFileNameWithoutExtension(wavFiles[i]);
-                    SystemClips[key] = slot;
-                }
-            }
-        }
+            string systemDir = Path.Combine(commsDir, "system");
+            LoadSystemClipsFromDirectory(systemDir);
 
-        string voicesDir = Path.Combine(commsDir, "voices");
-        if (Directory.Exists(voicesDir))
-        {
-            string[] bankDirs = Directory.GetDirectories(voicesDir);
-            Array.Sort(bankDirs, StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < bankDirs.Length; i++)
+            string voicesDir = Path.Combine(commsDir, "voices");
+            if (Directory.Exists(voicesDir))
             {
-                string bankName = Path.GetFileName(bankDirs[i]);
-                if (string.IsNullOrWhiteSpace(bankName))
-                    continue;
-
-                string[] wavFiles = Directory.GetFiles(bankDirs[i], "*.wav", SearchOption.TopDirectoryOnly);
-                Array.Sort(wavFiles, StringComparer.OrdinalIgnoreCase);
-                List<LoadedClipSlot> bankList = [];
-                for (int j = 0; j < wavFiles.Length; j++)
+                string[] bankDirs = Directory.GetDirectories(voicesDir);
+                Array.Sort(bankDirs, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < bankDirs.Length; i++)
                 {
-                    LoadedClipSlot? slot = TryLoadClipSlot(wavFiles[j]);
-                    if (slot != null)
+                    string bankName = Path.GetFileName(bankDirs[i]);
+                    if (string.IsNullOrWhiteSpace(bankName))
+                        continue;
+
+                    string[] wavFiles = Directory.GetFiles(bankDirs[i], "*.wav", SearchOption.TopDirectoryOnly);
+                    Array.Sort(wavFiles, StringComparer.OrdinalIgnoreCase);
+                    List<LoadedClipSlot> bankList = [];
+                    for (int j = 0; j < wavFiles.Length; j++)
                     {
-                        bankList.Add(slot);
+                        LoadedClipSlot? slot = TryLoadClipSlot(wavFiles[j]);
+                        if (slot != null)
+                        {
+                            bankList.Add(slot);
+                        }
+                    }
+
+                    if (bankList.Count > 0)
+                    {
+                        VoiceBankClips[bankName] = bankList;
                     }
                 }
-
-                if (bankList.Count > 0)
-                {
-                    VoiceBankClips[bankName] = bankList;
-                }
             }
         }
+
+        if (!string.IsNullOrWhiteSpace(sfxDir))
+        {
+            LoadSystemClipsFromDirectory(sfxDir);
+        }
+
+        RegisterLiftProceduralPlaceholders();
 
         ActiveSoundCount = LoadedBaseSounds.Count;
         ActiveSoundAliasCount = LoadedAliases.Count;
+    }
+
+    private static void LoadSystemClipsFromDirectory(string dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+            return;
+
+        string[] wavFiles = Directory.GetFiles(dir, "*.wav", SearchOption.TopDirectoryOnly);
+        Array.Sort(wavFiles, StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < wavFiles.Length; i++)
+        {
+            string key = Path.GetFileNameWithoutExtension(wavFiles[i]);
+            if (SystemClips.ContainsKey(key))
+                continue;
+
+            LoadedClipSlot? slot = TryLoadClipSlot(wavFiles[i]);
+            if (slot != null)
+            {
+                SystemClips[key] = slot;
+            }
+        }
+    }
+
+    private static readonly string[] LiftSynthKeys =
+    [
+        "lift_gate_close",
+        "lift_motor_pulse",
+        "lift_floor_tick",
+        "lift_pa_chime",
+        "lift_brownout_cut",
+        "lift_gate_open"
+    ];
+
+    private static void RegisterLiftProceduralPlaceholders()
+    {
+        if (!IsAudioDeviceInitialized)
+            return;
+
+        for (int i = 0; i < LiftSynthKeys.Length; i++)
+        {
+            string key = LiftSynthKeys[i];
+            if (SystemClips.ContainsKey(key))
+                continue;
+
+            byte[] wavBytes = BuildProceduralLiftWavBytes(key);
+            LoadedClipSlot? slot = TryLoadSynthClipSlot(wavBytes);
+            if (slot != null)
+            {
+                SystemClips[key] = slot;
+            }
+        }
     }
 
     private static LoadedClipSlot? TryLoadClipSlot(string wavPath)
@@ -619,29 +703,193 @@ public static class AudioHooks
             if (!Raylib.IsSoundReady(baseSound))
                 return null;
 
-            LoadedBaseSounds.Add(baseSound);
-            List<Sound> aliasList = new(AliasesPerClip);
-            for (int i = 0; i < AliasesPerClip; i++)
-            {
-                Sound alias = Raylib.LoadSoundAlias(baseSound);
-                if (Raylib.IsSoundReady(alias))
-                {
-                    aliasList.Add(alias);
-                    LoadedAliases.Add(alias);
-                }
-            }
-
-            return new LoadedClipSlot
-            {
-                BaseSound = baseSound,
-                Aliases = aliasList.ToArray(),
-                NextAliasIndex = 0
-            };
+            return RegisterLoadedSoundSlot(baseSound);
         }
         catch
         {
             return null;
         }
+    }
+
+    private static LoadedClipSlot? TryLoadSynthClipSlot(byte[] wavBytes)
+    {
+        if (wavBytes.Length <= 44)
+            return null;
+
+        try
+        {
+            Wave wave = Raylib.LoadWaveFromMemory(".wav", wavBytes);
+            if (!Raylib.IsWaveReady(wave))
+                return null;
+
+            Sound baseSound = Raylib.LoadSoundFromWave(wave);
+            Raylib.UnloadWave(wave);
+            if (!Raylib.IsSoundReady(baseSound))
+                return null;
+
+            return RegisterLoadedSoundSlot(baseSound);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static LoadedClipSlot RegisterLoadedSoundSlot(Sound baseSound)
+    {
+        LoadedBaseSounds.Add(baseSound);
+        List<Sound> aliasList = new(AliasesPerClip);
+        for (int i = 0; i < AliasesPerClip; i++)
+        {
+            Sound alias = Raylib.LoadSoundAlias(baseSound);
+            if (Raylib.IsSoundReady(alias))
+            {
+                aliasList.Add(alias);
+                LoadedAliases.Add(alias);
+            }
+        }
+
+        return new LoadedClipSlot
+        {
+            BaseSound = baseSound,
+            Aliases = aliasList.ToArray(),
+            NextAliasIndex = 0
+        };
+    }
+
+    internal static byte[] BuildProceduralLiftWavBytes(string key)
+    {
+        const int sampleRate = 22050;
+        float durationSec = key switch
+        {
+            "lift_floor_tick" => 0.085f,
+            "lift_pa_chime" => 0.34f,
+            "lift_motor_pulse" => 0.38f,
+            "lift_brownout_cut" => 0.42f,
+            _ => 0.22f
+        };
+
+        int sampleCount = Math.Max(256, (int)(sampleRate * durationSec));
+        byte[] buffer = new byte[44 + sampleCount * 2];
+
+        // RIFF/WAVE 16-bit mono PCM header
+        WriteAscii(buffer, 0, "RIFF");
+        WriteInt32Le(buffer, 4, 36 + sampleCount * 2);
+        WriteAscii(buffer, 8, "WAVE");
+        WriteAscii(buffer, 12, "fmt ");
+        WriteInt32Le(buffer, 16, 16);
+        WriteInt16Le(buffer, 20, 1); // PCM
+        WriteInt16Le(buffer, 22, 1); // Mono
+        WriteInt32Le(buffer, 24, sampleRate);
+        WriteInt32Le(buffer, 28, sampleRate * 2);
+        WriteInt16Le(buffer, 32, 2);
+        WriteInt16Le(buffer, 34, 16);
+        WriteAscii(buffer, 36, "data");
+        WriteInt32Le(buffer, 40, sampleCount * 2);
+
+        uint noiseState = 0x5A17E11Au;
+        double phaseA = 0.0;
+        double phaseB = 0.0;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = i / (float)sampleRate;
+            float u = i / (float)(sampleCount - 1);
+            noiseState ^= noiseState << 13;
+            noiseState ^= noiseState >> 17;
+            noiseState ^= noiseState << 5;
+            float noise = ((noiseState & 0xFFFF) / 32767.5f) - 1.0f;
+
+            float sample = 0f;
+            switch (key)
+            {
+                case "lift_gate_close":
+                {
+                    float env = MathF.Exp(-t * 16f);
+                    float latchBurst = t > 0.045f && t < 0.095f ? MathF.Exp(-(t - 0.045f) * 42f) : 0f;
+                    float thud = MathF.Sin(2f * MathF.PI * 82f * t) * env * 0.55f;
+                    float clack = (MathF.Sin(2f * MathF.PI * 235f * t) * 0.30f + noise * 0.35f) * latchBurst;
+                    sample = (thud + clack) * 0.65f;
+                    break;
+                }
+                case "lift_gate_open":
+                {
+                    float env = MathF.Exp(-t * 14f);
+                    float release = MathF.Sin(2f * MathF.PI * (145f + u * 95f) * t) * env * 0.45f;
+                    float click = (t < 0.045f ? noise * MathF.Exp(-t * 55f) * 0.35f : 0f);
+                    sample = (release + click) * 0.65f;
+                    break;
+                }
+                case "lift_motor_pulse":
+                {
+                    float fade = MathF.Sin(MathF.PI * u);
+                    float flutter = 0.72f + 0.28f * MathF.Sin(2f * MathF.PI * 7.5f * t);
+                    float hum = MathF.Sin(2f * MathF.PI * 56f * t) * 0.42f +
+                                MathF.Sin(2f * MathF.PI * 112f * t) * 0.16f +
+                                noise * 0.04f;
+                    sample = hum * fade * flutter * 0.50f;
+                    break;
+                }
+                case "lift_floor_tick":
+                {
+                    float env = MathF.Exp(-t * 48f);
+                    float ping = MathF.Sin(2f * MathF.PI * 760f * t) * 0.32f +
+                                 MathF.Sin(2f * MathF.PI * 190f * t) * 0.36f +
+                                 noise * 0.12f;
+                    sample = ping * env * 0.65f;
+                    break;
+                }
+                case "lift_pa_chime":
+                {
+                    double freq = u < 0.46f ? 440.0 : 330.0;
+                    double localT = u < 0.46f ? t : (t - durationSec * 0.46f);
+                    phaseA += freq / sampleRate;
+                    phaseB += (freq * 2.0) / sampleRate;
+                    float toneEnv = MathF.Min(1f, (float)localT / 0.012f) * MathF.Exp(-(float)localT * 9.5f);
+                    float tone = (float)(Math.Sin(2.0 * Math.PI * phaseA) * 0.55 + Math.Sin(2.0 * Math.PI * phaseB) * 0.15);
+                    sample = tone * toneEnv * 0.55f;
+                    break;
+                }
+                case "lift_brownout_cut":
+                {
+                    double freq = 210.0 * Math.Pow(0.20, u);
+                    phaseA += freq / sampleRate;
+                    float env = (1f - u) * (1f - 0.3f * u);
+                    float arc = t < 0.03f ? noise * 0.40f : noise * 0.06f;
+                    sample = ((float)Math.Sin(2.0 * Math.PI * phaseA) * 0.50f + arc) * env * 0.70f;
+                    break;
+                }
+            }
+
+            // Smooth tiny edge ramps to avoid speaker pops
+            float edge = MathF.Min(1f, MathF.Min(i / 48f, (sampleCount - 1 - i) / 64f));
+            short pcm = (short)Math.Clamp((int)(sample * edge * short.MaxValue), short.MinValue, short.MaxValue);
+            int offset = 44 + i * 2;
+            buffer[offset] = (byte)(pcm & 0xFF);
+            buffer[offset + 1] = (byte)((pcm >> 8) & 0xFF);
+        }
+
+        return buffer;
+    }
+
+    private static void WriteAscii(byte[] dst, int offset, string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+            dst[offset + i] = (byte)text[i];
+    }
+
+    private static void WriteInt32Le(byte[] dst, int offset, int value)
+    {
+        dst[offset] = (byte)(value & 0xFF);
+        dst[offset + 1] = (byte)((value >> 8) & 0xFF);
+        dst[offset + 2] = (byte)((value >> 16) & 0xFF);
+        dst[offset + 3] = (byte)((value >> 24) & 0xFF);
+    }
+
+    private static void WriteInt16Le(byte[] dst, int offset, short value)
+    {
+        dst[offset] = (byte)(value & 0xFF);
+        dst[offset + 1] = (byte)((value >> 8) & 0xFF);
     }
 
     private static void PlaySystemClip(string clipKey, float pitch, float volume)

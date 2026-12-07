@@ -34,7 +34,7 @@ Follow this runbook whenever building, verifying, or packaging `SubspaceProtocol
    ```powershell
    $rawHits = Get-ChildItem -Path Core,Data,Simulation,Procedural,Rendering,UI -Filter *.cs -Recurse | Where-Object { $_.Name -ne 'FontManager.cs' } | Select-String -Pattern 'Raylib\.DrawText\b|Raylib\.MeasureText\b'
    if ($rawHits) { Write-Error "Raw Raylib text call detected: $rawHits"; exit 1 }
-   $simRaylib = Get-ChildItem -Path Data,Simulation -Filter *.cs -Recurse | Select-String -Pattern 'Raylib_cs'
+   $simRaylib = Get-ChildItem -Path Data,Simulation -Filter *.cs -Recurse | Select-String -Pattern '^\s*using\s+Raylib_cs\b|\bRaylib_cs\.'
    if ($simRaylib) { Write-Error "Raylib_cs leaked into Data/Simulation layer: $simRaylib"; exit 1 }
    $d = "$env:USERPROFILE\.dotnet\dotnet.exe"
    & $d build -c Debug --nologo; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -59,7 +59,11 @@ Follow this runbook whenever building, verifying, or packaging `SubspaceProtocol
        }
    }
    powershell -ExecutionPolicy Bypass -File .\build_exe.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-   & '.\release\SubspaceProtocols_win-x64\SubspaceProtocols.exe' --smoke-test
+   $outLog = "$env:TEMP\subspace_exe_smoke_out.txt"
+   $errLog = "$env:TEMP\subspace_exe_smoke_err.txt"
+   $p = Start-Process -FilePath '.\release\SubspaceProtocols_win-x64\SubspaceProtocols.exe' -ArgumentList '--smoke-test' -RedirectStandardOutput $outLog -RedirectStandardError $errLog -Wait -PassThru -NoNewWindow
+   if ($p.ExitCode -ne 0) { Get-Content $errLog; exit $p.ExitCode }
+   Select-String -Path $outLog -Pattern '\[SMOKE' | ForEach-Object { $_.Line }
    ```
    Confirm `release\SubspaceProtocols_win-x64\SubspaceProtocols.exe`, `release\SubspaceProtocols_win-x64\data\config.json`, and `release\SubspaceProtocols_win-x64\assets\fonts\PixelOperatorMono-Bold.ttf` exist after packaging.
 

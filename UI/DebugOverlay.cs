@@ -238,7 +238,7 @@ public sealed class DebugOverlay
                 return true;
             }
 
-            // Row 7 (y = PanelY + 242): Screen Routing [MENU] [CORR] [DESK] [QTRS] [ART]
+            // Row 7 (y = PanelY + 242): Screen Routing [MENU] [CAGE LIFT] [DESK] [QUARTERS] [ART TEST]
             if (mouse.IsHit(PanelX + 8, PanelY + 242, 86, 20))
             {
                 _screenManager.SwitchTo(ScreenId.MainMenu);
@@ -248,7 +248,7 @@ public sealed class DebugOverlay
             if (mouse.IsHit(PanelX + 100, PanelY + 242, 86, 20))
             {
                 EnsureSandboxedIfLeavingMainMenu();
-                _screenManager.SwitchTo(ScreenId.Corridor);
+                _screenManager.RouteViaLift(ScreenId.Desk);
                 AudioHooks.Play("terminal_key_click");
                 return true;
             }
@@ -902,10 +902,10 @@ public sealed class DebugOverlay
             return true;
         }
 
-        // Build 5.5 Morning Corridor Walk Toggle (new row in Column 3)
+        // Build 7B Morning Lift Toggle (Column 3 row between Campaign Telemetry and Story / 6.0)
         if (mouse.IsHit(colX, PanelY + 462, colW, 20))
         {
-            _config.EnableMorningCorridor = !_config.EnableMorningCorridor;
+            _config.EnableMorningLift = !_config.EnableMorningLift;
             AudioHooks.Play("terminal_key_click");
             return true;
         }
@@ -959,6 +959,9 @@ public sealed class DebugOverlay
             _screenManager.SwitchTo(ScreenId.Quarters);
         AudioHooks.Play("terminal_key_confirm");
     }
+
+    internal static (int X, int Y) SmokeMorningLiftToggleCenter =>
+        (StageDColX + StageDColW / 2, PanelY + 462 + 10);
 
     internal static (int X, int Y) SmokeStoryButtonCenter(string id)
     {
@@ -1048,9 +1051,15 @@ public sealed class DebugOverlay
         if (!_config.EnableDebugMenu || !IsVisible)
             return false;
 
+        if (key == KeyboardKey.F2)
+        {
+            EnsureSandboxedIfLeavingMainMenu();
+            _screenManager.RouteViaLift(ScreenId.Desk);
+            return true;
+        }
+
         ScreenId? target = key switch
         {
-            KeyboardKey.F2 => ScreenId.Corridor,
             KeyboardKey.F3 => ScreenId.Desk,
             KeyboardKey.F4 => ScreenId.Quarters,
             KeyboardKey.F5 => ScreenId.ArtTest,
@@ -1320,7 +1329,7 @@ public sealed class DebugOverlay
 
         // Row 7: Screen Routing
         DrawDebugButton(mouse, PanelX + 8, PanelY + 242, 86, 20, "MENU", Palette.CrtAmberDimmed);
-        DrawDebugButton(mouse, PanelX + 100, PanelY + 242, 86, 20, "CORRIDOR", Palette.CrtAmberDimmed);
+        DrawDebugButton(mouse, PanelX + 100, PanelY + 242, 86, 20, "CAGE LIFT", Palette.CrtAmberDimmed);
         DrawDebugButton(mouse, PanelX + 192, PanelY + 242, 86, 20, "DESK", Palette.CrtAmberDimmed);
         DrawDebugButton(mouse, PanelX + 284, PanelY + 242, 86, 20, "QUARTERS", Palette.CrtAmberDimmed);
         DrawDebugButton(mouse, PanelX + 376, PanelY + 242, 84, 20, "ART TEST", Palette.CrtAmberDimmed);
@@ -1607,8 +1616,8 @@ public sealed class DebugOverlay
             PanelY + 462,
             colW,
             20,
-            _config.EnableMorningCorridor ? "CORRIDOR WALK: ON" : "CORRIDOR WALK: OFF",
-            _config.EnableMorningCorridor,
+            _config.EnableMorningLift ? "MORNING LIFT: ON" : "MORNING LIFT: OFF",
+            _config.EnableMorningLift,
             Palette.ClearanceTeal);
 
         // Build 6.0 Story Debug Controls

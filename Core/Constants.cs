@@ -8,18 +8,11 @@ public static class Constants
     public const int DefaultWindowWidth = 1280;
     public const int DefaultWindowHeight = 720;
 
-    // Static Aspect-Ratio Sub-Views
-    public const int CorridorWidth = 1280;
-    public const int CorridorHeight = 548; // 21:9 Walk-to-Work Corridor Strip inside 1280x720
-
     // Procedural Buffer Grids
     public const int PortraitWidth = 64;
     public const int PortraitHeight = 64;
     public const int ShipWidth = 120;
     public const int ShipHeight = 56;
-    public const int CorridorSpriteWidth = 16;
-    public const int CorridorSpriteHeight = 32;
-    public const int CorridorSpritePreviewScale = 3;
 
     // Shift Timing & Station Cycle Calendar (CYC YYYY.MM)
     public const float ShiftDurationSeconds = 270.0f; // Stage 4 baseline fallback

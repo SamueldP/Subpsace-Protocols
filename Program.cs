@@ -107,10 +107,10 @@ public static class Program
         DebugOverlay debugOverlay = new(screenManager, gameState, config, devDebug, openContextRules);
 
         IntroScreen introScreen = new(screenManager, devDebug);
-        CorridorScreen corridorScreen = new(screenManager, gameState, config);
+        CageLiftScreen cageLiftScreen = new(screenManager, gameState, config, devDebug);
         screenManager.RegisterScreen(ScreenId.MainMenu, new MainMenuScreen(screenManager, gameState, config, devDebug));
         screenManager.RegisterScreen(ScreenId.Intro, introScreen);
-        screenManager.RegisterScreen(ScreenId.Corridor, corridorScreen);
+        screenManager.RegisterScreen(ScreenId.CageLift, cageLiftScreen);
         DeskScreen deskScreen = new(
             screenManager,
             gameState,
@@ -139,7 +139,7 @@ public static class Program
         [
             ScreenId.MainMenu,
             ScreenId.Intro,
-            ScreenId.Corridor,
+            ScreenId.CageLift,
             ScreenId.Desk,
             ScreenId.Quarters,
             ScreenId.ArtTest
@@ -161,23 +161,23 @@ public static class Program
 
             // Priority ESC routing:
             // 1. Tutorial Card dismisses cleanly if open
-            // 2. If Quarters 5-Tab Terminal / Modal / Chute / Vent popup OR Desk Unlock-Day Modal Note is open, ESC closes it first!
-            // 3. Otherwise ESC toggles the in-game Pause Menu on Desk, Ledger, Corridor, Evening/Morning Quarters (never closing app)
+            // 2. If Cage Lift poster modal, Quarters 5-Tab Terminal/Modal/Chute/Vent popup, OR Desk Unlock-Day Modal Note is open, ESC closes it first!
+            // 3. Otherwise ESC toggles the in-game Pause Menu on Desk, Ledger, CageLift, Evening/Morning Quarters (never closing app)
             bool tutorialConsumed = !pauseMenu.IsOpen && tutorialOverlay.HandleInput(mouse);
-            bool corridorEscapeConsumed = !tutorialConsumed && !pauseMenu.IsOpen &&
-                                          screenManager.CurrentScreenId == ScreenId.Corridor &&
-                                          Raylib.IsKeyPressed(KeyboardKey.Escape) &&
-                                          corridorScreen.TryConsumeEscape();
-            bool quartersEscapeConsumed = !tutorialConsumed && !corridorEscapeConsumed && !pauseMenu.IsOpen &&
+            bool liftEscapeConsumed = !tutorialConsumed && !pauseMenu.IsOpen &&
+                                      screenManager.CurrentScreenId == ScreenId.CageLift &&
+                                      Raylib.IsKeyPressed(KeyboardKey.Escape) &&
+                                      cageLiftScreen.TryConsumeEscape();
+            bool quartersEscapeConsumed = !tutorialConsumed && !liftEscapeConsumed && !pauseMenu.IsOpen &&
                                           screenManager.CurrentScreenId == ScreenId.Quarters &&
                                           Raylib.IsKeyPressed(KeyboardKey.Escape) &&
                                           quartersScreen.TryConsumeEscape();
-            bool deskEscapeConsumed = !tutorialConsumed && !corridorEscapeConsumed && !quartersEscapeConsumed && !pauseMenu.IsOpen &&
+            bool deskEscapeConsumed = !tutorialConsumed && !liftEscapeConsumed && !quartersEscapeConsumed && !pauseMenu.IsOpen &&
                                       screenManager.CurrentScreenId == ScreenId.Desk &&
                                       Raylib.IsKeyPressed(KeyboardKey.Escape) &&
                                       deskScreen.TryConsumeEscape();
-            bool paused = !tutorialConsumed && !corridorEscapeConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && pauseMenu.HandleInput(mouse);
-            bool debugConsumed = !paused && !tutorialConsumed && !corridorEscapeConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && debugOverlay.HandleInput(mouse);
+            bool paused = !tutorialConsumed && !liftEscapeConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && pauseMenu.HandleInput(mouse);
+            bool debugConsumed = !paused && !tutorialConsumed && !liftEscapeConsumed && !quartersEscapeConsumed && !deskEscapeConsumed && debugOverlay.HandleInput(mouse);
 
             VirtualMouseState screenMouse = (paused || tutorialConsumed || debugConsumed)
                 ? mouse with { IsInsideViewport = false, LeftPressed = false, LeftDown = false, LeftReleased = false, RightPressed = false, WheelMove = 0f }
@@ -343,7 +343,7 @@ public static class Program
                         screenManager,
                         deskScreen,
                         quartersScreen,
-                        corridorScreen,
+                        cageLiftScreen,
                         tutorialOverlay,
                         pauseMenu,
                         debugOverlay,
@@ -395,7 +395,7 @@ public static class Program
                         screenManager,
                         deskScreen,
                         quartersScreen,
-                        corridorScreen,
+                        cageLiftScreen,
                         tutorialOverlay,
                         pauseMenu,
                         debugOverlay,
@@ -412,6 +412,18 @@ public static class Program
                         debugOverlay,
                         gameState,
                         config);
+                    RunBuild7BVerificationSuite(
+                        virtualCanvas,
+                        screenManager,
+                        deskScreen,
+                        quartersScreen,
+                        cageLiftScreen,
+                        tutorialOverlay,
+                        pauseMenu,
+                        debugOverlay,
+                        gameState,
+                        config,
+                        devDebug);
 
                     if (!string.IsNullOrWhiteSpace(dumpFramesDir))
                     {
@@ -2142,7 +2154,7 @@ public static class Program
 
             quartersScreen.Terminal.Close();
 
-            // Clicking Quarters Door now routes cleanly via Corridor -> Desk
+            // Clicking Quarters Door now routes cleanly via CageLift -> Desk
             quartersScreen.Update(0.016f, new VirtualMouseState
             {
                 X = 16 + 40,
@@ -2151,10 +2163,10 @@ public static class Program
                 LeftPressed = true,
                 Scale = 1.0f
             });
-            if (screenManager.CurrentScreenId != ScreenId.Corridor ||
-                screenManager.NextCorridorDestination != ScreenId.Desk)
+            if (screenManager.CurrentScreenId != ScreenId.CageLift ||
+                screenManager.NextLiftDestination != ScreenId.Desk)
             {
-                throw new InvalidOperationException("Quarters Door failed to transition to Corridor -> Desk after reading Brengop email.");
+                throw new InvalidOperationException("Quarters Door failed to transition to CageLift -> Desk after reading Brengop email.");
             }
 
             // 2. Day >= 2 backward compatibility: CopyFrom & AdvanceToDay(2) default Day1BrengopEmailRead & Day1VorstHailCompleted to true
@@ -3143,14 +3155,15 @@ public static class Program
         RenderAndSave("18_kordani_berth_audit.png");
         quartersScreen.SmokeCloseSubOverlays();
 
-        // 20. Dynamic 21:9 Walk-to-Work Corridor (with Stoker Brownout + Kordani Patrol visual variations)
+        // 20. Deck 4 Cage Lift (with Stoker Brownout Stall on Day 16+)
         gameState.EndingFlags["Fail_SecurityDetainment"] = false;
+        gameState.Day = 16;
         gameState.SecurityStrikes = 2;
         gameState.NextDayPowerBrownout = true;
-        screenManager.NextCorridorDestination = ScreenId.Desk;
-        screenManager.SwitchTo(ScreenId.Corridor);
-        screenManager.Update(0.80f, idleMouse);
-        RenderAndSave("19_corridor_stoker_brownout.png");
+        screenManager.NextLiftDestination = ScreenId.Desk;
+        screenManager.SwitchTo(ScreenId.CageLift);
+        screenManager.Update(3.25f, idleMouse);
+        RenderAndSave("19_cage_lift_brownout_stall.png");
 
         // 21. Desk with Contraband Lap Pocket peeking items & Blank Data Slate Port-Swap in Slate Bus
         gameState.Day3PreShiftHailCompleted = true;
@@ -3763,109 +3776,9 @@ public static class Program
                     throw new InvalidOperationException($"Deterministic RunSeed queue parity failed at slot {i}.");
             }
 
-            // 5. CorridorSpriteRenderer & data/corridor_sprites.json verification
-            CorridorSpritesConfig diskCorridorCfg = CorridorSpritesConfig.Load();
-            if (diskCorridorCfg.LockedPlayerCharacter.Seed <= 0 ||
-                !diskCorridorCfg.NpcProceduralConfig.ProceduralEnabled ||
-                diskCorridorCfg.NpcProceduralConfig.RoleWeights.Count == 0 ||
-                diskCorridorCfg.NpcProceduralConfig.AllowedSpecies.Count < 10)
-            {
-                throw new InvalidOperationException("data/corridor_sprites.json failed default structure check.");
-            }
-
-            Directory.CreateDirectory(tempDir);
-            string tempJsonPath = Path.Combine(tempDir, "corridor_sprites_test.json");
-            CorridorSpritesConfig testCfg = CorridorSpritesConfig.Load();
-            testCfg.LockedPlayerCharacter.Seed = 9182;
-            if (!testCfg.SaveAtomic(tempJsonPath))
-                throw new InvalidOperationException("CorridorSpritesConfig.SaveAtomic failed.");
-            if (Directory.GetFiles(tempDir, "*.tmp.*").Length != 0)
-                throw new InvalidOperationException("CorridorSpritesConfig.SaveAtomic left lingering .tmp files.");
-            CorridorSpritesConfig reloaded = CorridorSpritesConfig.Load(tempJsonPath);
-            if (reloaded.LockedPlayerCharacter.Seed != 9182)
-                throw new InvalidOperationException($"CorridorSpritesConfig atomic round-trip mismatch: expected 9182, got {reloaded.LockedPlayerCharacter.Seed}.");
-
-            // Check CorridorSpriteRenderer across all 5 roles & 12 species + Idle vs Walk frames + Left/Right facing
-            foreach (CorridorSpriteRole role in Enum.GetValues<CorridorSpriteRole>())
-            {
-                PortraitSpecies roleSpecies = role switch
-                {
-                    CorridorSpriteRole.KordaniSentry => PortraitSpecies.Kordani,
-                    CorridorSpriteRole.BrengopClerk => PortraitSpecies.Brengop,
-                    _ => PortraitSpecies.Human
-                };
-
-                PixelBuffer idleR = CorridorSpriteRenderer.RenderBuffer(new CorridorSpriteRenderOptions
-                {
-                    Seed = 4041,
-                    Species = roleSpecies,
-                    Role = role,
-                    Facing = CorridorFacing.Right,
-                    AnimMode = CorridorAnimMode.Idle
-                });
-                PixelBuffer walk0R = CorridorSpriteRenderer.RenderBuffer(new CorridorSpriteRenderOptions
-                {
-                    Seed = 4041,
-                    Species = roleSpecies,
-                    Role = role,
-                    Facing = CorridorFacing.Right,
-                    AnimMode = CorridorAnimMode.Walk,
-                    WalkFrame = 0
-                });
-                PixelBuffer walk2R = CorridorSpriteRenderer.RenderBuffer(new CorridorSpriteRenderOptions
-                {
-                    Seed = 4041,
-                    Species = roleSpecies,
-                    Role = role,
-                    Facing = CorridorFacing.Right,
-                    AnimMode = CorridorAnimMode.Walk,
-                    WalkFrame = 2
-                });
-                PixelBuffer idleL = CorridorSpriteRenderer.RenderBuffer(new CorridorSpriteRenderOptions
-                {
-                    Seed = 4041,
-                    Species = roleSpecies,
-                    Role = role,
-                    Facing = CorridorFacing.Left,
-                    AnimMode = CorridorAnimMode.Idle
-                });
-
-                if (idleR.Width != Constants.CorridorSpriteWidth || idleR.Height != Constants.CorridorSpriteHeight ||
-                    CountNonNullPixels(idleR) < 60 ||
-                    CountDifferingPixels(idleR, walk0R) < 6 ||
-                    CountDifferingPixels(walk0R, walk2R) < 6 ||
-                    CountDifferingPixels(idleR, idleL) < 10)
-                {
-                    throw new InvalidOperationException($"CorridorSpriteRenderer frame/facing check failed for role {role}.");
-                }
-            }
-
-            foreach (PortraitSpecies sp in PortraitRenderer.AllActiveSpecies)
-            {
-                PixelBuffer spBuf = CorridorSpriteRenderer.RenderBuffer(new CorridorSpriteRenderOptions
-                {
-                    Seed = 5150,
-                    Species = sp,
-                    Role = CorridorSpriteRole.OffDutyCaptain,
-                    Facing = CorridorFacing.Right,
-                    AnimMode = CorridorAnimMode.Idle
-                });
-                if (CountNonNullPixels(spBuf) < 55)
-                    throw new InvalidOperationException($"CorridorSpriteRenderer produced sparse buffer for species {sp}.");
-                Texture2D spTex = spBuf.ToTexture2D();
-                PixelBuffer.UnloadTexture(ref spTex);
-            }
-
-            // 6. ArtTestScreen [CORRIDOR] Tab render & strict VRAM unload check
+            // 5. ArtTestScreen render & strict VRAM unload check
             screenManager.SwitchTo(ScreenId.ArtTest);
-            artTestScreen.SmokeSwitchToCorridorTab();
-            artTestScreen.SmokeStepPlayerCandidate(1);
-            if (!artTestScreen.SmokeSaveLockedPlayerToPath(tempJsonPath))
-                throw new InvalidOperationException("ArtTestScreen [CORRIDOR] tab SaveAtomic failed.");
-
-            var cMetrics = artTestScreen.SmokeGetCorridorTabMetrics();
-            if (!cMetrics.HasPlayerTex || cMetrics.NpcCount != 6 || cMetrics.LoadedNpcSprites != 6)
-                throw new InvalidOperationException($"ArtTestScreen [CORRIDOR] tab texture metrics mismatch: {cMetrics}.");
+            artTestScreen.Update(0.016f, idle);
 
             canvas.BeginVirtualDraw();
             screenManager.DrawVirtual(idle);
@@ -3873,7 +3786,7 @@ public static class Program
 
             screenManager.UnloadAllScreens();
             if (PixelBuffer.ActiveProceduralTextureCount != 0)
-                throw new InvalidOperationException($"Expected 0 active procedural textures after unloading ArtTestScreen [CORRIDOR], found {PixelBuffer.ActiveProceduralTextureCount}.");
+                throw new InvalidOperationException($"Expected 0 active procedural textures after unloading ArtTestScreen, found {PixelBuffer.ActiveProceduralTextureCount}.");
         }
         finally
         {
@@ -4836,7 +4749,7 @@ public static class Program
         ScreenManager screenManager,
         DeskScreen deskScreen,
         QuartersScreen quartersScreen,
-        CorridorScreen corridorScreen,
+        CageLiftScreen cageLiftScreen,
         TutorialOverlay tutorialOverlay,
         PauseMenuOverlay pauseMenu,
         DebugOverlay debugOverlay,
@@ -5010,29 +4923,33 @@ public static class Program
                 }
             }
 
-            // 5. Corridor Organic Irregular Power-Sag Dips (0.8s-1.8s gaps + 0.15s-0.45s bursts)
+            // 5. Cage Lift Brownout Stall on NextDayPowerBrownout (9.35s stall + PA)
             {
                 gameState.NextDayPowerBrownout = true;
-                screenManager.SwitchTo(ScreenId.Corridor);
-                VirtualMouseState corrMouse = new() { X = 640, Y = 360, IsInsideViewport = true, Scale = 1.0f };
-                bool sawSagBurst = false;
-                for (int step = 0; step < 30 && screenManager.CurrentScreenId == ScreenId.Corridor; step++)
+                screenManager.NextLiftDestination = ScreenId.Desk;
+                screenManager.SwitchTo(ScreenId.CageLift);
+                VirtualMouseState liftMouse = new() { X = 640, Y = 360, IsInsideViewport = true, Scale = 1.0f };
+                if (!cageLiftScreen.CurrentRidePlan.IsBrownoutStall ||
+                    MathF.Abs(cageLiftScreen.TotalDurationSeconds - CageLiftScreen.BrownoutDurationSeconds) > 0.01f)
                 {
-                    corridorScreen.Update(0.08f, corrMouse);
-                    if (corridorScreen.LastSampledSagGapSeconds is < 0.799f or > 1.801f)
-                        throw new InvalidOperationException($"Corridor sag gap out of [0.8, 1.8]s range: {corridorScreen.LastSampledSagGapSeconds}.");
-                    if (corridorScreen.IsPowerSagBurstActive)
+                    throw new InvalidOperationException("NextDayPowerBrownout did not configure CageLiftScreen for 9.35s BrownoutStall.");
+                }
+
+                bool sawStallPa = false;
+                for (int step = 0; step < 30 && screenManager.CurrentScreenId == ScreenId.CageLift; step++)
+                {
+                    cageLiftScreen.Update(0.20f, liftMouse);
+                    if (cageLiftScreen.IsPaBroadcasting &&
+                        cageLiftScreen.ActivePaCaptionText.Contains("Stoker surge detected", StringComparison.Ordinal))
                     {
-                        sawSagBurst = true;
-                        if (corridorScreen.LastSampledSagBurstDurationSeconds is < 0.149f or > 0.451f)
-                            throw new InvalidOperationException($"Corridor sag burst out of [0.15, 0.45]s range: {corridorScreen.LastSampledSagBurstDurationSeconds}.");
+                        sawStallPa = true;
                     }
                     canvas.BeginVirtualDraw();
-                    corridorScreen.DrawVirtual(corrMouse);
+                    cageLiftScreen.DrawVirtual(liftMouse);
                     canvas.EndVirtualDrawAndBlit();
                 }
-                if (!sawSagBurst)
-                    throw new InvalidOperationException("Corridor organic power-sag state machine never triggered a burst within 2.4s.");
+                if (!sawStallPa)
+                    throw new InvalidOperationException("CageLiftScreen brownout stall did not trigger emergency brake PA broadcast.");
             }
 
             // 6. Day 15+ Pause [?] Guide Exact Percentages & F1 Dev Controls (Rows 20-23)
@@ -5094,7 +5011,7 @@ public static class Program
             // 7. Full DeskScreen Build 5.2 interactive verification (Premature Wafer Wipe [RE-TRANSMIT], Day 15 Foreman Hail, Stoker LED/Dial/Review, 3-State Brownouts & GPU pixel proof)
             deskScreen.SmokeVerifyBuild52DeskFeatures(canvas, screenManager, pauseMenu, config, devDebug);
 
-            Console.WriteLine("[SMOKE 5.2] PASS: Premature Wafer Wipe [RE-TRANSMIT], Day 15 Stellar Stoker Dual-Readout & Shared Calibration, Foreman Hail, Overload +0-Strike Audit, 3-State Brownouts, Organic Corridor Sag & Pocket Upgrade 3 verified.");
+            Console.WriteLine("[SMOKE 5.2] PASS: Premature Wafer Wipe [RE-TRANSMIT], Day 15 Stellar Stoker Dual-Readout & Shared Calibration, Foreman Hail, Overload +0-Strike Audit, 3-State Brownouts, Lift Brownout Stall & Pocket Upgrade 3 verified.");
         }
         finally
         {
@@ -5595,7 +5512,7 @@ public static class Program
         ScreenManager screenManager,
         DeskScreen deskScreen,
         QuartersScreen quartersScreen,
-        CorridorScreen corridorScreen,
+        CageLiftScreen cageLiftScreen,
         TutorialOverlay tutorialOverlay,
         PauseMenuOverlay pauseMenu,
         DebugOverlay debugOverlay,
@@ -5603,14 +5520,14 @@ public static class Program
         Core.ConfigFlags config,
         DevDebugState devDebug)
     {
-        Console.WriteLine("[SMOKE 5.5] Verifying Plain-English labels, Pocket Memo Slate, Intro CRT overhaul, Main Menu animations, Sector Map header, and Morning Corridor...");
+        Console.WriteLine("[SMOKE 5.5] Verifying Plain-English labels, Pocket Memo Slate, Intro CRT overhaul, Main Menu animations, Sector Map header, and Deck 4 Morning Lift...");
         bool prevSuppress = gameState.SuppressDiskPersistence;
         string? savedSaveDirOverride = GameState.SaveDirectoryOverride;
         string tempSaveDir = Path.Combine(Path.GetTempPath(), $"subspace_smoke55_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempSaveDir);
         GameState.SaveDirectoryOverride = tempSaveDir;
         gameState.SuppressDiskPersistence = true;
-        bool prevCorridorEnabled = config.EnableMorningCorridor;
+        bool prevLiftEnabled = config.EnableMorningLift;
         int prevFontOffset = FontManager.FontSizeOffset;
         string prevNotesPreset = FontManager.ActiveNotesPresetName;
 
@@ -5619,7 +5536,7 @@ public static class Program
             tutorialOverlay.ForceCloseSilent();
             pauseMenu.Close();
             debugOverlay.IsVisible = false;
-            config.EnableMorningCorridor = true;
+            config.EnableMorningLift = true;
 
             // 1. Plain-English labels & Hunger/Scanner-Aim Clarity
             if (TerminalOverlay.TabSpecs[2].Label != "SUPPLIES")
@@ -5746,55 +5663,60 @@ public static class Program
             }
             FontManager.SetFontSizeOffset(prevFontOffset);
 
-            // 6. Morning Corridor Walk, 4 zones, posters/barks JSON, skip on Day > 1, and evening direct transition
+            // 6. Mandatory Deck 4 Cage Lift Transit (Door -> CageLift -> 6.25s arrival hold -> click [ENTER BOOTH 04] to Desk; EnableMorningLift=false bypass; Evening clock-out skips Lift)
             gameState.ResetForNewSave(1);
             gameState.Day = 2;
             gameState.QuartersPhase = QuartersPhase.Morning;
-            screenManager.RouteViaCorridor(ScreenId.Desk);
-            if (screenManager.CurrentScreenId != ScreenId.Corridor)
-                throw new InvalidOperationException("Morning RouteViaCorridor did not enter ScreenId.Corridor.");
-
-            if (corridorScreen.LoadedWallPosters.Count == 0)
-                throw new InvalidOperationException("CorridorScreen loaded zero posters from corridor_posters.json.");
-            CorridorBarkDatabase barkDb = CorridorBarkDatabase.Load();
-            string sampleBark = barkDb.PickBarkForRole(gameState, config, CorridorSpriteRole.Deck4Laborer, 0);
-            if (string.IsNullOrWhiteSpace(sampleBark) || sampleBark.Length >= 100)
-                throw new InvalidOperationException("CorridorBarkDatabase PickBarkForRole invalid or >= 100 chars.");
-            if (barkDb.Barks.Values.SelectMany(m => m.Values).SelectMany(l => l).Any(b => b.Length >= 100))
-                throw new InvalidOperationException("CorridorBarkDatabase contains a bark >= 100 chars.");
-
-            foreach (CorridorScreen.CorridorZoneSpec zone in CorridorScreen.Zones)
-            {
-                corridorScreen.SmokeSetPlayerWorldX((zone.StartX + zone.EndX) * 0.5f);
-                if (corridorScreen.ActiveZoneIndex != zone.ZoneIndex ||
-                    !string.Equals(corridorScreen.ActiveThoughtText, zone.ThoughtText, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException($"Corridor zone {zone.ZoneIndex} failed thought trigger.");
-                }
-            }
-            if (corridorScreen.TriggeredZoneIndices.Count != 4)
-                throw new InvalidOperationException($"Expected 4 triggered corridor zones, got {corridorScreen.TriggeredZoneIndices.Count}.");
+            screenManager.SwitchTo(ScreenId.Quarters);
+            quartersScreen.Update(0.016f, new VirtualMouseState { X = 80, Y = 500, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (screenManager.CurrentScreenId != ScreenId.CageLift)
+                throw new InvalidOperationException("Morning Quarters door click did not route via CageLiftScreen.");
 
             canvas.BeginVirtualDraw();
             screenManager.DrawVirtual(default);
             canvas.EndVirtualDrawAndBlit();
 
-            // Day 2 Escape skips to Desk
-            if (!corridorScreen.TryConsumeEscape() || screenManager.CurrentScreenId != ScreenId.Desk)
-                throw new InvalidOperationException("Day 2 Escape in Corridor did not skip cleanly to Desk.");
+            // Clicking neutral space does NOT skip the mandatory ride
+            cageLiftScreen.Update(0.50f, new VirtualMouseState { X = 640, Y = 360, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (screenManager.CurrentScreenId != ScreenId.CageLift)
+                throw new InvalidOperationException("CageLiftScreen must not skip on neutral click.");
 
-            // Disable EnableMorningCorridor -> Morning Door click goes straight to Desk
-            config.EnableMorningCorridor = false;
+            // After 6.25s climb & door open, CageLift holds at Deck 1 until [ENTER BOOTH 04] is clicked
+            for (int step = 0; step < 35 && !cageLiftScreen.IsArrivedAndGateOpen; step++)
+            {
+                cageLiftScreen.Update(0.20f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+            }
+            if (!cageLiftScreen.IsArrivedAndGateOpen || screenManager.CurrentScreenId != ScreenId.CageLift)
+                throw new InvalidOperationException("CageLiftScreen must arrive at Deck 1 after 6.25s and wait for manual [ENTER BOOTH 04] click.");
+
+            canvas.BeginVirtualDraw();
+            screenManager.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+
+            var enterBoothBtn = cageLiftScreen.EnterBoothButtonRect;
+            cageLiftScreen.Update(0.016f, new VirtualMouseState
+            {
+                X = enterBoothBtn.X + enterBoothBtn.W / 2,
+                Y = enterBoothBtn.Y + enterBoothBtn.H / 2,
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            });
+            if (screenManager.CurrentScreenId != ScreenId.Desk)
+                throw new InvalidOperationException("Clicking [ENTER BOOTH 04] after CageLift doors open did not transition to Desk.");
+
+            // EnableMorningLift == false bypasses directly to Desk
+            config.EnableMorningLift = false;
             gameState.ResetForNewSave(1);
             gameState.Day = 2;
             gameState.QuartersPhase = QuartersPhase.Morning;
             screenManager.SwitchTo(ScreenId.Quarters);
             quartersScreen.Update(0.016f, new VirtualMouseState { X = 80, Y = 500, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
             if (screenManager.CurrentScreenId != ScreenId.Desk)
-                throw new InvalidOperationException("Disabling EnableMorningCorridor did not bypass Corridor to Desk.");
+                throw new InvalidOperationException("Disabling EnableMorningLift did not bypass CageLift to Desk.");
+            config.EnableMorningLift = true;
 
-            // Evening clock-out skips Corridor even when EnableMorningCorridor == true
-            config.EnableMorningCorridor = true;
+            // Evening clock-out goes directly to Quarters (never CageLift)
             screenManager.SwitchTo(ScreenId.Desk);
             deskScreen.SmokeStageClockOutLedger();
             deskScreen.Update(0.016f, new VirtualMouseState
@@ -5806,13 +5728,13 @@ public static class Program
                 Scale = 1.0f
             });
             if (screenManager.CurrentScreenId != ScreenId.Quarters)
-                throw new InvalidOperationException($"Evening clock-out must go directly to Quarters (never Corridor), got {screenManager.CurrentScreenId}.");
+                throw new InvalidOperationException($"Evening clock-out must go directly to Quarters (never CageLift), got {screenManager.CurrentScreenId}.");
 
-            Console.WriteLine("[SMOKE 5.5] PASS: Plain-English labels, Hunger/Scanner status, Dark Pocket Memo Slate, 5-Card Intro CRT overhaul, Main Menu animations, Sector Map header, and Morning Corridor Walk verified.");
+            Console.WriteLine("[SMOKE 5.5] PASS: Plain-English labels, Hunger/Scanner status, Dark Pocket Memo Slate, 5-Card Intro CRT overhaul, Main Menu animations, Sector Map header, and Deck 4 Cage Lift verified.");
         }
         finally
         {
-            config.EnableMorningCorridor = prevCorridorEnabled;
+            config.EnableMorningLift = prevLiftEnabled;
             FontManager.SetFontSizeOffset(prevFontOffset);
             FontManager.SetActiveNotesPreset(prevNotesPreset);
             debugOverlay.IsVisible = false;
@@ -5846,12 +5768,10 @@ public static class Program
         int prevFontOffset = FontManager.FontSizeOffset;
         string prevNotesPreset = FontManager.ActiveNotesPresetName;
         string prevUiPreset = FontManager.ActivePresetName;
-        bool prevCorridorEnabled = config.EnableMorningCorridor;
         string tempSaveDir = Path.Combine(Path.GetTempPath(), $"subspace_b60_verify_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempSaveDir);
         GameState.SaveDirectoryOverride = tempSaveDir;
         gameState.SuppressDiskPersistence = false;
-        config.EnableMorningCorridor = false;
 
         try
         {
@@ -6294,7 +6214,6 @@ public static class Program
         }
         finally
         {
-            config.EnableMorningCorridor = prevCorridorEnabled;
             FontManager.SetFontSizeOffset(prevFontOffset);
             FontManager.SetActiveNotesPreset(prevNotesPreset);
             FontManager.SetActivePreset(prevUiPreset);
@@ -6309,6 +6228,447 @@ public static class Program
             if (Directory.Exists(tempSaveDir))
             {
                 try { Directory.Delete(tempSaveDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    private static void RunBuild7BVerificationSuite(
+        VirtualCanvas canvas,
+        ScreenManager screenManager,
+        DeskScreen deskScreen,
+        QuartersScreen quartersScreen,
+        CageLiftScreen cageLiftScreen,
+        TutorialOverlay tutorialOverlay,
+        PauseMenuOverlay pauseMenu,
+        DebugOverlay debugOverlay,
+        GameState gameState,
+        Core.ConfigFlags config,
+        DevDebugState devDebug)
+    {
+        bool prevSuppress = gameState.SuppressDiskPersistence;
+        bool prevMorningLift = config.EnableMorningLift;
+        DebugBrownoutForceMode prevBrownoutForce = devDebug.BrownoutForceMode;
+        int prevFontOffset = FontManager.FontSizeOffset;
+        string prevUiPreset = FontManager.ActivePresetName;
+        string tempDir = Path.Combine(Path.GetTempPath(), $"subspace_b7b_verify_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        gameState.SuppressDiskPersistence = true;
+
+        try
+        {
+            tutorialOverlay.ForceCloseSilent();
+            pauseMenu.Close();
+            debugOverlay.IsVisible = false;
+            devDebug.BrownoutForceMode = DebugBrownoutForceMode.Auto;
+            config.EnableMorningLift = true;
+
+            // 1. Validate data/lift_posters.json (6 posters) & data/lift_schedule.json (28 days)
+            LiftPosterDatabase posterDb = LiftPosterDatabase.Load();
+            LiftScheduleDatabase scheduleDb = LiftScheduleDatabase.Load();
+
+            string[] expectedPosterIds =
+            [
+                "ftc_torn",
+                "bmc_productivity",
+                "rift_flare",
+                "kdf_chute_warning",
+                "stoker_brownout",
+                "kdf_security"
+            ];
+            if (posterDb.Posters.Count != 6)
+                throw new InvalidOperationException($"Expected 6 posters in lift_posters.json, found {posterDb.Posters.Count}.");
+
+            foreach (string pid in expectedPosterIds)
+            {
+                LiftPosterEntry? p = posterDb.FindById(pid);
+                if (p == null ||
+                    string.IsNullOrWhiteSpace(p.AssetKey) ||
+                    string.IsNullOrWhiteSpace(p.Headline) ||
+                    string.IsNullOrWhiteSpace(p.Body) ||
+                    string.IsNullOrWhiteSpace(p.Footer))
+                {
+                    throw new InvalidOperationException($"Poster '{pid}' missing required fields in lift_posters.json.");
+                }
+                if (p.Headline.Contains("[TODO", StringComparison.OrdinalIgnoreCase) ||
+                    p.Body.Contains("[TODO", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Poster '{pid}' leaked [TODO] tag.");
+                }
+            }
+
+            if (scheduleDb.Days.Count != 28)
+                throw new InvalidOperationException($"Expected 28 days in lift_schedule.json, found {scheduleDb.Days.Count}.");
+
+            int[] expectedScheduledPaDays = [1, 4, 8, 11, 15, 19, 21, 24, 27];
+            for (int d = 1; d <= 28; d++)
+            {
+                LiftDayScheduleEntry entry = scheduleDb.GetEntryForDay(d);
+                if (posterDb.FindById(entry.RightPosterId) == null)
+                    throw new InvalidOperationException($"Day {d} references unknown rightPosterId '{entry.RightPosterId}'.");
+                if (!string.IsNullOrEmpty(entry.LeftOverpastePosterId) && posterDb.FindById(entry.LeftOverpastePosterId) == null)
+                    throw new InvalidOperationException($"Day {d} references unknown leftOverpastePosterId '{entry.LeftOverpastePosterId}'.");
+
+                string expectedRight = d <= 6 ? "bmc_productivity"
+                    : d <= 13 ? "rift_flare"
+                    : d <= 19 ? "stoker_brownout"
+                    : "kdf_security";
+                if (!string.Equals(entry.RightPosterId, expectedRight, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Day {d} rightPosterId mismatch: expected '{expectedRight}', got '{entry.RightPosterId}'.");
+
+                string? expectedOverpaste = d >= 12 ? "kdf_chute_warning" : null;
+                if (!string.Equals(entry.LeftOverpastePosterId, expectedOverpaste, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Day {d} leftOverpastePosterId mismatch: expected '{expectedOverpaste}', got '{entry.LeftOverpastePosterId}'.");
+
+                bool shouldHavePa = expectedScheduledPaDays.Contains(d);
+                bool hasPa = !string.IsNullOrWhiteSpace(entry.PaLine) || !string.IsNullOrWhiteSpace(entry.PaRuleGroup);
+                if (shouldHavePa != hasPa)
+                    throw new InvalidOperationException($"Day {d} PA presence mismatch (expected {shouldHavePa}, got {hasPa}).");
+            }
+
+            // 2. Legacy enableMorningCorridor JSON migration + F1 MORNING LIFT toggle
+            string legacyCfgPath = Path.Combine(tempDir, "legacy_config.json");
+            File.WriteAllText(legacyCfgPath, "{\"enableMorningCorridor\": false}");
+            Core.ConfigFlags legacyLoaded = Core.ConfigFlags.LoadFromPath(legacyCfgPath);
+            if (legacyLoaded.EnableMorningLift)
+                throw new InvalidOperationException("Legacy enableMorningCorridor: false did not migrate to EnableMorningLift == false.");
+
+            debugOverlay.IsVisible = true;
+            var (liftTogX, liftTogY) = DebugOverlay.SmokeMorningLiftToggleCenter;
+            debugOverlay.HandleInput(new VirtualMouseState { X = liftTogX, Y = liftTogY, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (config.EnableMorningLift)
+                throw new InvalidOperationException("F1 Debug MORNING LIFT toggle did not disable EnableMorningLift.");
+            debugOverlay.HandleInput(new VirtualMouseState { X = liftTogX, Y = liftTogY, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!config.EnableMorningLift)
+                throw new InvalidOperationException("F1 Debug MORNING LIFT toggle did not re-enable EnableMorningLift.");
+            debugOverlay.IsVisible = false;
+
+            static void ClickEnterBooth(CageLiftScreen lift, ScreenManager sm)
+            {
+                if (!lift.IsArrivedAndGateOpen || sm.CurrentScreenId != ScreenId.CageLift)
+                    throw new InvalidOperationException("Expected CageLiftScreen parked at Deck 1 before clicking [ENTER BOOTH 04].");
+
+                var eb = lift.EnterBoothButtonRect;
+                lift.Update(0.016f, new VirtualMouseState
+                {
+                    X = eb.X + eb.W / 2,
+                    Y = eb.Y + eb.H / 2,
+                    IsInsideViewport = true,
+                    LeftPressed = true,
+                    Scale = 1.0f
+                });
+                if (sm.CurrentScreenId != ScreenId.Desk)
+                    throw new InvalidOperationException("Clicking [ENTER BOOTH 04] did not transition into DeskScreen.");
+            }
+
+            // 3. Day 1: ftc_torn + bmc_productivity, active PA, floor ticks 04->01, 6.25s arrival hold + manual [ENTER BOOTH 04] click
+            AudioHooks.ClearEventHistory();
+            gameState.ResetForNewSave(1);
+            gameState.Day = 1;
+            gameState.NextDayPowerBrownout = false;
+            screenManager.NextLiftDestination = ScreenId.Desk;
+            screenManager.SwitchTo(ScreenId.CageLift);
+
+            if (cageLiftScreen.CurrentRidePlan.LeftBasePoster?.Id != "ftc_torn" ||
+                cageLiftScreen.CurrentRidePlan.HasLeftOverpaste ||
+                cageLiftScreen.CurrentRidePlan.RightPoster?.Id != "bmc_productivity" ||
+                MathF.Abs(cageLiftScreen.TotalDurationSeconds - CageLiftScreen.NormalDurationSeconds) > 0.01f)
+            {
+                throw new InvalidOperationException("Day 1 CageLift plan mismatch.");
+            }
+
+            // Clicking [ENTER BOOTH 04] coordinates early during ascent must NOT enter Booth 04
+            cageLiftScreen.Update(1.00f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+            var earlyBtn = cageLiftScreen.EnterBoothButtonRect;
+            cageLiftScreen.Update(0.016f, new VirtualMouseState
+            {
+                X = earlyBtn.X + earlyBtn.W / 2,
+                Y = earlyBtn.Y + earlyBtn.H / 2,
+                IsInsideViewport = true,
+                LeftPressed = true,
+                Scale = 1.0f
+            });
+            if (cageLiftScreen.IsArrivedAndGateOpen || screenManager.CurrentScreenId != ScreenId.CageLift)
+                throw new InvalidOperationException("Clicking Enter Booth coordinates before doors open must not skip the lift ride.");
+
+            bool sawDay1Pa = false;
+            for (int i = 0; i < 70 && !cageLiftScreen.IsArrivedAndGateOpen; i++)
+            {
+                cageLiftScreen.Update(0.10f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+                if (cageLiftScreen.IsPaBroadcasting &&
+                    cageLiftScreen.ActivePaCaptionText.Contains("water recyclers flush", StringComparison.Ordinal))
+                {
+                    sawDay1Pa = true;
+                }
+                canvas.BeginVirtualDraw();
+                cageLiftScreen.DrawVirtual(default);
+                canvas.EndVirtualDrawAndBlit();
+            }
+            if (!sawDay1Pa ||
+                !cageLiftScreen.IsArrivedAndGateOpen ||
+                screenManager.CurrentScreenId != ScreenId.CageLift ||
+                !AudioHooks.LoggedEvents.Contains("lift_gate_close") ||
+                !AudioHooks.LoggedEvents.Contains("lift_pa_chime") ||
+                !AudioHooks.LoggedEvents.Contains("lift_motor_pulse") ||
+                !AudioHooks.LoggedEvents.Contains("lift_floor_tick") ||
+                !AudioHooks.LoggedEvents.Contains("lift_gate_open"))
+            {
+                throw new InvalidOperationException("Day 1 CageLift did not hold at arrival after playing expected audio hooks and PA broadcast.");
+            }
+
+            // Stress-render [ENTER BOOTH 04] CTA across font offsets -2, 0, +3
+            foreach (int off in new[] { -2, 0, 3 })
+            {
+                FontManager.SetFontSizeOffset(off);
+                canvas.BeginVirtualDraw();
+                cageLiftScreen.DrawVirtual(new VirtualMouseState
+                {
+                    X = earlyBtn.X + earlyBtn.W / 2,
+                    Y = earlyBtn.Y + earlyBtn.H / 2,
+                    IsInsideViewport = true,
+                    Scale = 1.0f
+                });
+                canvas.EndVirtualDrawAndBlit();
+            }
+            FontManager.SetFontSizeOffset(prevFontOffset);
+
+            ClickEnterBooth(cageLiftScreen, screenManager);
+            if (!AudioHooks.LoggedEvents.Contains("bulkhead_door_lock"))
+                throw new InvalidOperationException("Clicking [ENTER BOOTH 04] did not trigger bulkhead_door_lock audio hook.");
+
+            // 4. Day 5: Strictly silent morning (zero PA broadcast, zero lift_pa_chime)
+            AudioHooks.ClearEventHistory();
+            gameState.Day = 5;
+            gameState.NextDayPowerBrownout = false;
+            screenManager.RouteViaLift(ScreenId.Desk);
+            for (int i = 0; i < 70 && !cageLiftScreen.IsArrivedAndGateOpen; i++)
+            {
+                cageLiftScreen.Update(0.10f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+                if (cageLiftScreen.IsPaBroadcasting)
+                    throw new InvalidOperationException($"Day 5 must be completely silent, saw PA: '{cageLiftScreen.ActivePaCaptionText}'.");
+            }
+            if (AudioHooks.LoggedEvents.Contains("lift_pa_chime") ||
+                !cageLiftScreen.IsArrivedAndGateOpen ||
+                screenManager.CurrentScreenId != ScreenId.CageLift)
+            {
+                throw new InvalidOperationException("Day 5 silent lift fired lift_pa_chime or failed to park at Deck 1.");
+            }
+            ClickEnterBooth(cageLiftScreen, screenManager);
+
+            // 5. Day 12: Layered ftc_torn + kdf_chute_warning, non-skippable click, modal pause/resume + [PEEK UNDERNEATH], plus Deck 1 poster inspect
+            gameState.Day = 12;
+            gameState.NextDayPowerBrownout = false;
+            screenManager.RouteViaLift(ScreenId.Desk);
+            if (!cageLiftScreen.CurrentRidePlan.HasLeftOverpaste ||
+                cageLiftScreen.CurrentRidePlan.LeftOverpastePoster?.Id != "kdf_chute_warning" ||
+                cageLiftScreen.CurrentRidePlan.RightPoster?.Id != "rift_flare")
+            {
+                throw new InvalidOperationException("Day 12 poster plan mismatch.");
+            }
+
+            cageLiftScreen.Update(1.0f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+            float beforePauseElapsed = cageLiftScreen.ElapsedSeconds;
+            // Neutral click does NOT skip or open modal
+            cageLiftScreen.Update(0.016f, new VirtualMouseState { X = 640, Y = 360, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (cageLiftScreen.IsModalOpen || screenManager.CurrentScreenId != ScreenId.CageLift)
+                throw new InvalidOperationException("Neutral click skipped ride or wrongly opened modal.");
+
+            // Click left poster -> pauses lift timer & opens kdf_chute_warning modal with [PEEK UNDERNEATH]
+            var lHit = cageLiftScreen.LeftPosterHitRect;
+            cageLiftScreen.Update(0.016f, new VirtualMouseState { X = lHit.X + 40, Y = lHit.Y + 40, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!cageLiftScreen.IsModalOpen ||
+                cageLiftScreen.InspectedPosterId != "kdf_chute_warning" ||
+                !cageLiftScreen.CanPeekUnderneath)
+            {
+                throw new InvalidOperationException("Clicking Day 12 left poster did not open kdf_chute_warning modal with peek toggle.");
+            }
+
+            float pausedTime = cageLiftScreen.ElapsedSeconds;
+            cageLiftScreen.Update(2.5f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+            if (MathF.Abs(cageLiftScreen.ElapsedSeconds - pausedTime) > 0.001f || pausedTime < beforePauseElapsed)
+                throw new InvalidOperationException("Lift timer continued advancing while poster modal was open.");
+
+            // Toggle [PEEK UNDERNEATH] -> ftc_torn
+            var peekRect = cageLiftScreen.ModalPeekButtonRect;
+            cageLiftScreen.Update(0.016f, new VirtualMouseState { X = peekRect.X + 20, Y = peekRect.Y + 12, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (cageLiftScreen.InspectedPosterId != "ftc_torn")
+                throw new InvalidOperationException("[PEEK UNDERNEATH] did not switch inspected poster to ftc_torn.");
+
+            // Stress render modal across font offsets -2, 0, +3
+            foreach (int off in new[] { -2, 0, 3 })
+            {
+                FontManager.SetFontSizeOffset(off);
+                canvas.BeginVirtualDraw();
+                cageLiftScreen.DrawVirtual(default);
+                canvas.EndVirtualDrawAndBlit();
+            }
+            FontManager.SetFontSizeOffset(prevFontOffset);
+
+            // ESC closes modal and resumes lift cleanly
+            if (!cageLiftScreen.TryConsumeEscape() || cageLiftScreen.IsModalOpen)
+                throw new InvalidOperationException("TryConsumeEscape did not close open poster modal.");
+
+            // Ride arrives at Deck 1 and parks cleanly (still inspectable before entering Booth 04)
+            for (int i = 0; i < 70 && !cageLiftScreen.IsArrivedAndGateOpen; i++)
+            {
+                cageLiftScreen.Update(0.10f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+            }
+            if (!cageLiftScreen.IsArrivedAndGateOpen || screenManager.CurrentScreenId != ScreenId.CageLift)
+                throw new InvalidOperationException("Lift did not resume and arrive at Deck 1 after closing modal.");
+
+            var rHit = cageLiftScreen.RightPosterHitRect;
+            cageLiftScreen.Update(0.016f, new VirtualMouseState { X = rHit.X + 40, Y = rHit.Y + 40, IsInsideViewport = true, LeftPressed = true, Scale = 1.0f });
+            if (!cageLiftScreen.IsModalOpen || cageLiftScreen.InspectedPosterId != "rift_flare")
+                throw new InvalidOperationException("Clicking right poster while parked at Deck 1 did not open rift_flare modal.");
+            cageLiftScreen.TryConsumeEscape();
+            ClickEnterBooth(cageLiftScreen, screenManager);
+
+            // 6. Day 16 clean (6.25s silent) vs Day 16 / Day 18 with NextDayPowerBrownout == true (9.35s BrownoutStall)
+            AudioHooks.ClearEventHistory();
+            gameState.Day = 16;
+            gameState.NextDayPowerBrownout = false;
+            screenManager.RouteViaLift(ScreenId.Desk);
+            if (cageLiftScreen.CurrentRidePlan.IsBrownoutStall ||
+                MathF.Abs(cageLiftScreen.TotalDurationSeconds - CageLiftScreen.NormalDurationSeconds) > 0.01f)
+            {
+                throw new InvalidOperationException("Clean Day 16 must ride normally in 6.25s without forced brownout stall.");
+            }
+            for (int i = 0; i < 70 && !cageLiftScreen.IsArrivedAndGateOpen; i++)
+            {
+                cageLiftScreen.Update(0.10f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+                if (cageLiftScreen.IsPaBroadcasting)
+                    throw new InvalidOperationException("Clean Day 16 must have silent PA.");
+            }
+            ClickEnterBooth(cageLiftScreen, screenManager);
+
+            foreach (int overloadDay in new[] { 16, 18 })
+            {
+                AudioHooks.ClearEventHistory();
+                gameState.Day = overloadDay;
+                gameState.NextDayPowerBrownout = true;
+                screenManager.RouteViaLift(ScreenId.Desk);
+                if (!cageLiftScreen.CurrentRidePlan.IsBrownoutStall ||
+                    cageLiftScreen.CurrentRidePlan.EffectiveShaftEvent != LiftShaftEvent.BrownoutStall ||
+                    MathF.Abs(cageLiftScreen.TotalDurationSeconds - CageLiftScreen.BrownoutDurationSeconds) > 0.01f)
+                {
+                    throw new InvalidOperationException($"Day {overloadDay} with NextDayPowerBrownout did not arm 9.35s BrownoutStall.");
+                }
+
+                bool sawCut = false;
+                bool sawStallText = false;
+                for (int i = 0; i < 100 && !cageLiftScreen.IsArrivedAndGateOpen; i++)
+                {
+                    cageLiftScreen.Update(0.10f, new VirtualMouseState { IsInsideViewport = true, Scale = 1.0f });
+                    if (AudioHooks.LoggedEvents.Contains("lift_brownout_cut"))
+                        sawCut = true;
+                    if (cageLiftScreen.IsPaBroadcasting &&
+                        cageLiftScreen.ActivePaCaptionText.Contains("Stoker surge detected", StringComparison.Ordinal))
+                        sawStallText = true;
+                }
+                if (!sawCut || !sawStallText || !cageLiftScreen.IsArrivedAndGateOpen || screenManager.CurrentScreenId != ScreenId.CageLift)
+                    throw new InvalidOperationException($"Day {overloadDay} brownout stall failed audio/PA/arrival checks.");
+                ClickEnterBooth(cageLiftScreen, screenManager);
+            }
+            gameState.NextDayPowerBrownout = false;
+
+            // 7. Day 21 QuarantineDeck + PA & Day 25 MartialLockdown + Silent PA
+            gameState.Day = 21;
+            screenManager.RouteViaLift(ScreenId.Desk);
+            if (cageLiftScreen.CurrentRidePlan.Deck2VisualEvent != LiftShaftEvent.QuarantineDeck ||
+                !cageLiftScreen.CurrentRidePlan.ScheduledPaLine.Contains("Joint Bio-Protocol", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Day 21 QuarantineDeck plan mismatch.");
+            }
+            canvas.BeginVirtualDraw();
+            cageLiftScreen.Update(3.0f, default);
+            cageLiftScreen.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+
+            gameState.Day = 25;
+            screenManager.RouteViaLift(ScreenId.Desk);
+            if (cageLiftScreen.CurrentRidePlan.Deck2VisualEvent != LiftShaftEvent.MartialLockdown ||
+                !string.IsNullOrEmpty(cageLiftScreen.CurrentRidePlan.ScheduledPaLine))
+            {
+                throw new InvalidOperationException("Day 25 must enforce MartialLockdown with strictly silent PA.");
+            }
+            canvas.BeginVirtualDraw();
+            cageLiftScreen.Update(3.0f, default);
+            cageLiftScreen.DrawVirtual(default);
+            canvas.EndVirtualDrawAndBlit();
+
+            // 8. Reactive PA branches (Days 19, 24, 27)
+            void AssertPa(int day, Action<GameState> setup, string expectedSubstring)
+            {
+                GameState s = new() { Day = day, SuppressDiskPersistence = true };
+                setup(s);
+                ResolvedLiftRidePlan plan = scheduleDb.ResolveRidePlan(s, posterDb);
+                if (!plan.ScheduledPaLine.Contains(expectedSubstring, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Day {day} reactive PA mismatch: expected '{expectedSubstring}', got '{plan.ScheduledPaLine}'.");
+            }
+
+            AssertPa(19, s => s.ChuteReportedToVorst = true, "Internal Security commends");
+            AssertPa(19, s => s.AcceptedNixaLedger = true, "Tier-Two lanes remain confidential");
+            AssertPa(19, s => s.GuvTrust = 2, "Unauthorised signal bounce");
+            AssertPa(19, _ => { }, "Deck 6 reassignment");
+
+            AssertPa(24, s => s.OrlaVanceStatus = OrlaVanceStatus.Detained, "FTV-309-C removed");
+            AssertPa(24, s => s.OrlaVanceStatus = OrlaVanceStatus.Destroyed, "FTV-309-C removed");
+            AssertPa(24, s => s.KdfTrust = 3, "Kordani Command assumes joint gate oversight");
+            AssertPa(24, s => s.BmcTrust = 2, "Brengop Transit Pass enforcement");
+            AssertPa(24, _ => { }, "Universal Transit Pass directive");
+
+            AssertPa(27, s => s.LockedFactionPath = LockedFactionPath.GuvExtraction, "Deck 4 perimeter sealed");
+            AssertPa(27, s => s.LockedFactionPath = LockedFactionPath.KdfIronCollar, "Martial watch phase two");
+            AssertPa(27, s => s.LockedFactionPath = LockedFactionPath.BmcBuyout, "Consortium audit delegation");
+            AssertPa(27, _ => { }, "Month-end contract renewals");
+
+            // 9. Procedural lift synth WAV bytes + live Raylib Wave->Sound->Shutdown leak check + GPU texture unload check
+            foreach (string key in new[] { "lift_gate_close", "lift_motor_pulse", "lift_floor_tick", "lift_pa_chime", "lift_brownout_cut", "lift_gate_open" })
+            {
+                byte[] wav = AudioHooks.BuildProceduralLiftWavBytes(key);
+                if (wav.Length <= 44 || wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F')
+                    throw new InvalidOperationException($"Invalid procedural WAV header for '{key}'.");
+            }
+
+            AudioHooks.Initialize(headlessMode: false);
+            if (AudioHooks.IsAudioDeviceInitialized)
+            {
+                if (AudioHooks.ActiveSoundCount < 6 || AudioHooks.ActiveSoundAliasCount < 18)
+                    throw new InvalidOperationException($"Expected >=6 synth base sounds and >=18 aliases loaded, got sounds={AudioHooks.ActiveSoundCount}, aliases={AudioHooks.ActiveSoundAliasCount}.");
+
+                AudioHooks.PlayLiftGateClose();
+                AudioHooks.PlayLiftMotorPulse();
+                AudioHooks.PlayLiftFloorTick();
+                AudioHooks.PlayLiftPaChime();
+                AudioHooks.PlayLiftBrownoutCut();
+                AudioHooks.PlayLiftGateOpen();
+                AudioHooks.Shutdown();
+                if (AudioHooks.ActiveSoundCount != 0 || AudioHooks.ActiveSoundAliasCount != 0 || AudioHooks.IsAudioDeviceInitialized)
+                    throw new InvalidOperationException("AudioHooks.Shutdown leaked procedural lift synth sounds or aliases.");
+            }
+            AudioHooks.Initialize(headlessMode: true);
+
+            screenManager.UnloadAllScreens();
+            if (PixelBuffer.ActiveProceduralTextureCount != 0)
+                throw new InvalidOperationException($"Expected 0 active procedural textures after CageLiftScreen unload, found {PixelBuffer.ActiveProceduralTextureCount}.");
+
+            Console.WriteLine("[SMOKE 7B] PASS: 6-poster JSON, 28-day schedule, legacy config migration, F1 toggle, 6.25s normal & 9.35s Stoker brownout stall rides, manual [ENTER BOOTH 04] arrival gate, Day 12+ over-paste & [PEEK UNDERNEATH] pause/resume modal, silent vs reactive PA branches (Days 19/24/27), and zero-leak cleanup verified.");
+        }
+        finally
+        {
+            config.EnableMorningLift = prevMorningLift;
+            devDebug.BrownoutForceMode = prevBrownoutForce;
+            FontManager.SetFontSizeOffset(prevFontOffset);
+            FontManager.SetActivePreset(prevUiPreset);
+            debugOverlay.IsVisible = false;
+            pauseMenu.Close();
+            tutorialOverlay.ForceCloseSilent();
+            screenManager.UnloadAllScreens();
+            AudioHooks.Initialize(headlessMode: true);
+            AudioHooks.ClearEventHistory();
+            gameState.SuppressDiskPersistence = prevSuppress;
+            if (Directory.Exists(tempDir))
+            {
+                try { Directory.Delete(tempDir, recursive: true); } catch { }
             }
         }
     }

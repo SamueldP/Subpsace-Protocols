@@ -319,7 +319,7 @@ public sealed class TutorialOverlay
 
             TutorialEventHook.OnFirstMorningQuarters => new TutorialCardContent(
                 "MORNING QUARTERS // PRE-SHIFT PREPARATION [PLAYTEST]",
-                "SHIFT CLOCK OFF  |  PREPARE BEFORE WALKING CORRIDOR TO BOOTH 04",
+                "SHIFT CLOCK OFF  |  PREPARE BEFORE BOARDING DECK 4 LIFT",
                 [
                     new TutorialSection(
                         "1. PERSONAL TERMINAL & DAY 2+ MORNING SHIP ROSTER",
@@ -330,8 +330,8 @@ public sealed class TutorialOverlay
                         "Overnight carryable orders arrive in the left-wall Service Chute at 0500. Click items in the Chute to pack your bottom Coat Pocket tray (synced with Booth 04's Lap Pocket), or click Coat Pocket items to hide contraband inside the Under-Desk Vent Stash.",
                         Palette.CrtAmberPrimary),
                     new TutorialSection(
-                        "3. LEFT-WALL DOOR -> WALK TO BOOTH 04",
-                        "Hover room objects for clean highlights and tooltips. When ready for your shift, click the Left-Wall Door to walk the Habitat Ring corridor into Booth 04.",
+                        "3. LEFT-WALL DOOR -> START SHIFT (DECK 4 LIFT)",
+                        "Hover room objects for clean highlights and tooltips. When ready for your shift, click the Left-Wall Door to take the Deck 4 Cage Lift up to Booth 04.",
                         Palette.CrtAmberPrimary)
                 ],
                 "TIP: Press [ESC] anytime to close the Terminal or open the Pause Menu."),
